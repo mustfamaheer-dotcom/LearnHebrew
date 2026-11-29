@@ -14,6 +14,7 @@ const createTemplateSchema = z.object({
   levelCode: z.string().default('A1'),
   levelCodes: z.array(z.string()).optional(),
   targetTrack: z.string().default('ALL'),
+  targetTracks: z.array(z.string()).optional(),
   questions: z.array(
     z.object({
       id: z.string(),

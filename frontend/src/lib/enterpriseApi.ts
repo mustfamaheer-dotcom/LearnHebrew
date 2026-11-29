@@ -223,6 +223,7 @@ export interface HomeworkTemplateModel {
   levelCode: string;
   levelCodes: string[];
   targetTrack: string;
+  targetTracks?: string[];
   questions: HomeworkQuestion[];
   totalPoints: number;
   passingPercentage: number;

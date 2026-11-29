@@ -30,10 +30,10 @@ import {
 const LEVEL_OPTIONS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
 const TRACK_OPTIONS = [
-  { id: 'ALL', labelAr: 'متاح للجميع', labelHe: 'כל המסלולים', labelEn: 'All Tracks' },
-  { id: 'AR_HE', labelAr: 'عربي ← عبري', labelHe: 'ערבית ← עברית', labelEn: 'Arabic → Hebrew' },
-  { id: 'HE_EN', labelAr: 'عبري ← إنجليزي', labelHe: 'עברית ← אנגלית', labelEn: 'Hebrew → English' },
-  { id: 'AR_EN', labelAr: 'عربي ← إنجليزي', labelHe: 'ערבית ← אנגלית', labelEn: 'Arabic → English' },
+  { id: 'ALL', badge: '🌐', labelAr: 'متاح للجميع', labelHe: 'כל המסלולים', labelEn: 'All Tracks' },
+  { id: 'AR_HE', badge: '🇸🇦➔🇮🇱', labelAr: 'عربي ← عبري', labelHe: 'ערבית ← עברית', labelEn: 'Arabic → Hebrew' },
+  { id: 'HE_EN', badge: '🇮🇱➔🇬🇧', labelAr: 'عبري ← إنجليزي', labelHe: 'עברית ← אנגלית', labelEn: 'Hebrew → English' },
+  { id: 'AR_EN', badge: '🇸🇦➔🇬🇧', labelAr: 'عربي ← إنجليزي', labelHe: 'ערבית ← אנגלית', labelEn: 'Arabic → English' },
 ];
 
 export const HomeworkBankTab: React.FC = () => {
@@ -61,7 +61,7 @@ export const HomeworkBankTab: React.FC = () => {
   const [formPassageTitle, setFormPassageTitle] = useState('');
   const [formPassageText, setFormPassageText] = useState('');
   const [formSelectedLevels, setFormSelectedLevels] = useState<string[]>(['A1']);
-  const [formTrack, setFormTrack] = useState('ALL');
+  const [formSelectedTracks, setFormSelectedTracks] = useState<string[]>(['ALL']);
   const [formPassingScore, setFormPassingScore] = useState(70);
   const [formQuestions, setFormQuestions] = useState<HomeworkQuestion[]>([]);
 
@@ -87,7 +87,7 @@ export const HomeworkBankTab: React.FC = () => {
     setFormPassageTitle('');
     setFormPassageText('');
     setFormSelectedLevels(['A1']);
-    setFormTrack('ALL');
+    setFormSelectedTracks(['ALL']);
     setFormPassingScore(70);
     setFormQuestions([
       {
@@ -116,7 +116,11 @@ export const HomeworkBankTab: React.FC = () => {
     setFormPassageTitle(t.readingPassageTitle || '');
     setFormPassageText(t.readingPassage || '');
     setFormSelectedLevels(t.levelCodes?.length ? t.levelCodes : [t.levelCode || 'A1']);
-    setFormTrack(t.targetTrack || 'ALL');
+    setFormSelectedTracks(
+      t.targetTracks && t.targetTracks.length > 0
+        ? t.targetTracks
+        : [t.targetTrack || 'ALL']
+    );
     setFormPassingScore(t.passingPercentage || 70);
     setFormQuestions(t.questions?.length ? t.questions : []);
     setIsEditorOpen(true);
@@ -151,7 +155,8 @@ export const HomeworkBankTab: React.FC = () => {
         readingPassage: formIncludePassage ? (formPassageText.trim() || undefined) : undefined,
         levelCode: formSelectedLevels[0] || 'A1',
         levelCodes: formSelectedLevels,
-        targetTrack: formTrack,
+        targetTrack: formSelectedTracks[0] || 'ALL',
+        targetTracks: formSelectedTracks,
         passingPercentage: formPassingScore,
         questions: formQuestions,
       };
@@ -365,9 +370,17 @@ export const HomeworkBankTab: React.FC = () => {
                         {code}
                       </span>
                     ))}
-                    <span className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[10px] font-bold">
-                      {TRACK_OPTIONS.find((t) => t.id === tpl.targetTrack)?.labelEn || tpl.targetTrack}
-                    </span>
+                    {(tpl.targetTracks?.length ? tpl.targetTracks : [tpl.targetTrack]).map((trk) => {
+                      const opt = TRACK_OPTIONS.find((t) => t.id === trk);
+                      return (
+                        <span
+                          key={trk}
+                          className="px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/60 text-[10px] font-bold"
+                        >
+                          {opt ? `${opt.badge} ${isAr ? opt.labelAr : opt.labelEn}` : trk}
+                        </span>
+                      );
+                    })}
                   </div>
 
                   <span className="flex items-center gap-1 text-[11px] font-bold text-slate-400">
@@ -535,19 +548,68 @@ export const HomeworkBankTab: React.FC = () => {
 
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    {isAr ? 'مسار الجمهور المستهدف *' : 'Target Track *'}
+                    {isAr ? 'نسبة النجاح المطلوبة (%)' : 'Passing Percentage (%)'}
                   </label>
-                  <select
-                    value={formTrack}
-                    onChange={(e) => setFormTrack(e.target.value)}
+                  <input
+                    type="number"
+                    min={10}
+                    max={100}
+                    value={formPassingScore}
+                    onChange={(e) => setFormPassingScore(Number(e.target.value) || 70)}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500"
-                  >
-                    {TRACK_OPTIONS.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {isAr ? t.labelAr : isHe ? t.labelHe : t.labelEn}
-                      </option>
-                    ))}
-                  </select>
+                  />
+                </div>
+              </div>
+
+              {/* Target Tracks Multi-select Selector */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                    {isAr
+                      ? 'مسارات الجمهور المستهدف (حدد مساراً أو أكثر) *'
+                      : isHe
+                      ? 'מסלולי קהל היעד (בחר מסלול אחד או יותר) *'
+                      : 'Target Language Tracks (Multi-selection) *'}
+                  </label>
+                  <span className="text-[10px] text-teal-700 dark:text-teal-400 font-bold bg-teal-50 dark:bg-teal-950/60 px-2 py-0.5 rounded-full border border-teal-200/60 dark:border-teal-800/60">
+                    {formSelectedTracks.includes('ALL')
+                      ? (isAr ? '🌐 متاح لجميع الطلاب' : isHe ? '🌐 מוצג לכל התלמידים' : '🌐 All Tracks')
+                      : `${formSelectedTracks.length} ${isAr ? 'مسارات محددة' : isHe ? 'מסלולים נבחרו' : 'selected'}`}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {TRACK_OPTIONS.map((track) => {
+                    const isSelected = formSelectedTracks.includes(track.id);
+                    return (
+                      <button
+                        type="button"
+                        key={track.id}
+                        onClick={() => {
+                          if (track.id === 'ALL') {
+                            setFormSelectedTracks(['ALL']);
+                          } else {
+                            let next = formSelectedTracks.filter((x) => x !== 'ALL');
+                            if (isSelected) {
+                              next = next.filter((x) => x !== track.id);
+                              if (next.length === 0) next = ['ALL'];
+                            } else {
+                              next.push(track.id);
+                            }
+                            setFormSelectedTracks(next);
+                          }
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border flex items-center gap-1.5 ${
+                          isSelected
+                            ? 'bg-teal-800 text-white border-teal-800 shadow-xs ring-2 ring-teal-500/20'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        <span>{track.badge}</span>
+                        <span>{isAr ? track.labelAr : isHe ? track.labelHe : track.labelEn}</span>
+                        {isSelected && <span>✓</span>}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

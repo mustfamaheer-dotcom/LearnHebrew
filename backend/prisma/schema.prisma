@@ -830,6 +830,7 @@ model HomeworkTemplate {
   levelCode           String             @default("A1") // "A1", "A2", "B1", "B2", "C1", "C2"
   levelCodes          String[]           @default([])
   targetTrack         String             @default("ALL") // "AR_HE" | "HE_EN" | "AR_EN" | "ALL"
+  targetTracks        String[]           @default([])
   questions           Json               // Array of Question objects
   totalPoints         Int                @default(10)
   passingPercentage   Int                @default(70)

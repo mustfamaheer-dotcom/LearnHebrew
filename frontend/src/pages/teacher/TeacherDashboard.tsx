@@ -2714,9 +2714,11 @@ export const TeacherDashboard: React.FC = () => {
                                     {code}
                                   </span>
                                 ))}
-                                <span className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[10px] font-bold">
-                                  {tpl.targetTrack === 'ALL' ? (language === 'he' ? 'כל המסלולים' : 'All Tracks') : tpl.targetTrack}
-                                </span>
+                                {(tpl.targetTracks?.length ? tpl.targetTracks : [tpl.targetTrack || 'ALL']).map((trk: string) => (
+                                  <span key={trk} className="px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/60 text-[10px] font-bold">
+                                    {trk === 'ALL' ? (language === 'he' ? '🌐 כל המסלולים' : '🌐 All Tracks') : trk === 'AR_HE' ? '🇸🇦➔🇮🇱 AR→HE' : trk === 'HE_EN' ? '🇮🇱➔🇬🇧 HE→EN' : trk === 'AR_EN' ? '🇸🇦➔🇬🇧 AR→EN' : trk}
+                                  </span>
+                                ))}
                               </div>
 
                               <span className="text-[11px] font-black text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 rounded-lg border border-amber-200/60">

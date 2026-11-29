@@ -28,10 +28,17 @@ export async function listHomeworkTemplates(filters: {
   }
 
   if (filters.targetTrack && filters.targetTrack !== 'ALL') {
-    where.OR = (where.OR || []).concat([
+    const trackConds = [
       { targetTrack: filters.targetTrack },
       { targetTrack: 'ALL' },
-    ]);
+      { targetTracks: { has: filters.targetTrack } },
+      { targetTracks: { has: 'ALL' } },
+    ];
+    if (where.OR) {
+      where.AND = (where.AND || []).concat([{ OR: trackConds }]);
+    } else {
+      where.OR = trackConds;
+    }
   }
 
   if (filters.search) {
@@ -92,6 +99,7 @@ export async function createHomeworkTemplate(data: {
   levelCode?: string;
   levelCodes?: string[];
   targetTrack?: string;
+  targetTracks?: string[];
   questions: Array<{
     id: string;
     order: number;
@@ -121,7 +129,8 @@ export async function createHomeworkTemplate(data: {
       readingPassage: data.readingPassage,
       levelCode: data.levelCode || 'A1',
       levelCodes: data.levelCodes || (data.levelCode ? [data.levelCode] : ['A1']),
-      targetTrack: data.targetTrack || 'ALL',
+      targetTrack: (data.targetTracks && data.targetTracks[0]) || data.targetTrack || 'ALL',
+      targetTracks: data.targetTracks || (data.targetTrack ? [data.targetTrack] : ['ALL']),
       questions: data.questions || [],
       totalPoints: totalPoints || 10,
       passingPercentage: data.passingPercentage || 70,
@@ -151,6 +160,7 @@ export async function updateHomeworkTemplate(
     levelCode?: string;
     levelCodes?: string[];
     targetTrack?: string;
+    targetTracks?: string[];
     questions: any[];
     passingPercentage?: number;
     isActive?: boolean;
@@ -167,6 +177,10 @@ export async function updateHomeworkTemplate(
       (sum, q) => sum + (Number(q.points) || 1),
       0
     );
+  }
+
+  if (data.targetTracks && data.targetTracks.length > 0) {
+    data.targetTrack = data.targetTracks[0];
   }
 
   const updated = await prisma.homeworkTemplate.update({
@@ -217,10 +231,17 @@ export async function listHomeworkCatalog(filters: {
   }
 
   if (filters.targetTrack && filters.targetTrack !== 'ALL') {
-    where.OR = (where.OR || []).concat([
+    const trackConds = [
       { targetTrack: filters.targetTrack },
       { targetTrack: 'ALL' },
-    ]);
+      { targetTracks: { has: filters.targetTrack } },
+      { targetTracks: { has: 'ALL' } },
+    ];
+    if (where.OR) {
+      where.AND = (where.AND || []).concat([{ OR: trackConds }]);
+    } else {
+      where.OR = trackConds;
+    }
   }
 
   if (filters.search) {
@@ -249,6 +270,7 @@ export async function listHomeworkCatalog(filters: {
       levelCode: true,
       levelCodes: true,
       targetTrack: true,
+      targetTracks: true,
       totalPoints: true,
       passingPercentage: true,
       questions: true,
@@ -552,6 +574,7 @@ export async function listHomework(params: {
           readingPassage: true,
           levelCode: true,
           targetTrack: true,
+      targetTracks: true,
           totalPoints: true,
           questions: true,
         },
