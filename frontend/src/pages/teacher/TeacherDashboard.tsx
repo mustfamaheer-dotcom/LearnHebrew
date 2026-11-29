@@ -2735,7 +2735,7 @@ export const TeacherDashboard: React.FC = () => {
                                 </p>
                               )}
                               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 line-clamp-2 leading-relaxed">
-                                {tpl.readingPassage}
+                                {tpl.readingPassage || tpl.description || (language === 'he' ? 'משימה אינטראקטיבית עם שאלות ישירות' : 'Interactive drill with direct questions')}
                               </p>
                             </div>
 
@@ -3727,14 +3727,16 @@ export const TeacherDashboard: React.FC = () => {
             </div>
 
             <div className="overflow-y-auto space-y-4 py-4 flex-1">
-              <div className="p-4 rounded-2xl bg-teal-50/60 dark:bg-teal-950/30 border border-teal-200/70 dark:border-teal-900/60 space-y-1.5">
-                <span className="text-xs font-black text-brand-teal-800 dark:text-brand-teal-300 block">
-                  📖 {previewTemplateTeacher.readingPassageTitle || 'Reading Comprehension Passage'}
-                </span>
-                <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap font-serif">
-                  {previewTemplateTeacher.readingPassage}
-                </p>
-              </div>
+              {previewTemplateTeacher.readingPassage && (
+                <div className="p-4 rounded-2xl bg-teal-50/60 dark:bg-teal-950/30 border border-teal-200/70 dark:border-teal-900/60 space-y-1.5">
+                  <span className="text-xs font-black text-brand-teal-800 dark:text-brand-teal-300 block">
+                    📖 {previewTemplateTeacher.readingPassageTitle || 'Reading Comprehension Passage'}
+                  </span>
+                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap font-serif">
+                    {previewTemplateTeacher.readingPassage}
+                  </p>
+                </div>
+              )}
 
               <div className="space-y-3">
                 <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">

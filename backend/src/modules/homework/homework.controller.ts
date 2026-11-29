@@ -10,7 +10,7 @@ const createTemplateSchema = z.object({
   titleHe: z.string().optional(),
   description: z.string().optional(),
   readingPassageTitle: z.string().optional(),
-  readingPassage: z.string().min(1, 'Reading passage is required'),
+  readingPassage: z.string().optional(),
   levelCode: z.string().default('A1'),
   levelCodes: z.array(z.string()).optional(),
   targetTrack: z.string().default('ALL'),

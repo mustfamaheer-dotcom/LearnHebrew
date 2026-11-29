@@ -88,7 +88,7 @@ export async function createHomeworkTemplate(data: {
   titleHe?: string;
   description?: string;
   readingPassageTitle?: string;
-  readingPassage: string;
+  readingPassage?: string;
   levelCode?: string;
   levelCodes?: string[];
   targetTrack?: string;
@@ -147,7 +147,7 @@ export async function updateHomeworkTemplate(
     titleHe?: string;
     description?: string;
     readingPassageTitle?: string;
-    readingPassage: string;
+    readingPassage?: string;
     levelCode?: string;
     levelCodes?: string[];
     targetTrack?: string;

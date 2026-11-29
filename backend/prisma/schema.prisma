@@ -824,7 +824,7 @@ model HomeworkTemplate {
   titleHe             String?
   description         String?
   readingPassageTitle String?            // e.g. "Text 1: Tom's Trip to London"
-  readingPassage      String             @db.Text
+  readingPassage      String?            @db.Text
   levelId             String?
   level               Level?             @relation(fields: [levelId], references: [id], onDelete: SetNull)
   levelCode           String             @default("A1") // "A1", "A2", "B1", "B2", "C1", "C2"

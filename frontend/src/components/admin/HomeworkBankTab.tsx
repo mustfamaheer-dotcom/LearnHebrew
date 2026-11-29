@@ -57,6 +57,7 @@ export const HomeworkBankTab: React.FC = () => {
   const [formTitleAr, setFormTitleAr] = useState('');
   const [formTitleHe, setFormTitleHe] = useState('');
   const [formDescription, setFormDescription] = useState('');
+  const [formIncludePassage, setFormIncludePassage] = useState(false);
   const [formPassageTitle, setFormPassageTitle] = useState('');
   const [formPassageText, setFormPassageText] = useState('');
   const [formSelectedLevels, setFormSelectedLevels] = useState<string[]>(['A1']);
@@ -82,6 +83,7 @@ export const HomeworkBankTab: React.FC = () => {
     setFormTitleAr('');
     setFormTitleHe('');
     setFormDescription('');
+    setFormIncludePassage(false);
     setFormPassageTitle('');
     setFormPassageText('');
     setFormSelectedLevels(['A1']);
@@ -109,6 +111,8 @@ export const HomeworkBankTab: React.FC = () => {
     setFormTitleAr(t.titleAr || '');
     setFormTitleHe(t.titleHe || '');
     setFormDescription(t.description || '');
+    const hasPassage = Boolean(t.readingPassage && t.readingPassage.trim());
+    setFormIncludePassage(hasPassage);
     setFormPassageTitle(t.readingPassageTitle || '');
     setFormPassageText(t.readingPassage || '');
     setFormSelectedLevels(t.levelCodes?.length ? t.levelCodes : [t.levelCode || 'A1']);
@@ -122,7 +126,9 @@ export const HomeworkBankTab: React.FC = () => {
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!formTitle.trim()) throw new Error(isAr ? 'يرجى إدخال عنوان الواجب' : 'Title is required');
-      if (!formPassageText.trim()) throw new Error(isAr ? 'يرجى كتابة القطعة القرائية' : 'Reading passage text is required');
+      if (formIncludePassage && !formPassageText.trim()) {
+        throw new Error(isAr ? 'يرجى كتابة نص القطعة القرائية أو إلغاء تفعيل خيار القطعة' : 'Reading passage text is required when passage option is enabled');
+      }
       if (formQuestions.length === 0) throw new Error(isAr ? 'يرجى إضافة سؤال واحد على الأقل' : 'At least one question is required');
 
       // Validate questions
@@ -141,8 +147,8 @@ export const HomeworkBankTab: React.FC = () => {
         titleAr: formTitleAr.trim() || undefined,
         titleHe: formTitleHe.trim() || undefined,
         description: formDescription.trim() || undefined,
-        readingPassageTitle: formPassageTitle.trim() || undefined,
-        readingPassage: formPassageText.trim(),
+        readingPassageTitle: formIncludePassage ? (formPassageTitle.trim() || undefined) : undefined,
+        readingPassage: formIncludePassage ? (formPassageText.trim() || undefined) : undefined,
         levelCode: formSelectedLevels[0] || 'A1',
         levelCodes: formSelectedLevels,
         targetTrack: formTrack,
@@ -372,6 +378,19 @@ export const HomeworkBankTab: React.FC = () => {
 
                 {/* Title & Passage Snippet */}
                 <div>
+                  <div className="flex items-center gap-1.5 mb-1">
+                    {tpl.readingPassage ? (
+                      <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 flex items-center gap-1">
+                        <FileText className="w-2.5 h-2.5" />
+                        {isAr ? 'قطعة قراءة' : 'Passage'}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 flex items-center gap-1">
+                        <HelpCircle className="w-2.5 h-2.5" />
+                        {isAr ? 'أسئلة مباشرة' : 'Direct Drills'}
+                      </span>
+                    )}
+                  </div>
                   <h3 className="font-black text-sm text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors line-clamp-1">
                     {isAr ? (tpl.titleAr || tpl.title) : isHe ? (tpl.titleHe || tpl.title) : tpl.title}
                   </h3>
@@ -381,7 +400,7 @@ export const HomeworkBankTab: React.FC = () => {
                     </p>
                   )}
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed">
-                    {tpl.readingPassage}
+                    {tpl.readingPassage || tpl.description || (isAr ? 'واجب تفاعلي ذاتي التصحيح بدون قطعة قراءة' : 'Interactive self-grading drill without passage')}
                   </p>
                 </div>
 
@@ -566,39 +585,76 @@ export const HomeworkBankTab: React.FC = () => {
                 </div>
               </div>
 
-              {/* 2. Reading Comprehension Passage */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-teal-50/50 dark:bg-teal-950/20 border border-teal-200/80 dark:border-teal-900/60 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                    <span className="text-xs font-black text-teal-950 dark:text-teal-200">
-                      {isAr ? 'نص القطعة القرائية (Reading Passage)' : 'Reading Comprehension Passage'}
-                    </span>
+              {/* 2. Reading Comprehension Passage Option (Toggleable) */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-teal-50/50 dark:bg-teal-950/20 border border-teal-200/80 dark:border-teal-900/60 space-y-4 transition-all">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-teal-100 dark:bg-teal-900/50 flex items-center justify-center text-teal-700 dark:text-teal-300">
+                      <FileText className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <label htmlFor="toggle-passage" className="text-xs font-black text-teal-950 dark:text-teal-200 cursor-pointer block">
+                        {isAr ? 'تضمين قطعة قراءة (Reading Comprehension Passage)' : isHe ? 'הוסף קטע קריאה (Reading Passage)' : 'Include Reading Comprehension Passage'}
+                      </label>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                        {isAr
+                          ? 'فعّل هذا الخيار إذا كان الواجب مبنياً على قطعة نصية، أو اتركه معطلاً للتمارين والأسئلة المباشرة'
+                          : isHe
+                          ? 'הפעל אם המשימה מבוססת על קטע קריאה, או השאר כבוי לשאלות ישירות'
+                          : 'Enable if this drill has a reading passage, or disable for standalone question drills'}
+                      </p>
+                    </div>
                   </div>
-                  <span className="text-[11px] text-teal-700 dark:text-teal-400 font-bold">
-                    {formPassageText.trim() ? `${formPassageText.trim().split(/\s+/).length} words` : '0 words'}
-                  </span>
+
+                  {/* Toggle Switch */}
+                  <button
+                    type="button"
+                    id="toggle-passage"
+                    onClick={() => setFormIncludePassage(!formIncludePassage)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                      formIncludePassage ? 'bg-teal-600' : 'bg-slate-300 dark:bg-slate-700'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                        formIncludePassage ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
                 </div>
 
-                <div>
-                  <input
-                    type="text"
-                    value={formPassageTitle}
-                    onChange={(e) => setFormPassageTitle(e.target.value)}
-                    placeholder="Passage Header (e.g. Text 1: Tom's Trip to London)"
-                    className="w-full px-3.5 py-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500"
-                  />
-                </div>
+                {formIncludePassage && (
+                  <div className="space-y-3 pt-3 border-t border-teal-200/60 dark:border-teal-900/40">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-teal-900 dark:text-teal-200">
+                        {isAr ? 'تفاصيل ونص القطعة القرائية:' : 'Passage Details & Text:'}
+                      </span>
+                      <span className="text-[11px] text-teal-700 dark:text-teal-400 font-bold bg-teal-100 dark:bg-teal-900/60 px-2 py-0.5 rounded-full">
+                        {formPassageText.trim() ? `${formPassageText.trim().split(/\s+/).length} words` : '0 words'}
+                      </span>
+                    </div>
 
-                <div>
-                  <textarea
-                    rows={6}
-                    value={formPassageText}
-                    onChange={(e) => setFormPassageText(e.target.value)}
-                    placeholder="Enter the reading passage here... (e.g. Last summer, Tom went on a trip to London. His flight was at nine o'clock in the morning. He took one small bag, because he does not like heavy luggage...)"
-                    className="w-full p-3.5 rounded-xl border border-teal-200 dark:border-teal-800 bg-white dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white leading-relaxed focus:ring-2 focus:ring-teal-500"
-                  />
-                </div>
+                    <div>
+                      <input
+                        type="text"
+                        value={formPassageTitle}
+                        onChange={(e) => setFormPassageTitle(e.target.value)}
+                        placeholder="Passage Header (e.g. Text 1: Tom's Trip to London)"
+                        className="w-full px-3.5 py-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+
+                    <div>
+                      <textarea
+                        rows={6}
+                        value={formPassageText}
+                        onChange={(e) => setFormPassageText(e.target.value)}
+                        placeholder="Enter the reading passage here... (e.g. Last summer, Tom went on a trip to London. His flight was at nine o'clock in the morning. He took one small bag, because he does not like heavy luggage...)"
+                        className="w-full p-3.5 rounded-xl border border-teal-200 dark:border-teal-800 bg-white dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white leading-relaxed focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* 3. Questions Section */}
@@ -839,15 +895,17 @@ export const HomeworkBankTab: React.FC = () => {
             </div>
 
             <div className="p-6 overflow-y-auto space-y-6 flex-1">
-              {/* Passage Box */}
-              <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2">
-                <h4 className="font-black text-sm text-slate-900 dark:text-white">
-                  {previewTemplate.readingPassageTitle || previewTemplate.title}
-                </h4>
-                <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap font-serif">
-                  {previewTemplate.readingPassage}
-                </p>
-              </div>
+              {/* Passage Box (Conditional) */}
+              {previewTemplate.readingPassage && (
+                <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2">
+                  <h4 className="font-black text-sm text-slate-900 dark:text-white">
+                    {previewTemplate.readingPassageTitle || previewTemplate.title}
+                  </h4>
+                  <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap font-serif">
+                    {previewTemplate.readingPassage}
+                  </p>
+                </div>
+              )}
 
               {/* Questions */}
               <div className="space-y-4">

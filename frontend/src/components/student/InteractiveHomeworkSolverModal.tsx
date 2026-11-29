@@ -199,7 +199,10 @@ export const InteractiveHomeworkSolverModal: React.FC<InteractiveHomeworkSolverM
             <div className="space-y-4">
               <div className="flex items-center justify-between pb-1">
                 <span className="text-xs font-black uppercase tracking-wider text-slate-500">
-                  {isAr ? 'أسئلة الفهم والاستيعاب:' : 'Comprehension Questions:'} ({answeredCount}/{questions.length} {isAr ? 'مُجاب' : 'Answered'})
+                  {interactive?.readingPassage
+                    ? (isAr ? 'أسئلة الفهم والاستيعاب:' : isHe ? 'שאלות הבנת הנקרא:' : 'Comprehension Questions:')
+                    : (isAr ? 'الأسئلة والتمارين:' : isHe ? 'שאלות ותרגילים:' : 'Drill Questions:')}{' '}
+                  ({answeredCount}/{questions.length} {isAr ? 'مُجاب' : isHe ? 'נענו' : 'Answered'})
                 </span>
                 {!isAlreadySubmitted && (
                   <span className="text-[11px] font-bold text-teal-600 dark:text-teal-400">

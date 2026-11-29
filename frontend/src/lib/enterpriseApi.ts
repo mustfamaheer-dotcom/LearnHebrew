@@ -219,7 +219,7 @@ export interface HomeworkTemplateModel {
   titleHe?: string;
   description?: string;
   readingPassageTitle?: string;
-  readingPassage: string;
+  readingPassage?: string;
   levelCode: string;
   levelCodes: string[];
   targetTrack: string;
