@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Film,
@@ -21,6 +21,8 @@ import {
   ChevronUp,
   ChevronDown,
   Video,
+  Filter,
+  Search,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useTranslation } from '../../hooks/useTranslation';
@@ -118,6 +120,11 @@ export const ShortsManagementTab: React.FC = () => {
   const [editingShort, setEditingShort] = useState<PracticeShortAdmin | null>(null);
   const [previewVideoUrl, setPreviewVideoUrl] = useState<string | null>(null);
 
+  // Filters State
+  const [selectedLevel, setSelectedLevel] = useState<string>('ALL');
+  const [selectedTrack, setSelectedTrack] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+
   // Form State
   const [formData, setFormData] = useState<Partial<PracticeShortAdmin>>({
     title: '',
@@ -152,6 +159,59 @@ export const ShortsManagementTab: React.FC = () => {
       return res.data?.shorts || [];
     },
   });
+
+  // Calculate shorts count per level
+  const levelCounts = useMemo(() => {
+    const counts: Record<string, number> = { ALL: shorts.length };
+    AVAILABLE_CEFR_LEVELS.forEach((lvl) => {
+      counts[lvl] = shorts.filter((s) => {
+        const lvls = s.levelCodes?.length ? s.levelCodes : [s.levelCode || 'ALL'];
+        return lvls.includes(lvl) || lvls.includes('ALL');
+      }).length;
+    });
+    return counts;
+  }, [shorts]);
+
+  // Filtered shorts memo
+  const filteredShorts = useMemo(() => {
+    return shorts.filter((short) => {
+      // 1. Level filter
+      if (selectedLevel !== 'ALL') {
+        const levels = short.levelCodes?.length
+          ? short.levelCodes
+          : short.levelCode
+          ? [short.levelCode]
+          : ['ALL'];
+        if (!levels.includes(selectedLevel) && !levels.includes('ALL')) {
+          return false;
+        }
+      }
+
+      // 2. Track filter
+      if (selectedTrack !== 'ALL') {
+        if (
+          short.languageTrack &&
+          short.languageTrack !== selectedTrack &&
+          short.languageTrack !== 'ALL'
+        ) {
+          return false;
+        }
+      }
+
+      // 3. Search query
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const match =
+          short.title?.toLowerCase().includes(q) ||
+          short.titleAr?.toLowerCase().includes(q) ||
+          short.titleHe?.toLowerCase().includes(q) ||
+          short.description?.toLowerCase().includes(q);
+        if (!match) return false;
+      }
+
+      return true;
+    });
+  }, [shorts, selectedLevel, selectedTrack, searchQuery]);
 
   // Extract drive ID for preview
   const extractDriveId = (url: string) => {
@@ -228,6 +288,8 @@ export const ShortsManagementTab: React.FC = () => {
   });
 
   const resetForm = () => {
+    const defaultLevel = selectedLevel !== 'ALL' ? selectedLevel : 'ALL';
+    const defaultTrack = selectedTrack !== 'ALL' ? selectedTrack : 'AR_HE';
     setFormData({
       title: '',
       titleHe: '',
@@ -237,9 +299,9 @@ export const ShortsManagementTab: React.FC = () => {
       descriptionAr: '',
       videoUrl: '',
       thumbnailUrl: '',
-      levelCode: 'ALL',
-      levelCodes: ['ALL'],
-      languageTrack: 'AR_HE',
+      levelCode: defaultLevel,
+      levelCodes: [defaultLevel],
+      languageTrack: defaultTrack,
       levelId: null,
       durationSeconds: 30,
       sortOrder: (shorts.length || 0) + 1,
@@ -380,6 +442,118 @@ export const ShortsManagementTab: React.FC = () => {
         }
       />
 
+      {/* 1. Level & Language Track Filter Bar */}
+      <div className="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3.5">
+        {/* Top Row: Level Tabs + Live Search */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Level Chips */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0 me-1">
+              <Filter className="w-3.5 h-3.5 text-brand-teal-600 dark:text-teal-400" />
+              <span>{isAr ? 'المستوى:' : isHe ? 'רמה:' : 'Level:'}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedLevel('ALL')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${
+                selectedLevel === 'ALL'
+                  ? 'bg-brand-teal-800 dark:bg-teal-700 text-white shadow-xs'
+                  : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              <span>{isAr ? 'الكل' : isHe ? 'הכל' : 'All'}</span>
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+                selectedLevel === 'ALL'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400'
+              }`}>
+                {shorts.length}
+              </span>
+            </button>
+            {AVAILABLE_CEFR_LEVELS.map((lvl) => {
+              const count = levelCounts[lvl] || 0;
+              const isSelected = selectedLevel === lvl;
+              return (
+                <button
+                  type="button"
+                  key={lvl}
+                  onClick={() => setSelectedLevel(lvl)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${
+                    isSelected
+                      ? 'bg-brand-teal-800 dark:bg-teal-700 text-white shadow-xs'
+                      : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  <span>{lvl}</span>
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+                    isSelected
+                      ? 'bg-white/20 text-white'
+                      : count > 0
+                      ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                      : 'bg-slate-200 dark:bg-slate-700 text-slate-500'
+                  }`}>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Search Box */}
+          <div className="relative min-w-[220px]">
+            <Search className="w-3.5 h-3.5 absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={isAr ? 'بحث سريع بالعنوان...' : isHe ? 'חיפוש סרטון...' : 'Search shorts...'}
+              className="w-full ps-9 pe-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-brand-teal-500 outline-none"
+            />
+          </div>
+        </div>
+
+        {/* Bottom Row: Language Tracks Filter */}
+        <div className="flex items-center gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800 overflow-x-auto scrollbar-none">
+          <span className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0 me-1">
+            <Layers className="w-3.5 h-3.5 text-brand-teal-600 dark:text-teal-400" />
+            <span>{isAr ? 'المسار التعليمي:' : isHe ? 'מסלול לימוד:' : 'Language Track:'}</span>
+          </span>
+          {LANGUAGE_TRACKS.map((t) => {
+            const isSelected = selectedTrack === t.id;
+            return (
+              <button
+                type="button"
+                key={t.id}
+                onClick={() => setSelectedTrack(t.id)}
+                className={`px-3 py-1 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${
+                  isSelected
+                    ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs'
+                    : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <span>{t.badge}</span>
+                <span>{t.getName(isAr, isHe)}</span>
+              </button>
+            );
+          })}
+
+          {(selectedLevel !== 'ALL' || selectedTrack !== 'ALL' || searchQuery.trim()) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedLevel('ALL');
+                setSelectedTrack('ALL');
+                setSearchQuery('');
+              }}
+              className="ms-auto text-xs font-bold text-slate-500 hover:text-rose-500 dark:hover:text-rose-400 flex items-center gap-1 shrink-0 px-2 py-1 transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>{isAr ? 'إعادة ضبط' : isHe ? 'איפוס' : 'Reset'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Grid of Shorts */}
       {isLoading ? (
         <div className="p-12 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center">
@@ -413,9 +587,58 @@ export const ShortsManagementTab: React.FC = () => {
             {isHe ? 'הוסף סרטון ראשון' : isAr ? 'أضف أول مقطع' : 'Create First Short'}
           </button>
         </div>
+      ) : filteredShorts.length === 0 ? (
+        <div className="p-12 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-3">
+          <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center mx-auto">
+            <Film className="w-7 h-7" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              {isAr
+                ? `لا توجد مقاطع مسجلة في المستوى ${selectedLevel !== 'ALL' ? selectedLevel : ''} حالياً`
+                : isHe
+                ? `לא נמצאו סרטונים ברמה ${selectedLevel !== 'ALL' ? selectedLevel : ''}`
+                : `No shorts found matching current filters`}
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              {isAr
+                ? 'يمكنك البدء برفع مقاطع فيديو لهذا المستوى مباشرة بالضغط على الزر أدناه.'
+                : isHe
+                ? 'באפשרותך להתחיל להעלות סרטונים לרמה זו כעת.'
+                : 'Start uploading videos for this level right now.'}
+            </p>
+          </div>
+          <div className="flex items-center justify-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={handleOpenAdd}
+              className="px-4 py-2 bg-brand-teal-800 hover:bg-brand-teal-900 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+            >
+              <Plus className="w-4 h-4" />
+              <span>
+                {isAr
+                  ? `رفع مقطع جديد للمستوى ${selectedLevel !== 'ALL' ? selectedLevel : ''}`
+                  : isHe
+                  ? `הוסף סרטון לרמה ${selectedLevel !== 'ALL' ? selectedLevel : ''}`
+                  : 'Add Short to this Level'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedLevel('ALL');
+                setSelectedTrack('ALL');
+                setSearchQuery('');
+              }}
+              className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl transition-all cursor-pointer"
+            >
+              {isAr ? 'عرض جميع المستويات' : isHe ? 'הצג הכל' : 'View All'}
+            </button>
+          </div>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {shorts.map((short, idx) => {
+          {filteredShorts.map((short, idx) => {
             const driveId = short.googleDriveId || extractDriveId(short.videoUrl);
             const thumbUrl =
               short.thumbnailUrl ||
@@ -512,26 +735,31 @@ export const ShortsManagementTab: React.FC = () => {
                 {/* Bottom Action Footer */}
                 <div className="p-3 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5">
                   {/* Order adjustment buttons */}
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => handleMoveOrder(idx, 'up')}
-                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none hover:bg-slate-100 dark:hover:bg-slate-800"
-                      title={isAr ? 'تحريك لأعلى' : isHe ? 'הזז למעלה' : 'Move Up'}
-                    >
-                      <ChevronUp className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === shorts.length - 1}
-                      onClick={() => handleMoveOrder(idx, 'down')}
-                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none hover:bg-slate-100 dark:hover:bg-slate-800"
-                      title={isAr ? 'تحريك لأسفل' : isHe ? 'הזז למטה' : 'Move Down'}
-                    >
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  {(() => {
+                    const actualIdx = shorts.findIndex((s) => s.id === short.id);
+                    return (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={actualIdx <= 0}
+                          onClick={() => handleMoveOrder(actualIdx, 'up')}
+                          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none hover:bg-slate-100 dark:hover:bg-slate-800"
+                          title={isAr ? 'تحريك لأعلى' : isHe ? 'הזז למעלה' : 'Move Up'}
+                        >
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actualIdx === -1 || actualIdx >= shorts.length - 1}
+                          onClick={() => handleMoveOrder(actualIdx, 'down')}
+                          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none hover:bg-slate-100 dark:hover:bg-slate-800"
+                          title={isAr ? 'تحريك لأسفل' : isHe ? 'הזז למטה' : 'Move Down'}
+                        >
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })()}
 
                   {/* Active status pill */}
                   <button
