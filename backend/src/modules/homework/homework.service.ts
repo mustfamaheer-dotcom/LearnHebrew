@@ -574,7 +574,7 @@ export async function listHomework(params: {
           readingPassage: true,
           levelCode: true,
           targetTrack: true,
-      targetTracks: true,
+          targetTracks: true,
           totalPoints: true,
           questions: true,
         },
