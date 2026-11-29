@@ -13,47 +13,46 @@ export async function listHomeworkTemplates(filters: {
   search?: string;
   isActive?: boolean;
 }) {
-  const where: any = {};
+  const andConditions: any[] = [];
 
   if (filters.isActive !== undefined) {
-    where.isActive = filters.isActive;
+    andConditions.push({ isActive: filters.isActive });
   }
 
   if (filters.levelCode && filters.levelCode !== 'ALL') {
-    where.OR = [
-      { levelCode: filters.levelCode },
-      { levelCodes: { has: filters.levelCode } },
-      { levelCode: 'ALL' },
-    ];
+    andConditions.push({
+      OR: [
+        { levelCode: filters.levelCode },
+        { levelCodes: { has: filters.levelCode } },
+        { levelCode: 'ALL' },
+      ],
+    });
   }
 
   if (filters.targetTrack && filters.targetTrack !== 'ALL') {
-    const trackConds = [
-      { targetTrack: filters.targetTrack },
-      { targetTrack: 'ALL' },
-      { targetTracks: { has: filters.targetTrack } },
-      { targetTracks: { has: 'ALL' } },
-    ];
-    if (where.OR) {
-      where.AND = (where.AND || []).concat([{ OR: trackConds }]);
-    } else {
-      where.OR = trackConds;
-    }
+    andConditions.push({
+      OR: [
+        { targetTrack: filters.targetTrack },
+        { targetTrack: 'ALL' },
+        { targetTracks: { has: filters.targetTrack } },
+        { targetTracks: { has: 'ALL' } },
+      ],
+    });
   }
 
   if (filters.search) {
     const q = filters.search.trim();
-    where.AND = [
-      {
-        OR: [
-          { title: { contains: q, mode: 'insensitive' } },
-          { readingPassageTitle: { contains: q, mode: 'insensitive' } },
-          { description: { contains: q, mode: 'insensitive' } },
-          { readingPassage: { contains: q, mode: 'insensitive' } },
-        ],
-      },
-    ];
+    andConditions.push({
+      OR: [
+        { title: { contains: q, mode: 'insensitive' } },
+        { readingPassageTitle: { contains: q, mode: 'insensitive' } },
+        { description: { contains: q, mode: 'insensitive' } },
+        { readingPassage: { contains: q, mode: 'insensitive' } },
+      ],
+    });
   }
+
+  const where: any = andConditions.length > 0 ? { AND: andConditions } : {};
 
   return prisma.homeworkTemplate.findMany({
     where,
@@ -220,42 +219,42 @@ export async function listHomeworkCatalog(filters: {
   targetTrack?: string;
   search?: string;
 }) {
-  const where: any = { isActive: true };
+  const andConditions: any[] = [{ isActive: true }];
 
   if (filters.levelCode && filters.levelCode !== 'ALL') {
-    where.OR = [
-      { levelCode: filters.levelCode },
-      { levelCodes: { has: filters.levelCode } },
-      { levelCode: 'ALL' },
-    ];
+    andConditions.push({
+      OR: [
+        { levelCode: filters.levelCode },
+        { levelCodes: { has: filters.levelCode } },
+        { levelCode: 'ALL' },
+      ],
+    });
   }
 
   if (filters.targetTrack && filters.targetTrack !== 'ALL') {
-    const trackConds = [
-      { targetTrack: filters.targetTrack },
-      { targetTrack: 'ALL' },
-      { targetTracks: { has: filters.targetTrack } },
-      { targetTracks: { has: 'ALL' } },
-    ];
-    if (where.OR) {
-      where.AND = (where.AND || []).concat([{ OR: trackConds }]);
-    } else {
-      where.OR = trackConds;
-    }
+    andConditions.push({
+      OR: [
+        { targetTrack: filters.targetTrack },
+        { targetTrack: 'ALL' },
+        { targetTracks: { has: filters.targetTrack } },
+        { targetTracks: { has: 'ALL' } },
+      ],
+    });
   }
 
   if (filters.search) {
     const q = filters.search.trim();
-    where.AND = [
-      {
-        OR: [
-          { title: { contains: q, mode: 'insensitive' } },
-          { readingPassageTitle: { contains: q, mode: 'insensitive' } },
-          { description: { contains: q, mode: 'insensitive' } },
-        ],
-      },
-    ];
+    andConditions.push({
+      OR: [
+        { title: { contains: q, mode: 'insensitive' } },
+        { readingPassageTitle: { contains: q, mode: 'insensitive' } },
+        { description: { contains: q, mode: 'insensitive' } },
+        { readingPassage: { contains: q, mode: 'insensitive' } },
+      ],
+    });
   }
+
+  const where: any = { AND: andConditions };
 
   const templates = await prisma.homeworkTemplate.findMany({
     where,

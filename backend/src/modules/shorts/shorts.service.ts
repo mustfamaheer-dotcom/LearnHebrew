@@ -33,7 +33,6 @@ export async function listActiveShorts(params: { levelCode?: string; languageTra
         { levelCode: mapped },
         { levelCode: raw },
         { levelCode: 'ALL' },
-        { levelCode: null },
         { levelCodes: { hasSome: [mapped, raw, 'ALL'] } },
         { levelCodes: { isEmpty: true } },
       ],
@@ -47,7 +46,6 @@ export async function listActiveShorts(params: { levelCode?: string; languageTra
       OR: [
         { languageTrack: track },
         { languageTrack: 'ALL' },
-        { languageTrack: null },
       ],
     });
   }

@@ -80,6 +80,15 @@ export const StudentShortsFeed: React.FC<StudentShortsFeedProps> = ({ studentLev
     return LEVEL_TO_CEFR[upper] || upper;
   }, [studentLevel]);
 
+  // Track filter state (defaults to student's native track, but allows browsing other tracks)
+  const [selectedTrack, setSelectedTrack] = useState<string>(studentTrack || 'ALL');
+
+  useEffect(() => {
+    if (studentTrack) {
+      setSelectedTrack(studentTrack);
+    }
+  }, [studentTrack]);
+
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
@@ -88,14 +97,14 @@ export const StudentShortsFeed: React.FC<StudentShortsFeedProps> = ({ studentLev
 
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Fetch shorts strictly for student's level and language track
+  // Fetch shorts for student's level and selected track
   const { data: shorts = [], isLoading } = useQuery<PracticeShortItem[]>({
-    queryKey: ['studentPracticeShorts', normalizedLevel, studentTrack],
+    queryKey: ['studentPracticeShorts', normalizedLevel, selectedTrack],
     queryFn: async () => {
       const res = await api.get('/shorts', {
         params: {
           levelCode: normalizedLevel,
-          languageTrack: studentTrack && studentTrack !== 'ALL' ? studentTrack : undefined,
+          languageTrack: selectedTrack && selectedTrack !== 'ALL' ? selectedTrack : undefined,
         },
       });
       return res.data?.shorts || [];
@@ -251,16 +260,49 @@ export const StudentShortsFeed: React.FC<StudentShortsFeedProps> = ({ studentLev
           </div>
         </div>
 
-        {/* Automatic Student Level & Track Badge (Locked Strictly to Student Profile) */}
-        <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-brand-teal-50 dark:bg-brand-teal-950/70 border border-brand-teal-200/80 dark:border-brand-teal-800/80 shrink-0 self-start sm:self-auto">
-          <span className="w-2 h-2 rounded-full bg-brand-teal-500 animate-pulse" />
-          <span className="text-xs font-bold text-brand-teal-900 dark:text-brand-teal-200">
-            {isHe
-              ? `רמת תרגול: ${normalizedLevel} ${studentTrack === 'HE_EN' ? '• עברית לאנגלית' : studentTrack === 'AR_HE' ? '• ערבית לעברית' : studentTrack === 'AR_EN' ? '• ערבית לאנגלית' : ''}`
-              : isAr
-              ? `المستوى: ${normalizedLevel} ${studentTrack === 'AR_HE' ? '• عربي ← عبري' : studentTrack === 'HE_EN' ? '• عبري ← إنجليزي' : studentTrack === 'AR_EN' ? '• عربي ← إنجليزي' : ''}`
-              : `Target: ${normalizedLevel} ${studentTrack === 'AR_HE' ? '• AR ➔ HE' : studentTrack === 'HE_EN' ? '• HE ➔ EN' : studentTrack === 'AR_EN' ? '• AR ➔ EN' : ''}`}
-          </span>
+        {/* Automatic Student Level & Track Badge + Interactive Switcher */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+          {studentTrack && studentTrack !== 'ALL' && (
+            <button
+              type="button"
+              onClick={() => {
+                haptics.tap();
+                setSelectedTrack(studentTrack);
+                setCurrentIndex(0);
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
+                selectedTrack === studentTrack
+                  ? 'bg-brand-teal-800 text-white border-brand-teal-800 shadow-xs'
+                  : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+              }`}
+            >
+              <span className="w-2 h-2 rounded-full bg-brand-teal-500 animate-pulse" />
+              <span>
+                {studentTrack === 'AR_HE'
+                  ? isAr ? 'مساري: عربي ← عبري' : isHe ? 'המסלול שלי: ערבית לעברית' : 'My Track: AR ➔ HE'
+                  : studentTrack === 'HE_EN'
+                  ? isAr ? 'مساري: عبري ← إنجليزي' : isHe ? 'המסלול שלי: עברית לאנגלית' : 'My Track: HE ➔ EN'
+                  : isAr ? 'مساري: عربي ← إنجليزي' : isHe ? 'המסלול שלי: ערבית לאנגלית' : 'My Track: AR ➔ EN'}
+              </span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              haptics.tap();
+              setSelectedTrack('ALL');
+              setCurrentIndex(0);
+            }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
+              selectedTrack === 'ALL'
+                ? 'bg-brand-teal-800 text-white border-brand-teal-800 shadow-xs'
+                : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+            }`}
+          >
+            <span>🌐</span>
+            <span>{isAr ? 'جميع المقاطع' : isHe ? 'כל הסרטונים' : 'All Tracks'}</span>
+          </button>
         </div>
       </div>
 
@@ -283,6 +325,21 @@ export const StudentShortsFeed: React.FC<StudentShortsFeedProps> = ({ studentLev
               ? 'يقوم المعلمون بإضافة مقاطع تدريبية جديدة بشكل دوري، تحقق مجدداً قريباً!'
               : 'Teachers upload new practice shorts regularly. Check back soon!'}
           </p>
+          {selectedTrack !== 'ALL' && (
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  haptics.tap();
+                  setSelectedTrack('ALL');
+                  setCurrentIndex(0);
+                }}
+                className="px-4 py-2 rounded-xl bg-brand-teal-800 hover:bg-brand-teal-900 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
+              >
+                {isAr ? 'استكشاف جميع المقاطع المتاحة' : isHe ? 'צפה בכל הסרטונים הזמינים' : 'Explore All Available Shorts'}
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         /* Dual Layout: Adaptive Shorts Theater (Desktop side queue + Mobile TikTok Stage) */
