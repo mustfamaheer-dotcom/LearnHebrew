@@ -503,7 +503,7 @@ export const AdminDashboard: React.FC = () => {
       onSale: Boolean(pkg.onSale),
       isPopular: Boolean(pkg.isPopular),
       currency: pkg.currency || 'ILS',
-      validityDays: Math.min(Number(pkg.validityDays ?? pkg.durationDays ?? 30), 30),
+      validityDays: Number(pkg.validityDays ?? pkg.durationDays ?? 3650),
       sessionItems: mappedItems,
     });
     setIsCreatingPackage(true);
@@ -900,7 +900,7 @@ export const AdminDashboard: React.FC = () => {
         onSale: Boolean(pkgForm.onSale),
         isPopular: Boolean(pkgForm.isPopular),
         currency: pkgForm.currency || 'ILS',
-        validityDays: Math.min(Number(pkgForm.validityDays) || 30, 30),
+        validityDays: Number(pkgForm.validityDays) || 3650,
         sessionItems: activeSessionItems.map((si) => ({
           sessionTypeId: si.sessionTypeId,
           quantity: Number(si.quantity),
@@ -3721,7 +3721,7 @@ export const AdminDashboard: React.FC = () => {
                             <span className="text-slate-400 dark:text-slate-500 font-bold flex items-center gap-1.5">
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                               <span>
-                                {language === 'he' ? `תוקף ל-${pkg.validityDays ?? pkg.durationDays ?? 30} יום` : `Valid ${pkg.validityDays ?? pkg.durationDays ?? 30} days`}
+                                {language === 'ar' ? 'صالحة حتى استهلاك الحصص' : language === 'he' ? 'בתוקף עד סיום השיעורים' : 'Valid until sessions completed'}
                               </span>
                             </span>
 
@@ -4597,7 +4597,7 @@ export const AdminDashboard: React.FC = () => {
                                 {items.length > 0
                                   ? items.map((si: any) => `${si.quantity}x ${si.sessionType?.name || `${si.sessionType?.durationMinutes ?? 25}m`}`).join(' + ')
                                   : `${selectedPkg.totalLessons ?? 0} ${language === 'he' ? 'שיעורים' : 'lessons'}`}
-                                {` • ${selectedPkg.validityDays || 30} ${language === 'he' ? 'ימי תוקף' : 'days validity'}`}
+                                {` • ${language === 'ar' ? 'صالحة حتى استهلاك الحصص' : language === 'he' ? 'בתוקף עד סיום השיעורים' : 'Valid until sessions completed'}`}
                               </p>
                             </div>
                           </div>
@@ -5085,7 +5085,7 @@ export const AdminDashboard: React.FC = () => {
                         {quotaSummary}
                       </span>
                       <span className="text-[10px] text-slate-400">
-                        • {pkg.validityDays || 30} {language === 'he' ? 'ימי תוקף' : 'days'}
+                        • {language === 'ar' ? 'صالحة حتى استهلاك الحصص' : language === 'he' ? 'בתוקף עד סיום השיעורים' : 'Valid until sessions completed'}
                       </span>
                     </div>
                   </div>
@@ -5505,17 +5505,17 @@ export const AdminDashboard: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between mb-1">
-                <span>{language === 'he' ? 'תוקף החבילה (ימים)' : 'Package Validity (Days)'}</span>
+                <span>{language === 'ar' ? 'صلاحية الحزمة (أيام)' : language === 'he' ? 'תוקף החבילה (ימים)' : 'Package Validity (Days)'}</span>
                 <span className="text-[10px] text-brand-teal-700 dark:text-brand-teal-300 font-semibold">
-                  {language === 'he' ? 'תוקף מרבי 30 יום' : 'Max 30 days'}
+                  {language === 'ar' ? 'حتى استهلاك الحصص' : language === 'he' ? 'עד סיום השיעורים' : 'Valid until sessions used'}
                 </span>
               </label>
               <input
                 type="number"
                 min="1"
-                max="30"
+                placeholder="3650"
                 value={pkgForm.validityDays}
-                onChange={(e) => setPkgForm({ ...pkgForm, validityDays: Math.min(30, Number(e.target.value)) })}
+                onChange={(e) => setPkgForm({ ...pkgForm, validityDays: Number(e.target.value) || 3650 })}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-xs font-black text-slate-900 dark:text-white"
               />
             </div>

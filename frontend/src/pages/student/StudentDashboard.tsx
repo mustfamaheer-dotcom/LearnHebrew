@@ -95,7 +95,9 @@ import {
   Printer,
   ShoppingBag,
   Coins,
+  MessageCircle,
 } from 'lucide-react';
+import { formatWhatsAppUrl } from '../../utils/whatsapp';
 import { ReceiptModal } from '../../components/receipts/ReceiptModal';
 import { ReceiptData } from '../../utils/receiptGenerator';
 
@@ -1363,12 +1365,12 @@ export const StudentDashboard: React.FC = () => {
                         className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                           remainingLessons > 0
                             ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                            : 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+                            : 'bg-brand-teal-50 dark:bg-brand-teal-950/70 text-brand-teal-800 dark:text-brand-teal-300 border border-brand-teal-200 dark:border-brand-teal-800'
                         }`}
                       >
                         {remainingLessons > 0
                           ? (isAr ? 'نشط' : isHe ? 'פעיל' : 'Active')
-                          : (isAr ? 'منتهي الصلاحية' : isHe ? 'פג תוקף' : 'Expired')}
+                          : (isAr ? 'مكتمل' : isHe ? 'הושלם' : 'Completed')}
                       </span>
                     </div>
 
@@ -1408,8 +1410,19 @@ export const StudentDashboard: React.FC = () => {
                           </span>
                         </div>
 
+                        {remainingLessons === 0 && (
+                          <div className="p-3 rounded-xl bg-amber-500/10 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-700/60 text-start space-y-1 animate-fade-in">
+                            <p className="text-xs font-black text-amber-900 dark:text-amber-200">
+                              {isAr ? 'أتممت جميع حصص الباقة بنجاح! 🎓' : isHe ? 'סיימת בהצלחה את כל שיעורי החבילה! 🎓' : 'All package lessons completed! 🎓'}
+                            </p>
+                            <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80">
+                              {isAr ? 'لتجديد الباقة وحجز حصص جديدة، يرجى التواصل معنا عبر واتساب.' : isHe ? 'כדי לחדש את החבילה ולתאם שיעורים חדשים, צור איתנו קשר בוואטסאפ.' : 'To renew your package and book new lessons, contact Engrew on WhatsApp.'}
+                            </p>
+                          </div>
+                        )}
+
                         <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800/60">
-                          <span>{isAr ? 'صالح حتى:' : isHe ? 'בתוקף עד:' : 'Valid until:'} <strong className="text-slate-700 dark:text-slate-300 font-bold">{activePackage ? new Date(activePackage.endDate).toLocaleDateString() : '—'}</strong></span>
+                          <span>{isAr ? 'الصلاحية:' : isHe ? 'תוקף:' : 'Validity:'} <strong className="text-slate-700 dark:text-slate-300 font-bold">{isAr ? 'صالحة حتى استهلاك الحصص' : isHe ? 'בתוקף עד סיום השיעורים' : 'Valid until sessions used'}</strong></span>
                           <button
                             type="button"
                             onClick={handleOpenPackageReceipt}
@@ -1439,13 +1452,25 @@ export const StudentDashboard: React.FC = () => {
                   </div>
 
                   <div className="pt-5 border-t border-slate-100 dark:border-slate-800/80 mt-5">
-                    <button
-                      onClick={() => setActiveTab('booking')}
-                      className="w-full py-2.5 bg-brand-teal-800 hover:bg-brand-teal-900 dark:bg-brand-teal-700 dark:hover:bg-brand-teal-600 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2"
-                    >
-                      <Plus className="w-4 h-4 text-brand-olive-300" />
-                      <span>{isAr ? 'حجز موعد 25 دقيقة' : isHe ? 'הזמן שיעור 25 דק׳' : 'Book 25-Min Slot'}</span>
-                    </button>
+                    {remainingLessons > 0 ? (
+                      <button
+                        onClick={() => setActiveTab('booking')}
+                        className="w-full py-2.5 bg-brand-teal-800 hover:bg-brand-teal-900 dark:bg-brand-teal-700 dark:hover:bg-brand-teal-600 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4 text-brand-olive-300" />
+                        <span>{isAr ? 'حجز موعد 25 دقيقة' : isHe ? 'הזמן שיעור 25 דק׳' : 'Book 25-Min Slot'}</span>
+                      </button>
+                    ) : (
+                      <a
+                        href={formatWhatsAppUrl(undefined, isAr ? 'مرحباً Engrew، أتممت جميع حصص باقتي وأود تجديد الباقة لحجز دروس جديدة.' : isHe ? 'שלום Engrew, סיימתי את שיעורי החבילה שלי ואני מעוניין לחדש כדי לקבוע שיעורים נוספים.' : 'Hello Engrew, I completed all my package lessons and would like to renew to book new sessions.')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-extrabold text-xs rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <MessageCircle className="w-4 h-4 text-emerald-200" />
+                        <span>{isAr ? 'تجديد الباقة عبر واتساب' : isHe ? 'חידוש חבילה בוואטסאפ' : 'Renew Package via WhatsApp'}</span>
+                      </a>
+                    )}
                   </div>
                 </div>
 

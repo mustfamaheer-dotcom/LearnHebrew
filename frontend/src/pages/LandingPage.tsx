@@ -1789,7 +1789,7 @@ export const LandingPage: React.FC = () => {
                       {lessonsCount} × {selectedDuration} {loc('دقيقة', 'דק׳', 'min')}
                     </span>
                     <span>•</span>
-                    <span>{loc('صلاحية 30 يوماً', 'תוקף 30 יום', `Valid ${pkg.validityDays || 30} days`)}</span>
+                    <span>{loc('صالحة حتى استهلاك الحصص', 'בתוקף עד סיום השיעורים', 'Valid until sessions completed')}</span>
                   </div>
 
                   {/* Features Bullet List */}

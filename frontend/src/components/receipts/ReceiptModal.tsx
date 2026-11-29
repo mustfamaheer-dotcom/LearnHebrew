@@ -248,7 +248,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                     <td className="py-4 px-4 whitespace-nowrap">
                       <div className="font-bold text-slate-800 dark:text-slate-200">{sessionLabel}</div>
                       <div className="text-[10px] text-slate-400">
-                        {isHe ? `תוקף: ${data.packageDetails?.validityDays || 30} יום` : `Valid for ${data.packageDetails?.validityDays || 30} days`}
+                        {isHe ? 'בתוקף עד סיום השיעורים' : 'Valid until sessions completed'}
                       </div>
                     </td>
                     <td className="py-4 px-4 text-end whitespace-nowrap">

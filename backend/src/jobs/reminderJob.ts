@@ -106,48 +106,16 @@ export const executeReminderCheck = async (): Promise<ReminderCheckResult> => {
       }
     }
 
-    // 2. Package & Session Balance Expiry Check (Daily sweep)
-    const expiredBalances = await prisma.studentSessionBalance.findMany({
+    // 2. Ensure package balances never expire automatically (valid until used up)
+    // Clear any lingering expiresAt on balances to guarantee session validity
+    await prisma.studentSessionBalance.updateMany({
       where: {
-        expiresAt: { lt: now },
-        balance: { gt: 0 },
+        expiresAt: { not: null },
       },
-      include: {
-        student: { include: { user: true } },
-        sessionType: true,
+      data: {
+        expiresAt: null,
       },
     });
-
-    for (const exp of expiredBalances) {
-      await prisma.$transaction([
-        prisma.studentSessionBalance.update({
-          where: { id: exp.id },
-          data: { balance: 0 },
-        }),
-        prisma.sessionBalanceLedger.create({
-          data: {
-            studentId: exp.studentId,
-            sessionTypeId: exp.sessionTypeId,
-            delta: -exp.balance,
-            balanceAfter: 0,
-            reason: 'EXPIRY',
-            createdById: 'system',
-          },
-        }),
-        prisma.notification.create({
-          data: {
-            userId: exp.student.userId,
-            type: 'PACKAGE_EXPIRED',
-            title: 'Session Package Expired ⏳',
-            titleEn: 'Session Package Expired ⏳',
-            titleHe: 'תוקף חבילת השיעורים פג ⏳',
-            body: `Your unused sessions for ${exp.sessionType.labelEn} expired after the 30-day validity window.`,
-            bodyEn: `Your unused sessions for ${exp.sessionType.labelEn} expired after the 30-day validity window.`,
-            bodyHe: `השיעורים שנותרו עבור ${exp.sessionType.labelHe} פגו בתום 30 ימי התוקף.`,
-          },
-        }),
-      ]);
-    }
   } catch (error: any) {
     console.error('[ReminderJob Scheduler Error]', error);
   }
@@ -160,7 +128,7 @@ export const executeReminderCheck = async (): Promise<ReminderCheckResult> => {
 };
 
 export const startReminderJob = () => {
-  console.log('⏰ [ReminderJob] Initialized 1-day & 1-hour reminder scheduler and 30-day package balance auditor.');
+  console.log('⏰ [ReminderJob] Initialized 1-day & 1-hour reminder scheduler and session balance guardian.');
   setTimeout(executeReminderCheck, 5000);
   setInterval(executeReminderCheck, 60 * 1000);
 };

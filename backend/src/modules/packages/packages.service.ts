@@ -21,7 +21,8 @@ export async function createPackage(data: any) {
     ? items.reduce((acc: number, curr: any) => acc + Number(curr.quantity), 0)
     : (Number(data.totalLessons) || 0);
 
-  const validityDays = Math.min(Number(data.validityDays) || 30, 30);
+  // Default to long-horizon validity (valid until all sessions are completed)
+  const validityDays = Number(data.validityDays) || 3650;
 
   const created = await prisma.package.create({
     data: {
@@ -56,7 +57,7 @@ export async function createPackage(data: any) {
 }
 
 export async function updatePackage(id: string, data: any) {
-  const validityDays = data.validityDays ? Math.min(Number(data.validityDays), 30) : undefined;
+  const validityDays = data.validityDays !== undefined ? Number(data.validityDays) : undefined;
 
   const updated = await prisma.$transaction(async (tx) => {
     if (data.sessionItems) {
@@ -155,7 +156,9 @@ export async function assignPackageToStudent(params: {
   if (!student) throw { status: 404, message: 'Student not found' };
 
   const startDate = params.startDate ? new Date(params.startDate) : new Date();
-  const validityDays = Math.min(pkg.validityDays || 30, 30);
+  // Packages remain valid as long as student has remaining sessions (no 30-day auto-expiry cutoff).
+  // A 10-year horizon (3650 days) satisfies database non-null DateTime constraints without expiring active credits.
+  const validityDays = pkg.validityDays && pkg.validityDays > 30 ? pkg.validityDays : 3650;
   const endDate = new Date(startDate.getTime() + validityDays * 24 * 60 * 60 * 1000);
 
   const grantedCredits =
@@ -181,7 +184,7 @@ export async function assignPackageToStudent(params: {
       },
     });
 
-    // Credit session balances
+    // Credit session balances (expiresAt: null ensures sessions never expire by time)
     if (pkg.sessionItems.length > 0) {
       for (const item of pkg.sessionItems) {
         const existing = await tx.studentSessionBalance.findUnique({
@@ -200,12 +203,12 @@ export async function assignPackageToStudent(params: {
               sessionTypeId: item.sessionTypeId,
             },
           },
-          update: { balance: { increment: item.quantity }, expiresAt: endDate },
+          update: { balance: { increment: item.quantity }, expiresAt: null },
           create: {
             studentId: student.id,
             sessionTypeId: item.sessionTypeId,
             balance: item.quantity,
-            expiresAt: endDate,
+            expiresAt: null,
           },
         });
         await tx.sessionBalanceLedger.create({
@@ -250,7 +253,7 @@ export async function grantStudentCredits(params: {
         description: 'Direct session credits granted by administration',
         descriptionHe: 'קרדיטים לשיעורים שהוענקו ישירות על ידי ההנהלה',
         totalLessons: params.credits,
-        validityDays: 30,
+        validityDays: 3650,
         price: 0,
         currency: 'USD',
         isActive: true,
@@ -259,7 +262,7 @@ export async function grantStudentCredits(params: {
   }
 
   const startDate = new Date();
-  const endDate = new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const endDate = new Date(startDate.getTime() + 3650 * 24 * 60 * 60 * 1000);
 
   return prisma.studentPackage.create({
     data: {

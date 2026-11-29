@@ -97,7 +97,8 @@ export async function approvePayment(paymentId: string, approvedById: string) {
   const pkg = payment.package;
 
   const startDate = new Date();
-  const validityDays = Math.min(pkg.validityDays || 30, 30); // Max 30 days rule
+  // Valid as long as student has remaining sessions (no 30-day auto-expiry cutoff)
+  const validityDays = pkg.validityDays && pkg.validityDays > 30 ? pkg.validityDays : 3650;
   const endDate = new Date(startDate.getTime() + validityDays * 24 * 60 * 60 * 1000);
 
   // Compute total sessions
@@ -154,13 +155,13 @@ export async function approvePayment(paymentId: string, approvedById: string) {
         },
         update: {
           balance: { increment: item.quantity },
-          expiresAt: endDate,
+          expiresAt: null,
         },
         create: {
           studentId: payment.studentId,
           sessionTypeId: item.sessionTypeId,
           balance: item.quantity,
-          expiresAt: endDate,
+          expiresAt: null,
         },
       });
 

@@ -100,6 +100,13 @@ export async function getStudentDashboard(studentIdOrUserId: string) {
           },
           include: { package: true },
           orderBy: { createdAt: 'desc' },
+        }).then(async (active) => {
+          if (active) return active;
+          return prisma.studentPackage.findFirst({
+            where: { studentId: student.id },
+            include: { package: true },
+            orderBy: { createdAt: 'desc' },
+          });
         }),
         prisma.homework.findMany({
           where: {

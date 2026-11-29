@@ -29,8 +29,10 @@ import {
   ArrowRight,
   CalendarCheck,
   RefreshCw,
+  MessageCircle,
   X,
 } from 'lucide-react';
+import { formatWhatsAppUrl } from '../../utils/whatsapp';
 
 interface StudentBookingFlowProps {
   studentId: string;
@@ -544,13 +546,41 @@ export const StudentBookingFlow: React.FC<StudentBookingFlowProps> = ({
             <Layers className="w-4 h-4 text-emerald-500" />
             <span>
               {loc('رصيد الباقة المتاح:', 'יתרת חבילה זמינה:', 'Package Quota:')}{' '}
-              <strong className="text-emerald-600 dark:text-emerald-400 font-extrabold">
+              <strong className={`font-extrabold ${(selectedSessionBalance?.balance || 0) > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                 {selectedSessionBalance?.balance || 0}
               </strong>{' '}
               {loc(`حصص ${selectedDuration} دقيقة`, `שיעורי ${selectedDuration} דק׳`, `${selectedDuration}m sessions`)}
             </span>
           </div>
         </div>
+
+        {/* Zero Quota Banner with Direct WhatsApp Renewal */}
+        {(!selectedSessionBalance || selectedSessionBalance.balance <= 0) && (
+          <div className="p-3.5 sm:p-4 rounded-xl bg-amber-500/10 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-start animate-fade-in">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-xs font-black text-amber-900 dark:text-amber-200">
+                  {loc('استنفدت جميع حصص باقتك الحالية', 'סיימת את כל השיעורים בחבילה הנוכחית', 'All package sessions have been completed')}
+                </p>
+                <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 mt-0.5">
+                  {loc('لتجديد الباقة وحجز حصص جديدة، تواصل معنا مباشرة عبر واتساب.', 'לחידוש החבילה ותיאום שיעורים חדשים, אנא פנה אלינו בוואטסאפ.', 'To renew your package and book new lessons, contact us on WhatsApp.')}
+                </p>
+              </div>
+            </div>
+            <a
+              href={formatWhatsAppUrl(undefined, loc('مرحباً Engrew، لقد أنهيت جميع حصص باقتي وأود تجديد الباقة لحجز دروس جديدة.', 'שלום Engrew, סיימתי את שיעורי החבילה שלי ואני מעוניין לחדש כדי לקבוע שיעורים נוספים.', 'Hello Engrew, I have finished my package sessions and would like to renew to book new lessons.'))}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shrink-0 shadow-xs transition-colors cursor-pointer"
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>{loc('تواصل للتجديد عبر واتساب', 'פנה בוואטסאפ לחידוש', 'Contact on WhatsApp')}</span>
+            </a>
+          </div>
+        )}
 
         {/* 2 Tabs: One-Time vs Regular Booking */}
         <div className="grid grid-cols-2 gap-2 p-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">

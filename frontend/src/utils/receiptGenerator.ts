@@ -569,7 +569,7 @@ export function generateReceiptHtml(data: ReceiptData, language: 'en' | 'he' | '
             </td>
             <td>
               <div style="font-weight: 700;">${sessionLabel}</div>
-              <div class="item-desc">${isHe ? `תוקף: ${data.packageDetails?.validityDays || 30} ימים` : `Valid for ${data.packageDetails?.validityDays || 30} days`}</div>
+              <div class="item-desc">${isHe ? 'בתוקף עד סיום השיעורים' : 'Valid until sessions completed'}</div>
             </td>
             <td style="text-align: ${isHe ? 'left' : 'right'};">
               <div style="font-weight: 800; font-size: 14px; color: #0f766e;">+${data.amount} ${isHe ? 'שיעורים' : 'Sessions'}</div>

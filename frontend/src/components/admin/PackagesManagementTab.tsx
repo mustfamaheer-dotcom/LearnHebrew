@@ -684,7 +684,7 @@ export const PackagesManagementTab: React.FC = () => {
             </div>
 
             <div className="pt-4 border-t border-slate-100 dark:border-slate-800 mt-6 flex items-center justify-between">
-              <span className="text-xs text-slate-400 font-medium">Valid {pkg.validityDays} days</span>
+              <span className="text-xs text-slate-400 font-medium">Valid until sessions completed</span>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => openEditModal(pkg)}

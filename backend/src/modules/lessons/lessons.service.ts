@@ -138,19 +138,12 @@ export async function bookLesson(data: {
   }
 
   const hasSessionBalance = (userSessionBalance?.balance || 0) > 0;
-  const isExpired = userSessionBalance?.expiresAt && new Date() > userSessionBalance.expiresAt;
 
   if (!isPrivileged) {
-    if (isExpired) {
-      throw {
-        status: 400,
-        message: 'Your session package balance has expired (packages have a 30-day maximum validity). Please purchase a new package to continue booking.',
-      };
-    }
     if (!hasSessionBalance) {
       throw {
         status: 400,
-        message: `Insufficient session balance for ${sessionType?.labelEn || `${duration}-min`} sessions. Current balance: 0. Please contact your sales advisor or purchase a session package.`,
+        message: `لقد استنفدت جميع حصص باقتك الحالية. لتجديد الباقة وحجز حصص جديدة، يرجى التواصل معنا عبر واتساب / You have completed all sessions in your package. Please contact Engrew on WhatsApp to renew your package.`,
       };
     }
   }
@@ -183,7 +176,9 @@ export async function bookLesson(data: {
   }
 
   return prisma.$transaction(async (tx) => {
-    // Deduct 1 session from balance if available
+    let linkedStudentPackageId: string | undefined;
+
+    // Deduct 1 session from balance if available & increment package usage
     if (userSessionBalance && userSessionBalance.balance > 0 && sessionType) {
       const newBal = userSessionBalance.balance - 1;
       await tx.studentSessionBalance.update({
@@ -201,6 +196,24 @@ export async function bookLesson(data: {
           createdById: data.bookedById,
         },
       });
+
+      // Track usage on student package
+      const activePkg = await tx.studentPackage.findFirst({
+        where: { studentId: student.id, status: 'ACTIVE' },
+        orderBy: { startDate: 'asc' },
+      });
+      if (activePkg) {
+        linkedStudentPackageId = activePkg.id;
+        const newUsed = activePkg.lessonsUsed + 1;
+        const isExhausted = newUsed >= activePkg.lessonsTotal;
+        await tx.studentPackage.update({
+          where: { id: activePkg.id },
+          data: {
+            lessonsUsed: newUsed,
+            status: isExhausted ? 'COMPLETED' : 'ACTIVE',
+          },
+        });
+      }
     }
 
     // Resolve Zoom Link
@@ -223,6 +236,7 @@ export async function bookLesson(data: {
         studentId: student.id,
         teacherId: teacher.id,
         timeSlotId: data.timeSlotId,
+        studentPackageId: linkedStudentPackageId,
         sessionTypeId: sessionType?.id,
         scheduledAt: data.scheduledAt,
         durationMinutes: duration,
@@ -388,7 +402,7 @@ export async function bookRegularLessons(data: {
     if (currentBalance < totalLessonsToBook) {
       throw {
         status: 400,
-        message: `Insufficient session balance for regular booking. Booking ${data.recurringSlots.length} weekly slot(s) across ${weeksCount} weeks requires ${totalLessonsToBook} sessions, but your current balance is ${currentBalance}. Please book one-time lessons or top up your package.`,
+        message: `لقد استنفدت جميع حصص باقتك الحالية أو أن الرصيد المتبقي غير كافٍ. الرصيد الحالي: ${currentBalance}، المطلوب: ${totalLessonsToBook}. لتجديد الباقة وحجز حصص جديدة، يرجى التواصل معنا عبر واتساب / Insufficient package session balance for regular booking. Current balance: ${currentBalance}, required: ${totalLessonsToBook}. Please contact Engrew on WhatsApp to renew your package.`,
       };
     }
   }
@@ -481,6 +495,29 @@ export async function bookRegularLessons(data: {
           createdById: data.bookedById,
         },
       });
+
+      // Track usage across student packages
+      let remainingToDeduct = totalLessonsToBook;
+      const activePkgs = await tx.studentPackage.findMany({
+        where: { studentId: student.id, status: 'ACTIVE' },
+        orderBy: { startDate: 'asc' },
+      });
+      for (const pkg of activePkgs) {
+        if (remainingToDeduct <= 0) break;
+        const remainingInPkg = Math.max(0, pkg.lessonsTotal - pkg.lessonsUsed);
+        const take = Math.min(remainingToDeduct, remainingInPkg);
+        if (take > 0) {
+          const newUsed = pkg.lessonsUsed + take;
+          remainingToDeduct -= take;
+          await tx.studentPackage.update({
+            where: { id: pkg.id },
+            data: {
+              lessonsUsed: newUsed,
+              status: newUsed >= pkg.lessonsTotal ? 'COMPLETED' : 'ACTIVE',
+            },
+          });
+        }
+      }
     }
 
     const resolvedZoomLink =
@@ -710,6 +747,23 @@ export async function cancelLesson(id: string, cancelledById: string, cancelReas
           createdById: cancelledById,
         },
       });
+
+      // Restore package usage on the associated student package
+      if (lesson.studentPackageId) {
+        const pkg = await tx.studentPackage.findUnique({
+          where: { id: lesson.studentPackageId },
+        });
+        if (pkg) {
+          const newUsed = Math.max(0, pkg.lessonsUsed - 1);
+          await tx.studentPackage.update({
+            where: { id: pkg.id },
+            data: {
+              lessonsUsed: newUsed,
+              status: 'ACTIVE',
+            },
+          });
+        }
+      }
     }
 
     cacheInvalidatePrefix('teachers');
