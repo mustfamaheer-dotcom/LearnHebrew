@@ -3266,9 +3266,48 @@ export const StudentDashboard: React.FC = () => {
               <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-xs transition-colors">
 
               {/* Active Game Modal / Container */}
-              {activeGame ? (
+              {activeGame ? (() => {
+                const activeGameLevelCode = String(activeGame.levelModel?.code || activeGame.level || '').toUpperCase();
+                const isLevel1Game = activeGameLevelCode === 'A1' || activeGameLevelCode === 'BEGINNER';
+                const studentNativeCode = String(
+                  dashboard?.student?.user?.nativeLanguage?.code ||
+                    (user as any)?.nativeLanguage?.code ||
+                    'en'
+                ).toLowerCase();
+                const studentLearningCode = String(
+                  dashboard?.student?.user?.learningLanguage?.code ||
+                    (user as any)?.learningLanguage?.code ||
+                    'he'
+                ).toLowerCase();
+
+                // Level 1 (A1) games for Hebrew learners must NOT show prompts/clues in Hebrew even if UI language is switched to Hebrew,
+                // to prevent revealing answers directly in beginner translation questions. Level 2+ (A2-C2) allows Hebrew prompts freely.
+                const isLevel1HebrewBlocked =
+                  isLevel1Game &&
+                  language === 'he' &&
+                  (studentLearningCode === 'he' || studentNativeCode !== 'he');
+
+                const effectiveGameContentLang = isLevel1HebrewBlocked
+                  ? studentNativeCode === 'ar'
+                    ? 'ar'
+                    : 'en'
+                  : language;
+
+                return (
                 <div className="p-6 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-brand-teal-100 dark:border-slate-700 mb-8">
-                  <div className="flex justify-end mb-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    {isLevel1HebrewBlocked ? (
+                      <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-400/40 text-amber-800 dark:text-amber-300 text-[11px] font-bold">
+                        <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {effectiveGameContentLang === 'ar'
+                            ? 'שאלות רמה A1 מוצגות בערבית (שפת האם שלך) כדי למנוע חשיפת תשובות בעברית'
+                            : 'Level A1 questions remain in English so Hebrew answers are not revealed'}
+                        </span>
+                      </div>
+                    ) : (
+                      <div />
+                    )}
                     <button
                       onClick={() => setActiveGame(null)}
                       className="text-xs font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 flex items-center gap-1"
@@ -3284,6 +3323,7 @@ export const StudentDashboard: React.FC = () => {
                       title={isAr && GAME_AR_MAP[activeGame.title]?.title ? GAME_AR_MAP[activeGame.title].title : isAr && activeGame.configJson?.titleAr ? activeGame.configJson.titleAr : isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
                       titleHe={activeGame.titleHe}
                       titleAr={GAME_AR_MAP[activeGame.title]?.title || activeGame.configJson?.titleAr || activeGame.titleAr}
+                      contentLanguage={effectiveGameContentLang}
                       cards={activeGame.configJson?.cards || []}
                       pointsReward={activeGame.pointsReward}
                       onFinish={() => {
@@ -3299,6 +3339,7 @@ export const StudentDashboard: React.FC = () => {
                       title={isAr && GAME_AR_MAP[activeGame.title]?.title ? GAME_AR_MAP[activeGame.title].title : isAr && activeGame.configJson?.titleAr ? activeGame.configJson.titleAr : isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
                       titleHe={activeGame.titleHe}
                       titleAr={GAME_AR_MAP[activeGame.title]?.title || activeGame.configJson?.titleAr || activeGame.titleAr}
+                      contentLanguage={effectiveGameContentLang}
                       questions={activeGame.configJson?.questions || []}
                       pointsReward={activeGame.pointsReward}
                       onFinish={() => {
@@ -3314,6 +3355,7 @@ export const StudentDashboard: React.FC = () => {
                       title={isAr && GAME_AR_MAP[activeGame.title]?.title ? GAME_AR_MAP[activeGame.title].title : isAr && activeGame.configJson?.titleAr ? activeGame.configJson.titleAr : isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
                       titleHe={activeGame.titleHe}
                       titleAr={GAME_AR_MAP[activeGame.title]?.title || activeGame.configJson?.titleAr || activeGame.titleAr}
+                      contentLanguage={effectiveGameContentLang}
                       pairs={activeGame.configJson?.pairs || []}
                       pointsReward={activeGame.pointsReward}
                       onFinish={() => {
@@ -3329,6 +3371,7 @@ export const StudentDashboard: React.FC = () => {
                       title={isAr && GAME_AR_MAP[activeGame.title]?.title ? GAME_AR_MAP[activeGame.title].title : isAr && activeGame.configJson?.titleAr ? activeGame.configJson.titleAr : isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
                       titleHe={activeGame.titleHe}
                       titleAr={GAME_AR_MAP[activeGame.title]?.title || activeGame.configJson?.titleAr || activeGame.titleAr}
+                      contentLanguage={effectiveGameContentLang}
                       sentences={activeGame.configJson?.sentences || []}
                       pointsReward={activeGame.pointsReward}
                       onFinish={() => {
@@ -3344,6 +3387,7 @@ export const StudentDashboard: React.FC = () => {
                       title={isAr && GAME_AR_MAP[activeGame.title]?.title ? GAME_AR_MAP[activeGame.title].title : isAr && activeGame.configJson?.titleAr ? activeGame.configJson.titleAr : isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
                       titleHe={activeGame.titleHe}
                       titleAr={GAME_AR_MAP[activeGame.title]?.title || activeGame.configJson?.titleAr || activeGame.titleAr}
+                      contentLanguage={effectiveGameContentLang}
                       words={activeGame.configJson?.words || []}
                       pointsReward={activeGame.pointsReward}
                       onFinish={() => {
@@ -3359,6 +3403,7 @@ export const StudentDashboard: React.FC = () => {
                       title={isAr && GAME_AR_MAP[activeGame.title]?.title ? GAME_AR_MAP[activeGame.title].title : isAr && activeGame.configJson?.titleAr ? activeGame.configJson.titleAr : isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
                       titleHe={activeGame.titleHe}
                       titleAr={GAME_AR_MAP[activeGame.title]?.title || activeGame.configJson?.titleAr || activeGame.titleAr}
+                      contentLanguage={effectiveGameContentLang}
                       rounds={activeGame.configJson?.rounds || []}
                       pointsReward={activeGame.pointsReward}
                       onFinish={() => {
@@ -3374,6 +3419,7 @@ export const StudentDashboard: React.FC = () => {
                       title={isAr && GAME_AR_MAP[activeGame.title]?.title ? GAME_AR_MAP[activeGame.title].title : isAr && activeGame.configJson?.titleAr ? activeGame.configJson.titleAr : isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
                       titleHe={activeGame.titleHe}
                       titleAr={GAME_AR_MAP[activeGame.title]?.title || activeGame.configJson?.titleAr || activeGame.titleAr}
+                      contentLanguage={effectiveGameContentLang}
                       cards={
                         activeGame.configJson?.cards ||
                         (activeGame.configJson?.drills || []).map((d: any) => ({
@@ -3390,7 +3436,8 @@ export const StudentDashboard: React.FC = () => {
                     />
                   )}
                 </div>
-              ) : (
+                );
+              })() : (
                 <div className="space-y-6">
                   {/* Level Filter Bar */}
                   <div className="flex flex-wrap items-center gap-2 p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/70 dark:border-slate-800">

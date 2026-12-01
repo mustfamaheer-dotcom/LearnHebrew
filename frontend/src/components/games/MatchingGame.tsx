@@ -20,6 +20,7 @@ interface MatchingGameProps {
   title: string;
   titleHe: string;
   titleAr?: string;
+  contentLanguage?: string;
   pairs: Pair[];
   pointsReward: number;
   onFinish?: () => void;
@@ -30,13 +31,17 @@ export const MatchingGame: React.FC<MatchingGameProps> = ({
   title,
   titleHe,
   titleAr,
+  contentLanguage,
   pairs,
   pointsReward,
   onFinish,
 }) => {
   const { t, language } = useTranslation();
+  const effectiveLang = contentLanguage || language;
   const isAr = language === 'ar';
   const isHe = language === 'he';
+  const isContentAr = effectiveLang === 'ar';
+  const isContentHe = effectiveLang === 'he';
   const loc = (ar: string, he: string, en: string) => (isAr ? ar : isHe ? he : en);
 
   const [hebrewOrder, setHebrewOrder] = useState<number[]>([]);
@@ -72,9 +77,9 @@ export const MatchingGame: React.FC<MatchingGameProps> = ({
 
   const englishList = meaningOrder.map((idx) => {
     const p: any = (pairs || [])[idx] || {};
-    const text = isAr
+    const text = isContentAr
       ? p.rightAr || p.right || p.english || ''
-      : isHe
+      : isContentHe
       ? p.rightHe || p.right || p.english || ''
       : p.right || p.english || '';
     return { id: `pair-${idx}`, text };
@@ -258,7 +263,7 @@ export const MatchingGame: React.FC<MatchingGameProps> = ({
         {/* Meanings */}
         <div className="space-y-3">
           <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block text-center">
-            {loc('المعنى بالعربية', 'משמעות / הגדרה', 'English')}
+            {isContentAr ? 'المعنى بالعربية' : isContentHe ? 'משמעות / הגדרה' : 'English'}
           </span>
           {englishList.map((item) => {
             const isMatched = matchedIds.includes(item.id);
@@ -279,7 +284,7 @@ export const MatchingGame: React.FC<MatchingGameProps> = ({
             return (
               <button
                 key={item.id}
-                dir={isAr || isHe ? 'rtl' : 'ltr'}
+                dir={isContentAr || isContentHe ? 'rtl' : 'ltr'}
                 onClick={() => handleEnglishClick(item.id)}
                 disabled={isMatched}
                 className={`w-full py-3 px-4 rounded-xl border text-center transition-all text-sm font-semibold shadow-2xs ${cardStyle}`}

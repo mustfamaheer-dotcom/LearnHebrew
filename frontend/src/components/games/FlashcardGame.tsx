@@ -21,6 +21,7 @@ interface FlashcardGameProps {
   title: string;
   titleHe: string;
   titleAr?: string;
+  contentLanguage?: string;
   cards: FlashcardItem[];
   pointsReward: number;
   onFinish?: () => void;
@@ -31,13 +32,17 @@ export const FlashcardGame: React.FC<FlashcardGameProps> = ({
   title,
   titleHe,
   titleAr,
+  contentLanguage,
   cards,
   pointsReward,
   onFinish,
 }) => {
   const { t, language } = useTranslation();
+  const effectiveLang = contentLanguage || language;
   const isAr = language === 'ar';
   const isHe = language === 'he';
+  const isContentAr = effectiveLang === 'ar';
+  const isContentHe = effectiveLang === 'he';
   const loc = (ar: string, he: string, en: string) => (isAr ? ar : isHe ? he : en);
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -47,14 +52,14 @@ export const FlashcardGame: React.FC<FlashcardGameProps> = ({
   const [awardedPoints, setAwardedPoints] = useState(0);
 
   const currentCard = cards[currentIndex] || { front: '', back: '' };
-  const cardBack = isAr
+  const cardBack = isContentAr
     ? currentCard.backAr || currentCard.back
-    : isHe
+    : isContentHe
     ? currentCard.backHe || currentCard.back
     : currentCard.back;
-  const cardExample = isAr
+  const cardExample = isContentAr
     ? currentCard.exampleAr || currentCard.example
-    : isHe
+    : isContentHe
     ? currentCard.exampleHe || currentCard.example
     : currentCard.example;
 
@@ -221,10 +226,10 @@ export const FlashcardGame: React.FC<FlashcardGameProps> = ({
           {/* Back (Meaning) */}
           <div className="absolute inset-0 bg-gradient-to-br from-brand-teal-900 to-brand-teal-950 text-white rounded-3xl shadow-md p-6 flex flex-col justify-between items-center backface-hidden rotate-y-180">
             <span className="text-[11px] text-brand-teal-200 uppercase tracking-widest font-bold">
-              {loc('المعنى بالعربية', 'משמעות והסבר', 'English Translation')}
+              {isContentAr ? 'المعنى بالعربية' : isContentHe ? 'משמעות והסבר' : 'English Translation'}
             </span>
 
-            <div className="text-center my-auto" dir={isAr || isHe ? 'rtl' : 'ltr'}>
+            <div className="text-center my-auto" dir={isContentAr || isContentHe ? 'rtl' : 'ltr'}>
               <h4 className="text-2xl sm:text-3xl font-extrabold mb-3 text-white">{cardBack}</h4>
               {cardExample && (
                 <p className="text-sm text-brand-olive-300 font-medium italic">

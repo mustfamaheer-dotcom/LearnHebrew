@@ -35,6 +35,7 @@ interface SpeedRoundGameProps {
   title: string;
   titleHe: string;
   titleAr?: string;
+  contentLanguage?: string;
   rounds: SpeedRoundItem[];
   pointsReward: number;
   onFinish?: () => void;
@@ -46,14 +47,18 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
   title,
   titleHe,
   titleAr,
+  contentLanguage,
   rounds = [],
   pointsReward,
   onFinish,
   durationSeconds = 45,
 }) => {
   const { t, language } = useTranslation();
+  const effectiveLang = contentLanguage || language;
   const isAr = language === 'ar';
   const isHe = language === 'he';
+  const isContentAr = effectiveLang === 'ar';
+  const isContentHe = effectiveLang === 'he';
   const loc = (ar: string, he: string, en: string) => (isAr ? ar : isHe ? he : en);
 
   const [isPlaying, setIsPlaying] = useState(false);
@@ -72,21 +77,21 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
     options: [],
     answer: '',
   };
-  const roundPrompt = isAr
+  const roundPrompt = isContentAr
     ? currentRound.promptAr || currentRound.prompt
-    : isHe
+    : isContentHe
     ? currentRound.promptHe || currentRound.prompt
     : currentRound.prompt;
   const roundOptions =
-    isAr && Array.isArray(currentRound.optionsAr) && currentRound.optionsAr.length > 0
+    isContentAr && Array.isArray(currentRound.optionsAr) && currentRound.optionsAr.length > 0
       ? currentRound.optionsAr
-      : isHe && Array.isArray(currentRound.optionsHe) && currentRound.optionsHe.length > 0
+      : isContentHe && Array.isArray(currentRound.optionsHe) && currentRound.optionsHe.length > 0
       ? currentRound.optionsHe
       : currentRound.options || [];
   const roundAnswer =
-    isAr && currentRound.answerAr
+    isContentAr && currentRound.answerAr
       ? currentRound.answerAr
-      : isHe && currentRound.answerHe
+      : isContentHe && currentRound.answerHe
       ? currentRound.answerHe
       : currentRound.answer || '';
 

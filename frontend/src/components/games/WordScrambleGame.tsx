@@ -31,6 +31,7 @@ interface WordScrambleGameProps {
   title: string;
   titleHe: string;
   titleAr?: string;
+  contentLanguage?: string;
   words: WordScrambleItem[];
   pointsReward: number;
   onFinish?: () => void;
@@ -41,13 +42,17 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
   title,
   titleHe,
   titleAr,
+  contentLanguage,
   words = [],
   pointsReward,
   onFinish,
 }) => {
   const { t, language } = useTranslation();
+  const effectiveLang = contentLanguage || language;
   const isAr = language === 'ar';
   const isHe = language === 'he';
+  const isContentAr = effectiveLang === 'ar';
+  const isContentHe = effectiveLang === 'he';
   const loc = (ar: string, he: string, en: string) => (isAr ? ar : isHe ? he : en);
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -61,9 +66,9 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
 
   const safeWords = Array.isArray(words) && words.length > 0 ? words : [];
   const currentItem = safeWords[currentIndex] || { word: '' };
-  const clueText = isAr
+  const clueText = isContentAr
     ? currentItem.clueAr || currentItem.clue
-    : isHe
+    : isContentHe
     ? currentItem.clueHe || currentItem.clue
     : currentItem.clue;
 
@@ -253,7 +258,7 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
         <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">
           {loc('المعنى / التلميح:', 'משמעות / רמז:', 'Meaning / Clue:')}
         </span>
-        <p dir={isAr || isHe ? 'rtl' : 'ltr'} className="text-base font-bold text-slate-800 dark:text-slate-100">
+        <p dir={isContentAr || isContentHe ? 'rtl' : 'ltr'} className="text-base font-bold text-slate-800 dark:text-slate-100">
           {clueText || loc('رتّب الحروف العبرية لتكوين الكلمة الصحيحة.', 'סדר את האותיות בעברית ליצירת המילה הנכונה.', 'Unscramble the Hebrew letters to spell the word.')}
         </p>
         {currentItem.phonetic && showClue && (

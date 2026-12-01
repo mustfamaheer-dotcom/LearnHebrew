@@ -29,6 +29,7 @@ interface SentenceBuilderGameProps {
   title: string;
   titleHe: string;
   titleAr?: string;
+  contentLanguage?: string;
   sentences: SentenceItem[];
   pointsReward: number;
   onFinish?: () => void;
@@ -39,13 +40,17 @@ export const SentenceBuilderGame: React.FC<SentenceBuilderGameProps> = ({
   title,
   titleHe,
   titleAr,
+  contentLanguage,
   sentences = [],
   pointsReward,
   onFinish,
 }) => {
   const { t, language } = useTranslation();
+  const effectiveLang = contentLanguage || language;
   const isAr = language === 'ar';
   const isHe = language === 'he';
+  const isContentAr = effectiveLang === 'ar';
+  const isContentHe = effectiveLang === 'he';
   const loc = (ar: string, he: string, en: string) => (isAr ? ar : isHe ? he : en);
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -59,9 +64,9 @@ export const SentenceBuilderGame: React.FC<SentenceBuilderGameProps> = ({
 
   const safeSentences = Array.isArray(sentences) && sentences.length > 0 ? sentences : [];
   const currentSentence = safeSentences[currentIndex] || { words: [], correct: '' };
-  const targetTranslation = isAr
+  const targetTranslation = isContentAr
     ? currentSentence.translationAr || currentSentence.translation
-    : isHe
+    : isContentHe
     ? currentSentence.translationHe || currentSentence.translation
     : currentSentence.translation;
 
@@ -251,9 +256,9 @@ export const SentenceBuilderGame: React.FC<SentenceBuilderGameProps> = ({
       {/* Target Translation Clue */}
       <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200/70 dark:border-slate-800 text-center space-y-1">
         <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">
-          {loc('المعنى المطلوب (بالعربية):', 'משמעות / הקשר:', 'Target Meaning (English):')}
+          {isContentAr ? 'المعنى المطلوب (بالعربية):' : isContentHe ? 'משמעות / הקשר:' : 'Target Meaning (English):'}
         </span>
-        <p dir={isAr || isHe ? 'rtl' : 'ltr'} className="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100">
+        <p dir={isContentAr || isContentHe ? 'rtl' : 'ltr'} className="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100">
           {targetTranslation || loc('رتّب الكلمات لتكوين الجملة العبرية الصحيحة أدناه.', 'סדר את המילים ליצירת המשפט הנכון בעברית.', 'Assemble the correct Hebrew sentence below.')}
         </p>
         {showHint && currentSentence.words?.length > 0 && (

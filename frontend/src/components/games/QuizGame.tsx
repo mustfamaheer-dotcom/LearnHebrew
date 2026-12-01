@@ -27,6 +27,7 @@ interface QuizGameProps {
   title: string;
   titleHe: string;
   titleAr?: string;
+  contentLanguage?: string;
   questions: Question[];
   pointsReward: number;
   onFinish?: () => void;
@@ -40,13 +41,17 @@ export const QuizGame: React.FC<QuizGameProps> = ({
   title,
   titleHe,
   titleAr,
+  contentLanguage,
   questions,
   pointsReward,
   onFinish,
 }) => {
   const { t, language } = useTranslation();
+  const effectiveLang = contentLanguage || language;
   const isAr = language === 'ar';
   const isHe = language === 'he';
+  const isContentAr = effectiveLang === 'ar';
+  const isContentHe = effectiveLang === 'he';
   const loc = (ar: string, he: string, en: string) => (isAr ? ar : isHe ? he : en);
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -67,22 +72,22 @@ export const QuizGame: React.FC<QuizGameProps> = ({
       : [];
 
   const qOptions =
-    isAr && Array.isArray(currentQ.optionsAr) && currentQ.optionsAr.length > 0
+    isContentAr && Array.isArray(currentQ.optionsAr) && currentQ.optionsAr.length > 0
       ? currentQ.optionsAr
-      : isHe && Array.isArray(currentQ.optionsHe) && currentQ.optionsHe.length > 0
+      : isContentHe && Array.isArray(currentQ.optionsHe) && currentQ.optionsHe.length > 0
       ? currentQ.optionsHe
       : baseOptions;
 
   const correctIdx = typeof currentQ.correctIndex === 'number' ? currentQ.correctIndex : 0;
 
-  let qText = isAr
+  let qText = isContentAr
     ? currentQ.questionAr || currentQ.question || currentQ.q || ''
-    : isHe
+    : isContentHe
     ? currentQ.questionHe || currentQ.question || currentQ.q || ''
     : currentQ.question || currentQ.q || '';
 
   // Anti-leak safeguard for Hebrew UI: ensure Hebrew question prompt never literally reveals the correct Hebrew answer
-  if (isHe && qText) {
+  if (isContentHe && qText) {
     const correctOpt = stripParenNotes(qOptions[correctIdx] || '');
     if (correctOpt.length >= 2 && hasHebrew(correctOpt)) {
       const normalizedPrompt = qText.replace(/[״"]/g, '"');
@@ -93,9 +98,9 @@ export const QuizGame: React.FC<QuizGameProps> = ({
     }
   }
 
-  const qExplanation = isAr
+  const qExplanation = isContentAr
     ? currentQ.explanationAr || currentQ.explanation || ''
-    : isHe
+    : isContentHe
     ? currentQ.explanationHe || currentQ.explanation || ''
     : currentQ.explanation || '';
 
@@ -227,7 +232,7 @@ export const QuizGame: React.FC<QuizGameProps> = ({
 
       {/* Question */}
       <h3
-        dir={isAr ? 'rtl' : isHe ? 'rtl' : 'ltr'}
+        dir={isContentAr || isContentHe ? 'rtl' : 'ltr'}
         className="text-xl font-bold text-slate-900 dark:text-white mb-6 leading-relaxed"
       >
         {qText}
@@ -273,7 +278,7 @@ export const QuizGame: React.FC<QuizGameProps> = ({
       {/* Explanation Banner */}
       {isAnswered && qExplanation && (
         <div
-          dir={isAr || isHe ? 'rtl' : 'ltr'}
+          dir={isContentAr || isContentHe ? 'rtl' : 'ltr'}
           className="p-3.5 mb-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 leading-relaxed"
         >
           <span className="font-bold text-slate-800 dark:text-white block mb-0.5">
