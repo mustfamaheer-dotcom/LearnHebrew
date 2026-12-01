@@ -21,6 +21,8 @@ interface WordScrambleItem {
   word: string;
   scrambled?: string;
   clue?: string;
+  clueAr?: string;
+  clueHe?: string;
   phonetic?: string;
 }
 
@@ -28,6 +30,7 @@ interface WordScrambleGameProps {
   gameId: string;
   title: string;
   titleHe: string;
+  titleAr?: string;
   words: WordScrambleItem[];
   pointsReward: number;
   onFinish?: () => void;
@@ -37,11 +40,16 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
   gameId,
   title,
   titleHe,
+  titleAr,
   words = [],
   pointsReward,
   onFinish,
 }) => {
   const { t, language } = useTranslation();
+  const isAr = language === 'ar';
+  const isHe = language === 'he';
+  const loc = (ar: string, he: string, en: string) => (isAr ? ar : isHe ? he : en);
+
   const [currentIndex, setCurrentIndex] = useState(0);
   const [letterPool, setLetterPool] = useState<string[]>([]);
   const [placedLetters, setPlacedLetters] = useState<string[]>([]);
@@ -53,6 +61,11 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
 
   const safeWords = Array.isArray(words) && words.length > 0 ? words : [];
   const currentItem = safeWords[currentIndex] || { word: '' };
+  const clueText = isAr
+    ? currentItem.clueAr || currentItem.clue
+    : isHe
+    ? currentItem.clueHe || currentItem.clue
+    : currentItem.clue;
 
   useEffect(() => {
     initWord(currentIndex);
@@ -168,12 +181,14 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
           <Trophy className="w-8 h-8" />
         </div>
         <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-1">
-          {language === 'he' ? 'כל הכבוד! סיימת את האותיות' : 'Word Scramble Complete!'}
+          {loc('أحسنت! أكملت تحدي ترتيب الحروف!', 'כל הכבוד! סיימת את האותיות', 'Word Scramble Complete!')}
         </h3>
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-          {language === 'he'
-            ? `אייתת נכון ${correctCount} מתוך ${safeWords.length} מילים בעברית!`
-            : `You correctly spelled ${correctCount} of ${safeWords.length} Hebrew words.`}
+          {loc(
+            `رتّبت بشكل صحيح ${correctCount} من أصل ${safeWords.length} كلمات عبرية!`,
+            `אייתת נכון ${correctCount} מתוך ${safeWords.length} מילים בעברית!`,
+            `You correctly spelled ${correctCount} of ${safeWords.length} Hebrew words.`
+          )}
         </p>
 
         <div className="text-4xl font-extrabold text-brand-teal-700 dark:text-brand-teal-400 mb-4">
@@ -192,14 +207,14 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
             onClick={restartGame}
             className="px-5 py-2.5 bg-brand-teal-800 hover:bg-brand-teal-900 dark:bg-brand-teal-700 dark:hover:bg-brand-teal-600 text-white font-medium rounded-xl transition-colors shadow-xs"
           >
-            {language === 'he' ? 'שחק שוב' : 'Play Again'}
+            {loc('العب مجدداً', 'שחק שוב', 'Play Again')}
           </button>
           {onFinish && (
             <button
               onClick={onFinish}
               className="px-5 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium rounded-xl transition-colors"
             >
-              {language === 'he' ? 'חזור למשחקים' : 'Back to Games'}
+              {loc('العودة للألعاب', 'חזור למשחקים', 'Back to Games')}
             </button>
           )}
         </div>
@@ -214,7 +229,7 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
       {/* Header & Progress */}
       <div className="flex items-center justify-between">
         <span className="text-xs font-bold text-brand-teal-700 dark:text-brand-teal-400 uppercase tracking-wider">
-          Word {currentIndex + 1} of {safeWords.length}
+          {loc(`الكلمة ${currentIndex + 1} من ${safeWords.length}`, `מילה ${currentIndex + 1} מתוך ${safeWords.length}`, `Word ${currentIndex + 1} of ${safeWords.length}`)}
         </span>
         <button
           type="button"
@@ -222,7 +237,7 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
           className="text-xs font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 flex items-center gap-1"
         >
           <HelpCircle className="w-3.5 h-3.5" />
-          <span>{showClue ? 'Hide Clue' : 'Clue'}</span>
+          <span>{showClue ? loc('إخفاء التلميح', 'הסתר רמז', 'Hide Clue') : loc('تلميح النطق', 'רמז הגייה', 'Clue')}</span>
         </button>
       </div>
 
@@ -236,14 +251,14 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
       {/* Meaning / Clue Banner */}
       <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200/70 dark:border-slate-800 text-center space-y-1">
         <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">
-          Meaning / Clue:
+          {loc('المعنى / التلميح:', 'משמעות / רמז:', 'Meaning / Clue:')}
         </span>
-        <p className="text-base font-bold text-slate-800 dark:text-slate-100">
-          {currentItem.clue || 'Unscramble the Hebrew letters to spell the word.'}
+        <p dir={isAr || isHe ? 'rtl' : 'ltr'} className="text-base font-bold text-slate-800 dark:text-slate-100">
+          {clueText || loc('رتّب الحروف العبرية لتكوين الكلمة الصحيحة.', 'סדר את האותיות בעברית ליצירת המילה הנכונה.', 'Unscramble the Hebrew letters to spell the word.')}
         </p>
         {currentItem.phonetic && showClue && (
           <span className="text-xs text-brand-teal-600 dark:text-brand-teal-400 font-mono block">
-            Phonetics: /{currentItem.phonetic}/
+            {loc('النطق:', 'הגייה:', 'Phonetics:')} /{currentItem.phonetic}/
           </span>
         )}
       </div>
@@ -251,7 +266,7 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
       {/* Target Word Slots Area */}
       <div className="space-y-2">
         <span className="text-xs font-bold text-slate-500 dark:text-slate-400 block text-start">
-          Spell the Hebrew Word:
+          {loc('كوّن الكلمة العبرية:', 'איית את המילה בעברית:', 'Spell the Hebrew Word:')}
         </span>
         <div
           dir="rtl"
@@ -289,7 +304,7 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
         <div className="p-3 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-bold flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>Correct spelling! שָׁלוֹם וּבְרָכָה!</span>
+            <span>{loc('إملاء صحيح! أحسنت!', 'כתיב נכון! כל הכבוד!', 'Correct spelling! שָׁלוֹם וּבְרָכָה!')}</span>
           </div>
           <button
             type="button"
@@ -310,14 +325,14 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
       {validationState === 'incorrect' && (
         <div className="p-3 rounded-xl bg-rose-100 dark:bg-rose-950/70 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-bold flex items-center gap-2">
           <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          <span>Incorrect arrangement. Tap letters to remove and try again.</span>
+          <span>{loc('الترتيب غير صحيح. انقر على الحروف لإزالتها والمحاولة مجدداً.', 'סידור שגוי. לחץ על האותיות להסרה ונסה שוב.', 'Incorrect arrangement. Tap letters to remove and try again.')}</span>
         </div>
       )}
 
       {/* Scrambled Letters Pool */}
       <div className="space-y-2">
         <span className="text-xs font-bold text-slate-500 dark:text-slate-400 block text-start">
-          Available Letters:
+          {loc('الحروف المتاحة:', 'אותיות זמינות:', 'Available Letters:')}
         </span>
         <div
           dir="rtl"
@@ -335,7 +350,7 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
           ))}
           {letterPool.length === 0 && placedLetters.length > 0 && (
             <span className="text-xs text-slate-400 dark:text-slate-500 italic">
-              All letters placed! Click Check Word.
+              {loc('تم وضع جميع الحروف! اضغط تحقق من الكلمة.', 'כל האותיות הוצבו! לחץ לבדיקת המילה.', 'All letters placed! Click Check Word.')}
             </span>
           )}
         </div>
@@ -347,7 +362,7 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
           type="button"
           onClick={() => initWord(currentIndex)}
           className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-          title="Reset Letters"
+          title={loc('إعادة ترتيب الحروف', 'איפוס אותיות', 'Reset Letters')}
         >
           <RotateCcw className="w-4 h-4" />
         </button>
@@ -359,7 +374,7 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
             disabled={placedLetters.length !== targetLength}
             className="flex-1 py-3 bg-brand-teal-800 hover:bg-brand-teal-900 disabled:opacity-40 disabled:pointer-events-none text-white font-bold text-sm rounded-xl shadow-xs transition-colors"
           >
-            Check Word
+            {loc('تحقق من الكلمة', 'בדוק מילה', 'Check Word')}
           </button>
         ) : (
           <button
@@ -367,7 +382,11 @@ export const WordScrambleGame: React.FC<WordScrambleGameProps> = ({
             onClick={handleNext}
             className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-xs flex items-center justify-center gap-2 transition-colors animate-pulse"
           >
-            <span>{currentIndex + 1 < safeWords.length ? 'Next Word' : 'Complete Challenge'}</span>
+            <span>
+              {currentIndex + 1 < safeWords.length
+                ? loc('الكلمة التالية', 'למילה הבאה', 'Next Word')
+                : loc('إنهاء التحدي', 'סיום האתגר', 'Complete Challenge')}
+            </span>
             <ArrowRight className="w-4 h-4" />
           </button>
         )}

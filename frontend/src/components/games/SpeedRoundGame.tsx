@@ -18,8 +18,14 @@ import { GamePointsBadge } from './GamePointsBadge';
 
 interface SpeedRoundItem {
   prompt: string;
+  promptAr?: string;
+  promptHe?: string;
   options: string[];
+  optionsAr?: string[];
+  optionsHe?: string[];
   answer: string;
+  answerAr?: string;
+  answerHe?: string;
   verb?: string;
   pronoun?: string;
 }
@@ -28,6 +34,7 @@ interface SpeedRoundGameProps {
   gameId: string;
   title: string;
   titleHe: string;
+  titleAr?: string;
   rounds: SpeedRoundItem[];
   pointsReward: number;
   onFinish?: () => void;
@@ -38,12 +45,17 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
   gameId,
   title,
   titleHe,
+  titleAr,
   rounds = [],
   pointsReward,
   onFinish,
   durationSeconds = 45,
 }) => {
   const { t, language } = useTranslation();
+  const isAr = language === 'ar';
+  const isHe = language === 'he';
+  const loc = (ar: string, he: string, en: string) => (isAr ? ar : isHe ? he : en);
+
   const [isPlaying, setIsPlaying] = useState(false);
   const [timeLeft, setTimeLeft] = useState(durationSeconds);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -60,6 +72,23 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
     options: [],
     answer: '',
   };
+  const roundPrompt = isAr
+    ? currentRound.promptAr || currentRound.prompt
+    : isHe
+    ? currentRound.promptHe || currentRound.prompt
+    : currentRound.prompt;
+  const roundOptions =
+    isAr && Array.isArray(currentRound.optionsAr) && currentRound.optionsAr.length > 0
+      ? currentRound.optionsAr
+      : isHe && Array.isArray(currentRound.optionsHe) && currentRound.optionsHe.length > 0
+      ? currentRound.optionsHe
+      : currentRound.options || [];
+  const roundAnswer =
+    isAr && currentRound.answerAr
+      ? currentRound.answerAr
+      : isHe && currentRound.answerHe
+      ? currentRound.answerHe
+      : currentRound.answer || '';
 
   // Timer countdown
   useEffect(() => {
@@ -95,7 +124,7 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
   const handleAnswer = (chosen: string) => {
     if (!isPlaying || isCompleted) return;
 
-    const isCorrect = chosen.trim().toLowerCase() === (currentRound.answer || '').trim().toLowerCase();
+    const isCorrect = chosen.trim().toLowerCase() === roundAnswer.trim().toLowerCase();
 
     if (isCorrect) {
       haptics.success();
@@ -156,21 +185,25 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
 
         <div>
           <h3 className="text-2xl font-black text-slate-900 dark:text-white">
-            {language === 'he' ? 'ספרינט מהיר נגד השעון!' : 'Rapid Speed Sprint!'}
+            {loc('سباق السرعة الفائق!', 'ספרינט מהיר נגד השעון!', 'Rapid Speed Sprint!')}
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
-            You have <strong className="text-amber-600 dark:text-amber-400">{durationSeconds} seconds</strong> to answer as many rapid-fire Hebrew questions as possible. Build combos for 2x &amp; 3x score multipliers!
+            {loc(
+              `لديك ${durationSeconds} ثانية للإجابة على أكبر عدد ممكن من الأسئلة العبرية السريعة. حقق إجابات متتالية لمضاعفة النقاط 2x و 3x!`,
+              `יש לך ${durationSeconds} שניות לענות על כמה שיותר שאלות במהירות. צבור רצף תשובות נכונות להכפלת הניקוד פי 2 ופי 3!`,
+              `You have ${durationSeconds} seconds to answer as many rapid-fire Hebrew questions as possible. Build combos for 2x & 3x score multipliers!`
+            )}
           </p>
         </div>
 
         <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-850 border border-slate-200/60 dark:border-slate-800 flex items-center justify-around text-xs font-bold text-slate-600 dark:text-slate-300">
           <div className="flex items-center gap-1.5">
             <Timer className="w-4 h-4 text-brand-teal-600" />
-            <span>{durationSeconds} Seconds</span>
+            <span>{durationSeconds} {loc('ثانية', 'שניות', 'Seconds')}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <Zap className="w-4 h-4 text-amber-500" />
-            <span>Combo Multipliers</span>
+            <span>{loc('مضاعف السلسلة', 'מכפילי רצף', 'Combo Multipliers')}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <Sparkles className="w-4 h-4 text-emerald-500" />
@@ -184,7 +217,7 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
           className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-black text-base shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
         >
           <Play className="w-5 h-5 fill-slate-950" />
-          <span>Start Sprint</span>
+          <span>{loc('ابدأ التحدي', 'התחל ספרינט', 'Start Sprint')}</span>
         </button>
       </div>
     );
@@ -200,20 +233,28 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
 
         <div>
           <h3 className="text-2xl font-black text-slate-900 dark:text-white">
-            Time&apos;s Up! Great Sprint!
+            {loc('انتهى الوقت! أداء رائع!', 'נגמר הזמן! ספרינט מעולה!', "Time's Up! Great Sprint!")}
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            You completed {currentIndex} questions with a max streak of {maxStreak} in a row.
+            {loc(
+              `أجبت على ${currentIndex} سؤال بأطول سلسلة متتالية قدرها ${maxStreak}.`,
+              `השלמת ${currentIndex} שאלות עם רצף שיא של ${maxStreak} תשובות ברצף.`,
+              `You completed ${currentIndex} questions with a max streak of ${maxStreak} in a row.`
+            )}
           </p>
         </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-850 border border-slate-200/60 dark:border-slate-800">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Total Points</span>
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+              {loc('إجمالي النقاط', 'סה״כ נקודות', 'Total Points')}
+            </span>
             <span className="text-3xl font-black text-slate-900 dark:text-white mt-1 block">{score}</span>
           </div>
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-850 border border-slate-200/60 dark:border-slate-800">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Max Streak</span>
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+              {loc('أطول سلسلة', 'רצף שיא', 'Max Streak')}
+            </span>
             <span className="text-3xl font-black text-amber-500 mt-1 block">🔥 {maxStreak}</span>
           </div>
         </div>
@@ -231,7 +272,7 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
             onClick={handleStart}
             className="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl transition-colors shadow-xs"
           >
-            Sprint Again
+            {loc('العب مجدداً', 'ספרינט חדש', 'Sprint Again')}
           </button>
           {onFinish && (
             <button
@@ -239,7 +280,7 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
               onClick={onFinish}
               className="px-5 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium rounded-xl transition-colors"
             >
-              Back to Games
+              {loc('العودة للألعاب', 'חזור למשחקים', 'Back to Games')}
             </button>
           )}
         </div>
@@ -258,16 +299,18 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
         <div className="flex items-center justify-between text-xs font-bold">
           <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
             <Timer className="w-4 h-4 animate-spin" style={{ animationDuration: '3s' }} />
-            <span className="font-mono text-sm">{timeLeft}s remaining</span>
+            <span className="font-mono text-sm">
+              {loc(`متبقي ${timeLeft} ث`, `נותרו ${timeLeft} שנ׳`, `${timeLeft}s remaining`)}
+            </span>
           </div>
           <div className="flex items-center gap-2">
             {streak > 1 && (
               <span className="px-2 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-black animate-bounce">
-                {multiplier}x Combo (🔥{streak})
+                {multiplier}x {loc('سلسلة', 'רצף', 'Combo')} (🔥{streak})
               </span>
             )}
             <span className="text-slate-900 dark:text-white font-extrabold text-sm">
-              Score: {score}
+              {loc('النقاط:', 'ניקוד:', 'Score:')} {score}
             </span>
           </div>
         </div>
@@ -286,16 +329,16 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
       {/* Question Prompt */}
       <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-850 border border-slate-200/80 dark:border-slate-800 text-center min-h-[110px] flex flex-col justify-center">
         <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1 block">
-          Question #{currentIndex + 1}
+          {loc(`السؤال #${currentIndex + 1}`, `שאלה #${currentIndex + 1}`, `Question #${currentIndex + 1}`)}
         </span>
         <h4 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-relaxed font-hebrew" dir="rtl">
-          {currentRound.prompt}
+          {roundPrompt}
         </h4>
       </div>
 
       {/* Answer Options Grid */}
       <div className="grid grid-cols-2 gap-3">
-        {(currentRound.options || []).map((option, idx) => (
+        {roundOptions.map((option, idx) => (
           <button
             key={idx}
             type="button"

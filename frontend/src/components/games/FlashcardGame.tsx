@@ -5,11 +5,23 @@ import { useTranslation } from '../../hooks/useTranslation';
 import { Sparkles, RotateCw, CheckCircle2, Trophy, Volume2 } from 'lucide-react';
 import { GamePointsBadge } from './GamePointsBadge';
 
+interface FlashcardItem {
+  front: string;
+  back: string;
+  backAr?: string;
+  backHe?: string;
+  phonetic?: string;
+  example?: string;
+  exampleAr?: string;
+  exampleHe?: string;
+}
+
 interface FlashcardGameProps {
   gameId: string;
   title: string;
   titleHe: string;
-  cards: Array<{ front: string; back: string; example?: string }>;
+  titleAr?: string;
+  cards: FlashcardItem[];
   pointsReward: number;
   onFinish?: () => void;
 }
@@ -18,18 +30,33 @@ export const FlashcardGame: React.FC<FlashcardGameProps> = ({
   gameId,
   title,
   titleHe,
+  titleAr,
   cards,
   pointsReward,
   onFinish,
 }) => {
   const { t, language } = useTranslation();
+  const isAr = language === 'ar';
+  const isHe = language === 'he';
+  const loc = (ar: string, he: string, en: string) => (isAr ? ar : isHe ? he : en);
+
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [knownCount, setKnownCount] = useState(0);
   const [isCompleted, setIsCompleted] = useState(false);
   const [awardedPoints, setAwardedPoints] = useState(0);
 
-  const currentCard = cards[currentIndex];
+  const currentCard = cards[currentIndex] || { front: '', back: '' };
+  const cardBack = isAr
+    ? currentCard.backAr || currentCard.back
+    : isHe
+    ? currentCard.backHe || currentCard.back
+    : currentCard.back;
+  const cardExample = isAr
+    ? currentCard.exampleAr || currentCard.example
+    : isHe
+    ? currentCard.exampleHe || currentCard.example
+    : currentCard.example;
 
   const playHebrewAudio = (e: React.MouseEvent, text: string) => {
     e.stopPropagation();
@@ -116,7 +143,7 @@ export const FlashcardGame: React.FC<FlashcardGameProps> = ({
               onClick={onFinish}
               className="px-5 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl transition-colors"
             >
-              Back to Games
+              {loc('العودة للألعاب', 'חזור למשחקים', 'Back to Games')}
             </button>
           )}
         </div>
@@ -130,14 +157,14 @@ export const FlashcardGame: React.FC<FlashcardGameProps> = ({
       <div className="flex items-center justify-between mb-4">
         <div>
           <h3 className="font-bold text-slate-900 dark:text-white text-lg">
-            {language === 'he' ? titleHe : title}
+            {isAr ? titleAr || title : isHe ? titleHe : title}
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Card {currentIndex + 1} of {cards.length}
+            {loc(`البطاقة ${currentIndex + 1} من ${cards.length}`, `כרטיסייה ${currentIndex + 1} מתוך ${cards.length}`, `Card ${currentIndex + 1} of ${cards.length}`)}
           </p>
         </div>
         <div className="text-xs font-bold px-2.5 py-1 bg-brand-olive-50 dark:bg-brand-olive-950/60 text-brand-olive-700 dark:text-brand-olive-300 rounded-full border border-brand-olive-200 dark:border-brand-olive-800">
-          +{pointsReward} pts
+          +{pointsReward} {loc('نقطة', 'נק׳', 'pts')}
         </div>
       </div>
 
@@ -145,7 +172,7 @@ export const FlashcardGame: React.FC<FlashcardGameProps> = ({
       <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mb-6">
         <div
           className="h-full bg-brand-teal-600 dark:bg-brand-teal-500 transition-all duration-300"
-          style={{ width: `${((currentIndex + 1) / cards.length) * 100}%` }}
+          style={{ width: `${((currentIndex + 1) / Math.max(1, cards.length)) * 100}%` }}
         />
       </div>
 
@@ -163,24 +190,24 @@ export const FlashcardGame: React.FC<FlashcardGameProps> = ({
           <div className="absolute inset-0 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 group-hover:border-brand-teal-400 dark:group-hover:border-brand-teal-400 rounded-3xl shadow-sm p-6 flex flex-col justify-between items-center backface-hidden transition-colors">
             <div className="w-full flex items-center justify-between">
               <span className="text-[11px] text-slate-400 dark:text-slate-500 uppercase tracking-widest font-bold">
-                Hebrew (עברית)
+                {loc('العبرية (עברית)', 'עברית', 'Hebrew (עברית)')}
               </span>
               <button
                 onClick={(e) => playHebrewAudio(e, currentCard.front)}
                 className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-brand-teal-100 dark:hover:bg-brand-teal-950/70 text-brand-teal-800 dark:text-brand-teal-300 transition-colors"
-                title="Listen to pronunciation"
+                title={loc('استمع للنطق', 'האזן להגייה', 'Listen to pronunciation')}
               >
                 <Volume2 className="w-4 h-4" />
               </button>
             </div>
 
             <div className="text-center my-auto">
-              <span className="text-6xl sm:text-7xl font-black text-brand-teal-950 dark:text-brand-teal-100 font-hebrew block mb-3 drop-shadow-2xs">
+              <span dir="rtl" className="text-5xl sm:text-6xl font-black text-brand-teal-950 dark:text-brand-teal-100 font-hebrew block mb-3 drop-shadow-2xs">
                 {currentCard.front}
               </span>
-              {currentCard.example && (
-                <p className="text-sm text-slate-600 dark:text-slate-300 font-hebrew bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 px-3 py-1.5 rounded-xl inline-block">
-                  {currentCard.example}
+              {cardExample && (
+                <p dir={isAr ? 'rtl' : 'auto'} className="text-sm text-slate-600 dark:text-slate-300 font-hebrew bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 px-3 py-1.5 rounded-xl inline-block">
+                  {cardExample}
                 </p>
               )}
             </div>
@@ -191,24 +218,24 @@ export const FlashcardGame: React.FC<FlashcardGameProps> = ({
             </div>
           </div>
 
-          {/* Back (English meaning) */}
+          {/* Back (Meaning) */}
           <div className="absolute inset-0 bg-gradient-to-br from-brand-teal-900 to-brand-teal-950 text-white rounded-3xl shadow-md p-6 flex flex-col justify-between items-center backface-hidden rotate-y-180">
             <span className="text-[11px] text-brand-teal-200 uppercase tracking-widest font-bold">
-              English Translation
+              {loc('المعنى بالعربية', 'משמעות והסבר', 'English Translation')}
             </span>
 
-            <div className="text-center my-auto">
-              <h4 className="text-3xl font-extrabold mb-3 text-white">{currentCard.back}</h4>
-              {currentCard.example && (
+            <div className="text-center my-auto" dir={isAr || isHe ? 'rtl' : 'ltr'}>
+              <h4 className="text-2xl sm:text-3xl font-extrabold mb-3 text-white">{cardBack}</h4>
+              {cardExample && (
                 <p className="text-sm text-brand-olive-300 font-medium italic">
-                  {currentCard.example}
+                  {cardExample}
                 </p>
               )}
             </div>
 
             <div className="flex items-center gap-1.5 text-xs text-brand-teal-300 font-medium">
               <RotateCw className="w-3.5 h-3.5" />
-              <span>Click to flip back</span>
+              <span>{loc('انقر للعودة للأمام', 'לחץ לחזרה לקדמת הכרטיס', 'Click to flip back')}</span>
             </div>
           </div>
         </div>

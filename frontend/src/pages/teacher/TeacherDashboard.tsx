@@ -416,19 +416,22 @@ export const TeacherDashboard: React.FC = () => {
 
   const [quizQuestions, setQuizQuestions] = useState<Array<{
     question: string;
+    questionAr?: string;
     questionHe: string;
     options: string[];
     correctIndex: number;
   }>>([
     {
       question: 'What is the correct greeting for "Good evening" in Hebrew?',
-      questionHe: 'איך אומרים "ערב טוב" בעברית?',
+      questionAr: 'ما هي التحية الصحيحة لـ "مساء الخير" بالعبرية؟',
+      questionHe: 'מהי הברכה המקובלת כשנפגשים בשעות הערב?',
       options: ['בוקר טוב (Boker Tov)', 'ערב טוב (Erev Tov)', 'לילה טוב (Layla Tov)', 'שלום (Shalom)'],
       correctIndex: 1,
     },
     {
       question: 'Which word means "Water" in Hebrew?',
-      questionHe: 'איזו מילה פירושה "מים"?',
+      questionAr: 'أي كلمة تعني "ماء" بالعبرية؟',
+      questionHe: 'מהו המשקה הצלול והחיוני ששותים מדי יום?',
       options: ['לחם (Lechem)', 'מים (Mayim)', 'תפוח (Tapuach)', 'בית (Bayit)'],
       correctIndex: 1,
     },
@@ -1084,7 +1087,8 @@ export const TeacherDashboard: React.FC = () => {
       setQuizQuestions([
         {
           question: 'What is the correct translation for "Where is the train station?"',
-          questionHe: 'איך אומרים "איפה תחנת הרכבת"?',
+          questionAr: 'ما هي الترجمة الصحيحة لـ "أين محطة القطار؟"',
+          questionHe: 'כיצד שואלים היכן נמצא המקום שממנו יוצאות הרכבות?',
           options: [
             'איפה תחנת הרכבת? (Eifo tachanat harakevet?)',
             'איפה שדה התעופה? (Eifo sde hateufa?)',
@@ -1095,7 +1099,8 @@ export const TeacherDashboard: React.FC = () => {
         },
         {
           question: 'Which word means "Tomorrow" in Hebrew?',
-          questionHe: 'איזו מילה פירושה "מחר"?',
+          questionAr: 'أي كلمة تعني "غداً" بالعبرية؟',
+          questionHe: 'איזו מילה מציינת את היום שמיד אחרי היום?',
           options: ['אתמול (Etmol)', 'היום (Hayom)', 'מחר (Machar)', 'עכשיו (Achshav)'],
           correctIndex: 2,
         },
@@ -4796,6 +4801,7 @@ export const TeacherDashboard: React.FC = () => {
                           ...quizQuestions,
                           {
                             question: '',
+                            questionAr: '',
                             questionHe: '',
                             options: ['', '', '', ''],
                             correctIndex: 0,
@@ -4941,7 +4947,7 @@ export const TeacherDashboard: React.FC = () => {
                           </button>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <input
                             type="text"
                             placeholder={language === 'he' ? 'שאלה באנגלית' : 'Question prompt (English)'}
@@ -4956,7 +4962,19 @@ export const TeacherDashboard: React.FC = () => {
                           <input
                             type="text"
                             dir="rtl"
-                            placeholder={language === 'he' ? 'שאלה בעברית' : 'Question prompt (Hebrew)'}
+                            placeholder={language === 'ar' ? 'السؤال بالعربية' : language === 'he' ? 'שאלה בערבית' : 'Question prompt (Arabic)'}
+                            value={q.questionAr || ''}
+                            onChange={(e) => {
+                              const updated = [...quizQuestions];
+                              updated[qIdx].questionAr = e.target.value;
+                              setQuizQuestions(updated);
+                            }}
+                            className="p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white"
+                          />
+                          <input
+                            type="text"
+                            dir="rtl"
+                            placeholder={language === 'he' ? 'שאלה בעברית (בלי לגלות את התשובה)' : 'Question prompt (Hebrew - no answer leak)'}
                             value={q.questionHe}
                             onChange={(e) => {
                               const updated = [...quizQuestions];

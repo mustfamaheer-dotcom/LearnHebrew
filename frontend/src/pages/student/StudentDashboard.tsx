@@ -170,6 +170,98 @@ const GAME_AR_MAP: Record<string, { title: string; desc: string }> = {
     title: 'السفر والاتجاهات والمواصلات',
     desc: 'محادثات ومصطلحات مفيدة للتنقل وسؤال المارة عن الاتجاهات والأماكن.',
   },
+  'Alef-Bet & Essential Greetings': {
+    title: 'الأبجدية العبرية والتحيات الأساسية',
+    desc: 'أتقن أساسيات الأبجدية العبرية الحديثة، الحركات (النيكود)، النطق الصحيح، وعبارات التعارف اليومية.',
+  },
+  'First Words & Greetings Match': {
+    title: 'مطابقة الكلمات والتحيات الأولى',
+    desc: 'لعبة توصيل سريعة تربط بين التحيات العبرية الأساسية ومعانيها الصحيحة بالعربية.',
+  },
+  'Hebrew Letters Unscramble': {
+    title: 'تحدي ترتيب الحروف العبرية',
+    desc: 'أعد ترتيب الحروف العبرية المبعثرة لتكوين أهم الكلمات التأسيسية.',
+  },
+  'A1 Hebrew Essentials Quiz': {
+    title: 'اختبار أساسيات العبرية — المستوى A1',
+    desc: 'اختبر فهمك للضمائر الشخصية، التحيات الأساسية، وعبارات المجاملة اليومية بالعبرية.',
+  },
+  'Cafe & Restaurant Ordering Match': {
+    title: 'الطلب في المقهى والمطعم',
+    desc: 'اطلب بثقة: طابق مصطلحات القهوة والمأكولات وطلب الحساب بالعبرية.',
+  },
+  "Present Tense Pa'al Verbs": {
+    title: 'الأفعال في زمن المضارع — وزن فَعَل (פעל)',
+    desc: 'بطاقات أفعال أساسية تغطي الأنشطة اليومية للمذكر والمؤنث في الحاضر.',
+  },
+  'Daily Routine Sentence Builder': {
+    title: 'بناء الجمل: الروتين اليومي',
+    desc: 'رتّب الكلمات بالترتيب القواعدي الصحيح لوصف الأنشطة والمحادثات اليومية.',
+  },
+  'Rapid Present Tense Conjugator': {
+    title: 'سباق تصريف الأفعال في المضارع',
+    desc: 'تحدي سرعة لتصريف الأفعال: اختر الصيغة الصحيحة وفقاً للضمير قبل انتهاء الوقت!',
+  },
+  'Past Tense Mastery & Timeline': {
+    title: 'إتقان زمن الماضي والخط الزمني',
+    desc: 'عزّز معرفتك بجذور الأفعال في زمن الماضي عبر أمثلة حياتية واقعية.',
+  },
+  'Prepositions with Suffixes Match': {
+    title: 'مطابقة حروف الجر مع الضمائر المتصلة',
+    desc: 'اربط حروف الجر العبرية الأساسية بضمائر الملكية والإضافة المتصلة بها.',
+  },
+  'Past & Future Complex Sentences': {
+    title: 'الجمل المركبة في الماضي والمستقبل',
+    desc: 'كوّن جملاً عبرية مترابطة باستخدام أدوات الربط والشرط: כי، למרות ש، כאשר.',
+  },
+  'Tel Aviv Slang & Israeli Idioms': {
+    title: 'العامية التل أبيبية والتعابير المحكية',
+    desc: 'أتقن التعابير الاصطلاحية والأمثال اليومية المستخدمة في الشارع الإسرائيلي.',
+  },
+  'Hi-Tech & Professional Business Match': {
+    title: 'مطابقة مصطلحات الهايتك والأعمال',
+    desc: 'طابق مصطلحات الشركات الناشئة، التمويل، وبيئة العمل الاحترافية بالعبرية.',
+  },
+  'B2 Idioms & Context Quiz': {
+    title: 'اختبار التعابير والأوزان — المستوى B2',
+    desc: 'تحدَّ قدرتك على فهم الفروق اللغوية، أوزان الأفعال، والتعابير الاصطلاحية.',
+  },
+  'Formal Rhetoric & Connectors': {
+    title: 'الروابط الرسمية والأسلوب البلاغي',
+    desc: 'ارتقِ بمستواك اللغوي عبر إتقان الروابط الأكاديمية وأدوات الانتقال الرسمية.',
+  },
+  'Academic & Journalistic Analysis Match': {
+    title: 'مطابقة المصطلحات الأكاديمية والصحفية',
+    desc: 'طابق المصطلحات الأدبية والصحفية الرفيعة من المقالات والنقاشات القانونية.',
+  },
+  'C1 Editorial Discourse Builder': {
+    title: 'بناء الخطاب التحريري المتقدم — C1',
+    desc: 'رتّب العبارات التحليلية المعقدة لتكوين حجج عبرية رصينة ومقنعة.',
+  },
+  'Biblical & Talmudic Idioms in Modern Hebrew': {
+    title: 'التعابير الكلاسيكية والتراثية في العبرية الحديثة',
+    desc: 'إتقان مستوى الخبراء: استكشف التعابير والمجازات الكلاسيكية المنسوجة في الخطاب المعاصر.',
+  },
+  'Legal & Constitutional Terminology Match': {
+    title: 'مطابقة المصطلحات القانونية والدستورية',
+    desc: 'طابق المصطلحات الدقيقة المستخدمة في المحاكم والعقود والتشريعات.',
+  },
+  'C2 Native Exemption (Ptor) Examination': {
+    title: 'اختبار الإعفاء الجامعي المتقدم (פטור) — C2',
+    desc: 'اختبار كفاءة عبرية متقدم يقيّم الفروق النحوية الدقيقة والأسلوب الأدبي الرفيع.',
+  },
+  'Native Bilingual Idiom Code-Switching': {
+    title: 'التعابير الاصطلاحية لمستوى المتحدثين الأصليين',
+    desc: 'طلاقة ثنائية اللغة: أتقن الفروق الثقافية والتعابير الدارجة والطبيعية.',
+  },
+  'Native Speed-Round Sprint (45s)': {
+    title: 'سباق السرعة لمستوى المتحدثين الأصليين (45 ثانية)',
+    desc: 'فهم سياقي فائق السرعة: أجب عن أكبر عدد من أسئلة التعابير قبل انتهاء المؤقت!',
+  },
+  'Nuanced Rhetoric Sentence Builder': {
+    title: 'بناء الحجج البلاغية المتقنة',
+    desc: 'صُغ جملاً بليغة ومقنعة بأسلوب متحدثي اللغة الأصليين.',
+  },
 };
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -3189,8 +3281,9 @@ export const StudentDashboard: React.FC = () => {
                   {activeGame.gameType === 'FLASHCARD' && (
                     <FlashcardGame
                       gameId={activeGame.id}
-                      title={isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
+                      title={isAr && GAME_AR_MAP[activeGame.title]?.title ? GAME_AR_MAP[activeGame.title].title : isAr && activeGame.configJson?.titleAr ? activeGame.configJson.titleAr : isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
                       titleHe={activeGame.titleHe}
+                      titleAr={GAME_AR_MAP[activeGame.title]?.title || activeGame.configJson?.titleAr || activeGame.titleAr}
                       cards={activeGame.configJson?.cards || []}
                       pointsReward={activeGame.pointsReward}
                       onFinish={() => {
@@ -3203,8 +3296,9 @@ export const StudentDashboard: React.FC = () => {
                   {activeGame.gameType === 'QUIZ' && (
                     <QuizGame
                       gameId={activeGame.id}
-                      title={isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
+                      title={isAr && GAME_AR_MAP[activeGame.title]?.title ? GAME_AR_MAP[activeGame.title].title : isAr && activeGame.configJson?.titleAr ? activeGame.configJson.titleAr : isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
                       titleHe={activeGame.titleHe}
+                      titleAr={GAME_AR_MAP[activeGame.title]?.title || activeGame.configJson?.titleAr || activeGame.titleAr}
                       questions={activeGame.configJson?.questions || []}
                       pointsReward={activeGame.pointsReward}
                       onFinish={() => {
@@ -3217,8 +3311,9 @@ export const StudentDashboard: React.FC = () => {
                   {activeGame.gameType === 'MATCHING' && (
                     <MatchingGame
                       gameId={activeGame.id}
-                      title={isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
+                      title={isAr && GAME_AR_MAP[activeGame.title]?.title ? GAME_AR_MAP[activeGame.title].title : isAr && activeGame.configJson?.titleAr ? activeGame.configJson.titleAr : isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
                       titleHe={activeGame.titleHe}
+                      titleAr={GAME_AR_MAP[activeGame.title]?.title || activeGame.configJson?.titleAr || activeGame.titleAr}
                       pairs={activeGame.configJson?.pairs || []}
                       pointsReward={activeGame.pointsReward}
                       onFinish={() => {
@@ -3231,8 +3326,9 @@ export const StudentDashboard: React.FC = () => {
                   {activeGame.gameType === 'SENTENCE_BUILDER' && (
                     <SentenceBuilderGame
                       gameId={activeGame.id}
-                      title={isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
+                      title={isAr && GAME_AR_MAP[activeGame.title]?.title ? GAME_AR_MAP[activeGame.title].title : isAr && activeGame.configJson?.titleAr ? activeGame.configJson.titleAr : isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
                       titleHe={activeGame.titleHe}
+                      titleAr={GAME_AR_MAP[activeGame.title]?.title || activeGame.configJson?.titleAr || activeGame.titleAr}
                       sentences={activeGame.configJson?.sentences || []}
                       pointsReward={activeGame.pointsReward}
                       onFinish={() => {
@@ -3245,8 +3341,9 @@ export const StudentDashboard: React.FC = () => {
                   {activeGame.gameType === 'WORD_SCRAMBLE' && (
                     <WordScrambleGame
                       gameId={activeGame.id}
-                      title={isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
+                      title={isAr && GAME_AR_MAP[activeGame.title]?.title ? GAME_AR_MAP[activeGame.title].title : isAr && activeGame.configJson?.titleAr ? activeGame.configJson.titleAr : isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
                       titleHe={activeGame.titleHe}
+                      titleAr={GAME_AR_MAP[activeGame.title]?.title || activeGame.configJson?.titleAr || activeGame.titleAr}
                       words={activeGame.configJson?.words || []}
                       pointsReward={activeGame.pointsReward}
                       onFinish={() => {
@@ -3259,8 +3356,9 @@ export const StudentDashboard: React.FC = () => {
                   {activeGame.gameType === 'SPEED_ROUND' && (
                     <SpeedRoundGame
                       gameId={activeGame.id}
-                      title={isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
+                      title={isAr && GAME_AR_MAP[activeGame.title]?.title ? GAME_AR_MAP[activeGame.title].title : isAr && activeGame.configJson?.titleAr ? activeGame.configJson.titleAr : isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
                       titleHe={activeGame.titleHe}
+                      titleAr={GAME_AR_MAP[activeGame.title]?.title || activeGame.configJson?.titleAr || activeGame.titleAr}
                       rounds={activeGame.configJson?.rounds || []}
                       pointsReward={activeGame.pointsReward}
                       onFinish={() => {
@@ -3273,8 +3371,9 @@ export const StudentDashboard: React.FC = () => {
                   {activeGame.gameType === 'PRONUNCIATION' && (
                     <FlashcardGame
                       gameId={activeGame.id}
-                      title={isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
+                      title={isAr && GAME_AR_MAP[activeGame.title]?.title ? GAME_AR_MAP[activeGame.title].title : isAr && activeGame.configJson?.titleAr ? activeGame.configJson.titleAr : isAr && activeGame.titleAr ? activeGame.titleAr : isHe ? activeGame.titleHe : activeGame.title}
                       titleHe={activeGame.titleHe}
+                      titleAr={GAME_AR_MAP[activeGame.title]?.title || activeGame.configJson?.titleAr || activeGame.titleAr}
                       cards={
                         activeGame.configJson?.cards ||
                         (activeGame.configJson?.drills || []).map((d: any) => ({
@@ -3368,8 +3467,8 @@ export const StudentDashboard: React.FC = () => {
                           ? (game.levelModel?.labelHe || cefrCode)
                           : (game.levelModel?.labelEn || cefrCode);
 
-                      const gameTitle = isAr && GAME_AR_MAP[game.title]?.title ? GAME_AR_MAP[game.title].title : isAr && game.titleAr ? game.titleAr : isHe && game.titleHe ? game.titleHe : game.title;
-                      const gameDesc = isAr && GAME_AR_MAP[game.title]?.desc ? GAME_AR_MAP[game.title].desc : isAr && game.descriptionAr ? game.descriptionAr : isHe && game.descriptionHe ? game.descriptionHe : game.description;
+                      const gameTitle = isAr && GAME_AR_MAP[game.title]?.title ? GAME_AR_MAP[game.title].title : isAr && game.configJson?.titleAr ? game.configJson.titleAr : isAr && game.titleAr ? game.titleAr : isHe && game.titleHe ? game.titleHe : game.title;
+                      const gameDesc = isAr && GAME_AR_MAP[game.title]?.desc ? GAME_AR_MAP[game.title].desc : isAr && game.configJson?.descriptionAr ? game.configJson.descriptionAr : isAr && game.descriptionAr ? game.descriptionAr : isHe && game.configJson?.descriptionHe ? game.configJson.descriptionHe : isHe && game.descriptionHe ? game.descriptionHe : game.description;
                       const gameTypeLabel = isAr ? GAME_TYPE_LABELS[game.gameType]?.ar || game.gameType : isHe ? GAME_TYPE_LABELS[game.gameType]?.he || game.gameType : GAME_TYPE_LABELS[game.gameType]?.en || game.gameType;
 
                       return (

@@ -9,32 +9,46 @@ import { GamePointsBadge } from './GamePointsBadge';
 
 interface Question {
   question?: string;
+  questionAr?: string;
   questionHe?: string;
   q?: string;
   a?: string;
   options?: string[];
+  optionsAr?: string[];
+  optionsHe?: string[];
   correctIndex?: number;
   explanation?: string;
+  explanationAr?: string;
+  explanationHe?: string;
 }
 
 interface QuizGameProps {
   gameId: string;
   title: string;
   titleHe: string;
+  titleAr?: string;
   questions: Question[];
   pointsReward: number;
   onFinish?: () => void;
 }
 
+const hasHebrew = (str: string) => /[\u0590-\u05FF]/.test(str);
+const stripParenNotes = (str: string) => str.replace(/\s*\([^)]*\)/g, '').replace(/[?!.,״"]/g, '').trim();
+
 export const QuizGame: React.FC<QuizGameProps> = ({
   gameId,
   title,
   titleHe,
+  titleAr,
   questions,
   pointsReward,
   onFinish,
 }) => {
   const { t, language } = useTranslation();
+  const isAr = language === 'ar';
+  const isHe = language === 'he';
+  const loc = (ar: string, he: string, en: string) => (isAr ? ar : isHe ? he : en);
+
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [isAnswered, setIsAnswered] = useState(false);
@@ -44,13 +58,46 @@ export const QuizGame: React.FC<QuizGameProps> = ({
 
   const safeQuestions = Array.isArray(questions) ? questions : [];
   const currentQ = safeQuestions[currentIndex] || {};
-  const qText = language === 'he' && currentQ.questionHe ? currentQ.questionHe : (currentQ.question || currentQ.q || '');
-  const qOptions = Array.isArray(currentQ.options) && currentQ.options.length > 0
-    ? currentQ.options
-    : currentQ.a
-    ? [currentQ.a, 'Option B', 'Option C', 'Option D']
-    : [];
+
+  const baseOptions =
+    Array.isArray(currentQ.options) && currentQ.options.length > 0
+      ? currentQ.options
+      : currentQ.a
+      ? [currentQ.a, 'Option B', 'Option C', 'Option D']
+      : [];
+
+  const qOptions =
+    isAr && Array.isArray(currentQ.optionsAr) && currentQ.optionsAr.length > 0
+      ? currentQ.optionsAr
+      : isHe && Array.isArray(currentQ.optionsHe) && currentQ.optionsHe.length > 0
+      ? currentQ.optionsHe
+      : baseOptions;
+
   const correctIdx = typeof currentQ.correctIndex === 'number' ? currentQ.correctIndex : 0;
+
+  let qText = isAr
+    ? currentQ.questionAr || currentQ.question || currentQ.q || ''
+    : isHe
+    ? currentQ.questionHe || currentQ.question || currentQ.q || ''
+    : currentQ.question || currentQ.q || '';
+
+  // Anti-leak safeguard for Hebrew UI: ensure Hebrew question prompt never literally reveals the correct Hebrew answer
+  if (isHe && qText) {
+    const correctOpt = stripParenNotes(qOptions[correctIdx] || '');
+    if (correctOpt.length >= 2 && hasHebrew(correctOpt)) {
+      const normalizedPrompt = qText.replace(/[״"]/g, '"');
+      if (normalizedPrompt.includes(`"${correctOpt}"`) || normalizedPrompt.includes(correctOpt)) {
+        // Mask the leaked phrase or mask inside quotes so student cannot copy it from the question
+        qText = qText.replace(new RegExp(`["״]?${correctOpt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["״]?`, 'g'), '"___"');
+      }
+    }
+  }
+
+  const qExplanation = isAr
+    ? currentQ.explanationAr || currentQ.explanation || ''
+    : isHe
+    ? currentQ.explanationHe || currentQ.explanation || ''
+    : currentQ.explanation || '';
 
   const handleSelectOption = (index: number) => {
     if (isAnswered) return;
@@ -123,7 +170,11 @@ export const QuizGame: React.FC<QuizGameProps> = ({
         </div>
         <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-1">{t('games.congrats')}</h3>
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-          You got {correctAnswers} out of {questions.length} questions right.
+          {loc(
+            `أجبت بشكل صحيح على ${correctAnswers} من أصل ${safeQuestions.length} أسئلة.`,
+            `ענית נכון על ${correctAnswers} מתוך ${safeQuestions.length} שאלות.`,
+            `You got ${correctAnswers} out of ${safeQuestions.length} questions right.`
+          )}
         </p>
 
         <div className="text-4xl font-extrabold text-brand-teal-700 dark:text-brand-teal-400 mb-4">{finalScore}%</div>
@@ -147,7 +198,7 @@ export const QuizGame: React.FC<QuizGameProps> = ({
               onClick={onFinish}
               className="px-5 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium rounded-xl transition-colors"
             >
-              Back to Games
+              {loc('العودة للألعاب', 'חזור למשחקים', 'Back to Games')}
             </button>
           )}
         </div>
@@ -160,22 +211,25 @@ export const QuizGame: React.FC<QuizGameProps> = ({
       {/* Quiz Progress Header */}
       <div className="flex items-center justify-between mb-4">
         <span className="text-xs font-bold text-brand-teal-700 dark:text-brand-teal-400 uppercase tracking-wider">
-          {t('games.question', { current: currentIndex + 1, total: questions.length })}
+          {t('games.question', { current: currentIndex + 1, total: safeQuestions.length })}
         </span>
         <span className="text-xs font-semibold px-2.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-full">
-          Score: {correctAnswers}/{currentIndex + (isAnswered ? 1 : 0)}
+          {loc('النتيجة:', 'ניקוד:', 'Score:')} {correctAnswers}/{currentIndex + (isAnswered ? 1 : 0)}
         </span>
       </div>
 
       <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mb-6">
         <div
           className="h-full bg-brand-teal-600 dark:bg-brand-teal-500 transition-all duration-300"
-          style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }}
+          style={{ width: `${((currentIndex + 1) / Math.max(1, safeQuestions.length)) * 100}%` }}
         />
       </div>
 
       {/* Question */}
-      <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-6">
+      <h3
+        dir={isAr ? 'rtl' : isHe ? 'rtl' : 'ltr'}
+        className="text-xl font-bold text-slate-900 dark:text-white mb-6 leading-relaxed"
+      >
         {qText}
       </h3>
 
@@ -194,9 +248,12 @@ export const QuizGame: React.FC<QuizGameProps> = ({
             }
           }
 
+          const optDir = hasHebrew(option) || isAr ? 'rtl' : isHe ? 'rtl' : 'ltr';
+
           return (
             <button
               key={idx}
+              dir={optDir}
               onClick={() => handleSelectOption(idx)}
               disabled={isAnswered}
               className={`w-full flex items-center justify-between p-4 rounded-xl border text-start transition-all text-sm font-medium ${stateStyle}`}
@@ -214,10 +271,15 @@ export const QuizGame: React.FC<QuizGameProps> = ({
       </div>
 
       {/* Explanation Banner */}
-      {isAnswered && currentQ.explanation && (
-        <div className="p-3.5 mb-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-          <span className="font-bold text-slate-800 dark:text-white block mb-0.5">Explanation:</span>
-          {currentQ.explanation}
+      {isAnswered && qExplanation && (
+        <div
+          dir={isAr || isHe ? 'rtl' : 'ltr'}
+          className="p-3.5 mb-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 leading-relaxed"
+        >
+          <span className="font-bold text-slate-800 dark:text-white block mb-0.5">
+            {loc('التوضيح:', 'הסבר:', 'Explanation:')}
+          </span>
+          {qExplanation}
         </div>
       )}
 
@@ -227,7 +289,9 @@ export const QuizGame: React.FC<QuizGameProps> = ({
           onClick={handleNextQuestion}
           className="w-full py-3 bg-brand-teal-800 hover:bg-brand-teal-900 dark:bg-brand-teal-700 dark:hover:bg-brand-teal-600 text-white font-semibold rounded-xl transition-colors shadow-xs"
         >
-          {currentIndex + 1 < safeQuestions.length ? 'Next Question' : 'Finish Quiz'}
+          {currentIndex + 1 < safeQuestions.length
+            ? loc('السؤال التالي', 'לשאלה הבאה', 'Next Question')
+            : loc('إنهاء الاختبار', 'סיום החידון', 'Finish Quiz')}
         </button>
       )}
     </div>

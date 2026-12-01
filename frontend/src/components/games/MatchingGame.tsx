@@ -11,12 +11,15 @@ interface Pair {
   english?: string;
   left?: string;
   right?: string;
+  rightAr?: string;
+  rightHe?: string;
 }
 
 interface MatchingGameProps {
   gameId: string;
   title: string;
   titleHe: string;
+  titleAr?: string;
   pairs: Pair[];
   pointsReward: number;
   onFinish?: () => void;
@@ -26,14 +29,18 @@ export const MatchingGame: React.FC<MatchingGameProps> = ({
   gameId,
   title,
   titleHe,
+  titleAr,
   pairs,
   pointsReward,
   onFinish,
 }) => {
   const { t, language } = useTranslation();
+  const isAr = language === 'ar';
+  const isHe = language === 'he';
+  const loc = (ar: string, he: string, en: string) => (isAr ? ar : isHe ? he : en);
 
-  const [hebrewList, setHebrewList] = useState<{ id: string; text: string }[]>([]);
-  const [englishList, setEnglishList] = useState<{ id: string; text: string }[]>([]);
+  const [hebrewOrder, setHebrewOrder] = useState<number[]>([]);
+  const [meaningOrder, setMeaningOrder] = useState<number[]>([]);
   const [selectedHebrew, setSelectedHebrew] = useState<string | null>(null);
   const [selectedEnglish, setSelectedEnglish] = useState<string | null>(null);
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
@@ -41,18 +48,15 @@ export const MatchingGame: React.FC<MatchingGameProps> = ({
   const [isCompleted, setIsCompleted] = useState(false);
   const [awardedPoints, setAwardedPoints] = useState(0);
 
-  // Initialize and shuffle
+  // Initialize and shuffle indices
   useEffect(() => {
     initGame();
   }, [pairs]);
 
   const initGame = () => {
-    const h = (pairs || []).map((p: any, idx) => ({ id: `pair-${idx}`, text: p.left || p.hebrew || '' }));
-    const e = (pairs || []).map((p: any, idx) => ({ id: `pair-${idx}`, text: p.right || p.english || '' }));
-
-    // Shuffle arrays
-    setHebrewList([...h].sort(() => Math.random() - 0.5));
-    setEnglishList([...e].sort(() => Math.random() - 0.5));
+    const indices = (pairs || []).map((_, idx) => idx);
+    setHebrewOrder([...indices].sort(() => Math.random() - 0.5));
+    setMeaningOrder([...indices].sort(() => Math.random() - 0.5));
     setSelectedHebrew(null);
     setSelectedEnglish(null);
     setMatchedIds([]);
@@ -60,6 +64,21 @@ export const MatchingGame: React.FC<MatchingGameProps> = ({
     setIsCompleted(false);
     setAwardedPoints(0);
   };
+
+  const hebrewList = hebrewOrder.map((idx) => {
+    const p: any = (pairs || [])[idx] || {};
+    return { id: `pair-${idx}`, text: p.left || p.hebrew || '' };
+  });
+
+  const englishList = meaningOrder.map((idx) => {
+    const p: any = (pairs || [])[idx] || {};
+    const text = isAr
+      ? p.rightAr || p.right || p.english || ''
+      : isHe
+      ? p.rightHe || p.right || p.english || ''
+      : p.right || p.english || '';
+    return { id: `pair-${idx}`, text };
+  });
 
   const handleHebrewClick = (id: string) => {
     if (matchedIds.includes(id)) return;
@@ -137,7 +156,11 @@ export const MatchingGame: React.FC<MatchingGameProps> = ({
         </div>
         <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-1">{t('games.congrats')}</h3>
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-          You correctly matched all {pairs.length} Hebrew vocabulary pairs!
+          {loc(
+            `طابقت بنجاح جميع أزواج المفردات (${pairs.length})!`,
+            `התאמת בהצלחה את כל ${pairs.length} זוגות המילים!`,
+            `You correctly matched all ${pairs.length} Hebrew vocabulary pairs!`
+          )}
         </p>
 
         <GamePointsBadge
@@ -159,7 +182,7 @@ export const MatchingGame: React.FC<MatchingGameProps> = ({
               onClick={onFinish}
               className="px-5 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl transition-colors"
             >
-              Back to Games
+              {loc('العودة للألعاب', 'חזור למשחקים', 'Back to Games')}
             </button>
           )}
         </div>
@@ -169,17 +192,21 @@ export const MatchingGame: React.FC<MatchingGameProps> = ({
 
   return (
     <div className="max-w-xl mx-auto bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-xs transition-colors">
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex items-center justify-between mb-4 gap-3">
         <div>
           <h3 className="font-bold text-slate-900 dark:text-white text-lg">
-            {language === 'he' ? titleHe : title}
+            {isAr ? titleAr || title : isHe ? titleHe : title}
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Click a Hebrew word on the left, then click its English match on the right.
+            {loc(
+              'اختر الكلمة العبرية ثم اختر معناها المطابق.',
+              'בחר מילה בעברית ולאחר מכן התאם לה את המשמעות הנכונה.',
+              'Click a Hebrew word on the left, then click its English match on the right.'
+            )}
           </p>
         </div>
-        <span className="text-xs font-bold px-2.5 py-1 bg-brand-olive-50 dark:bg-brand-olive-950/60 text-brand-olive-700 dark:text-brand-olive-300 rounded-full border border-brand-olive-200 dark:border-brand-olive-800">
-          Matched: {matchedIds.length} / {pairs.length}
+        <span className="text-xs font-bold px-2.5 py-1 bg-brand-olive-50 dark:bg-brand-olive-950/60 text-brand-olive-700 dark:text-brand-olive-300 rounded-full border border-brand-olive-200 dark:border-brand-olive-800 shrink-0">
+          {loc(`المطابقة: ${matchedIds.length} / ${pairs.length}`, `הותאמו: ${matchedIds.length} / ${pairs.length}`, `Matched: ${matchedIds.length} / ${pairs.length}`)}
         </span>
       </div>
 
@@ -187,16 +214,16 @@ export const MatchingGame: React.FC<MatchingGameProps> = ({
       <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mb-6">
         <div
           className="h-full bg-brand-olive-500 transition-all duration-300"
-          style={{ width: `${(matchedIds.length / pairs.length) * 100}%` }}
+          style={{ width: `${(matchedIds.length / Math.max(1, pairs.length)) * 100}%` }}
         />
       </div>
 
-      {/* Grid: Hebrew column vs English column */}
+      {/* Grid: Hebrew column vs Meaning column */}
       <div className="grid grid-cols-2 gap-4">
         {/* Hebrew Words */}
         <div className="space-y-3">
           <span className="text-[11px] font-bold text-brand-teal-700 dark:text-brand-teal-400 uppercase tracking-wider block text-center">
-            Hebrew
+            {loc('العبرية', 'עברית', 'Hebrew')}
           </span>
           {hebrewList.map((item) => {
             const isMatched = matchedIds.includes(item.id);
@@ -217,6 +244,7 @@ export const MatchingGame: React.FC<MatchingGameProps> = ({
             return (
               <button
                 key={item.id}
+                dir="rtl"
                 onClick={() => handleHebrewClick(item.id)}
                 disabled={isMatched}
                 className={`w-full py-3 px-4 rounded-xl border text-center transition-all font-hebrew text-base font-bold shadow-2xs ${cardStyle}`}
@@ -227,10 +255,10 @@ export const MatchingGame: React.FC<MatchingGameProps> = ({
           })}
         </div>
 
-        {/* English Translations */}
+        {/* Meanings */}
         <div className="space-y-3">
           <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block text-center">
-            English
+            {loc('المعنى بالعربية', 'משמעות / הגדרה', 'English')}
           </span>
           {englishList.map((item) => {
             const isMatched = matchedIds.includes(item.id);
@@ -251,6 +279,7 @@ export const MatchingGame: React.FC<MatchingGameProps> = ({
             return (
               <button
                 key={item.id}
+                dir={isAr || isHe ? 'rtl' : 'ltr'}
                 onClick={() => handleEnglishClick(item.id)}
                 disabled={isMatched}
                 className={`w-full py-3 px-4 rounded-xl border text-center transition-all text-sm font-semibold shadow-2xs ${cardStyle}`}
