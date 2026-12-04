@@ -2730,26 +2730,9 @@ export const AdminDashboard: React.FC = () => {
                           {/* Other Social Media Links */}
                           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
                             <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                              {language === 'he' ? 'רשתות חברתיות נוספות (קישורים)' : 'Additional Social Channels'}
+                              {language === 'ar' ? 'قنوات التواصل الاجتماعي الإضافية' : language === 'he' ? 'רשתות חברתיות נוספות (קישורים)' : 'Additional Social Channels'}
                             </h3>
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                              <div>
-                                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                                  Instagram URL
-                                </label>
-                                <input
-                                  type="text"
-                                  placeholder="https://instagram.com/engrew"
-                                  value={cmsForm.socials?.instagram || ''}
-                                  onChange={(e) =>
-                                    setCmsForm({
-                                      ...cmsForm,
-                                      socials: { ...(cmsForm.socials || {}), instagram: e.target.value },
-                                    })
-                                  }
-                                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
-                                />
-                              </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                               <div>
                                 <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
                                   YouTube URL
@@ -2769,16 +2752,50 @@ export const AdminDashboard: React.FC = () => {
                               </div>
                               <div>
                                 <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                                  Telegram URL
+                                  TikTok URL
                                 </label>
                                 <input
                                   type="text"
-                                  placeholder="https://t.me/engrew"
-                                  value={cmsForm.socials?.telegram || ''}
+                                  placeholder="https://tiktok.com/@engrew"
+                                  value={cmsForm.socials?.tiktok || ''}
                                   onChange={(e) =>
                                     setCmsForm({
                                       ...cmsForm,
-                                      socials: { ...(cmsForm.socials || {}), telegram: e.target.value },
+                                      socials: { ...(cmsForm.socials || {}), tiktok: e.target.value },
+                                    })
+                                  }
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                                  Facebook URL
+                                </label>
+                                <input
+                                  type="text"
+                                  placeholder="https://facebook.com/engrew"
+                                  value={cmsForm.socials?.facebook || ''}
+                                  onChange={(e) =>
+                                    setCmsForm({
+                                      ...cmsForm,
+                                      socials: { ...(cmsForm.socials || {}), facebook: e.target.value },
+                                    })
+                                  }
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                                  Instagram URL
+                                </label>
+                                <input
+                                  type="text"
+                                  placeholder="https://instagram.com/engrew"
+                                  value={cmsForm.socials?.instagram || ''}
+                                  onChange={(e) =>
+                                    setCmsForm({
+                                      ...cmsForm,
+                                      socials: { ...(cmsForm.socials || {}), instagram: e.target.value },
                                     })
                                   }
                                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"

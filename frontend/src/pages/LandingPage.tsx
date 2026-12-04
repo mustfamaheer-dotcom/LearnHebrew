@@ -12,7 +12,8 @@ import {
   WhatsAppIcon,
   InstagramIcon,
   YouTubeIcon,
-  TelegramIcon,
+  TikTokIcon,
+  FacebookIcon,
 } from '../components/common/SocialIcons';
 import {
   Video,
@@ -370,7 +371,11 @@ export const LandingPage: React.FC = () => {
   const hasSocialLink = (url?: string): boolean => {
     return typeof url === 'string' && url.trim().length > 0;
   };
-  const hasAnySocials = ['whatsapp', 'instagram', 'youtube', 'telegram'].some((key) =>
+  const formatSocialUrl = (url: string): string => {
+    const trimmed = url.trim();
+    return trimmed.startsWith('http://') || trimmed.startsWith('https://') ? trimmed : `https://${trimmed}`;
+  };
+  const hasAnySocials = ['whatsapp', 'youtube', 'tiktok', 'facebook', 'instagram'].some((key) =>
     hasSocialLink(socials[key as keyof typeof socials])
   );
 
@@ -940,20 +945,9 @@ export const LandingPage: React.FC = () => {
                         <WhatsAppIcon className="w-3.5 h-3.5" />
                       </a>
                     )}
-                    {hasSocialLink(socials.instagram) && (
-                      <a
-                        href={socials.instagram}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-pink-50 dark:bg-pink-950/70 border border-pink-200/80 dark:border-pink-800/80 text-pink-600 dark:text-pink-400 flex items-center justify-center hover:scale-110 hover:bg-pink-100 dark:hover:bg-pink-900 transition-all shadow-2xs"
-                        title="Instagram"
-                      >
-                        <InstagramIcon className="w-3.5 h-3.5" />
-                      </a>
-                    )}
                     {hasSocialLink(socials.youtube) && (
                       <a
-                        href={socials.youtube}
+                        href={formatSocialUrl(socials.youtube)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-rose-50 dark:bg-rose-950/70 border border-rose-200/80 dark:border-rose-800/80 text-rose-600 dark:text-rose-400 flex items-center justify-center hover:scale-110 hover:bg-rose-100 dark:hover:bg-rose-900 transition-all shadow-2xs"
@@ -962,15 +956,37 @@ export const LandingPage: React.FC = () => {
                         <YouTubeIcon className="w-3.5 h-3.5" />
                       </a>
                     )}
-                    {hasSocialLink(socials.telegram) && (
+                    {hasSocialLink(socials.tiktok) && (
                       <a
-                        href={socials.telegram}
+                        href={formatSocialUrl(socials.tiktok)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-sky-50 dark:bg-sky-950/70 border border-sky-200/80 dark:border-sky-800/80 text-sky-600 dark:text-sky-400 flex items-center justify-center hover:scale-110 hover:bg-sky-100 dark:hover:bg-sky-900 transition-all shadow-2xs"
-                        title="Telegram"
+                        className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-800 dark:text-slate-100 flex items-center justify-center hover:scale-110 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all shadow-2xs"
+                        title="TikTok"
                       >
-                        <TelegramIcon className="w-3.5 h-3.5" />
+                        <TikTokIcon className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                    {hasSocialLink(socials.facebook) && (
+                      <a
+                        href={formatSocialUrl(socials.facebook)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-blue-50 dark:bg-blue-950/70 border border-blue-200/80 dark:border-blue-800/80 text-blue-600 dark:text-blue-400 flex items-center justify-center hover:scale-110 hover:bg-blue-100 dark:hover:bg-blue-900 transition-all shadow-2xs"
+                        title="Facebook"
+                      >
+                        <FacebookIcon className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                    {hasSocialLink(socials.instagram) && (
+                      <a
+                        href={formatSocialUrl(socials.instagram)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-pink-50 dark:bg-pink-950/70 border border-pink-200/80 dark:border-pink-800/80 text-pink-600 dark:text-pink-400 flex items-center justify-center hover:scale-110 hover:bg-pink-100 dark:hover:bg-pink-900 transition-all shadow-2xs"
+                        title="Instagram"
+                      >
+                        <InstagramIcon className="w-3.5 h-3.5" />
                       </a>
                     )}
                   </div>
@@ -2131,20 +2147,9 @@ export const LandingPage: React.FC = () => {
                     <WhatsAppIcon className="w-4 h-4" />
                   </a>
                 )}
-                {hasSocialLink(socials.instagram) && (
-                  <a
-                    href={socials.instagram}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-pink-600 hover:border-pink-300 transition-colors shadow-2xs"
-                    title="Instagram"
-                  >
-                    <InstagramIcon className="w-4 h-4" />
-                  </a>
-                )}
                 {hasSocialLink(socials.youtube) && (
                   <a
-                    href={socials.youtube}
+                    href={formatSocialUrl(socials.youtube)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-rose-600 hover:border-rose-300 transition-colors shadow-2xs"
@@ -2153,15 +2158,37 @@ export const LandingPage: React.FC = () => {
                     <YouTubeIcon className="w-4 h-4" />
                   </a>
                 )}
-                {hasSocialLink(socials.telegram) && (
+                {hasSocialLink(socials.tiktok) && (
                   <a
-                    href={socials.telegram}
+                    href={formatSocialUrl(socials.tiktok)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-sky-600 hover:border-sky-300 transition-colors shadow-2xs"
-                    title="Telegram"
+                    className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 transition-colors shadow-2xs"
+                    title="TikTok"
                   >
-                    <TelegramIcon className="w-4 h-4" />
+                    <TikTokIcon className="w-4 h-4" />
+                  </a>
+                )}
+                {hasSocialLink(socials.facebook) && (
+                  <a
+                    href={formatSocialUrl(socials.facebook)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-blue-600 hover:border-blue-300 transition-colors shadow-2xs"
+                    title="Facebook"
+                  >
+                    <FacebookIcon className="w-4 h-4" />
+                  </a>
+                )}
+                {hasSocialLink(socials.instagram) && (
+                  <a
+                    href={formatSocialUrl(socials.instagram)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-pink-600 hover:border-pink-300 transition-colors shadow-2xs"
+                    title="Instagram"
+                  >
+                    <InstagramIcon className="w-4 h-4" />
                   </a>
                 )}
               </div>
