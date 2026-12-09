@@ -860,7 +860,7 @@ export const LandingPage: React.FC = () => {
         <div className="absolute inset-0 bg-gradient-to-b from-brand-teal-50/60 via-white to-slate-50/30 dark:from-slate-950 dark:via-slate-900/60 dark:to-slate-950 pointer-events-none" />
 
         {/* Soft Radial Spotlight from top center */}
-        <div className="absolute top-0 start-1/2 -translate-x-1/2 w-full max-w-7xl h-[42rem] bg-[radial-gradient(ellipse_75%_55%_at_50%_0%,rgba(77,167,197,0.14),rgba(255,255,255,0))] dark:bg-[radial-gradient(ellipse_75%_55%_at_50%_0%,rgba(12,74,96,0.35),rgba(2,6,23,0))] pointer-events-none" />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[42rem] bg-[radial-gradient(ellipse_75%_55%_at_50%_0%,rgba(77,167,197,0.14),rgba(255,255,255,0))] dark:bg-[radial-gradient(ellipse_75%_55%_at_50%_0%,rgba(12,74,96,0.35),rgba(2,6,23,0))] pointer-events-none" />
 
         {/* Crisp Architectural Micro-Grid (Subtle & High-Tech) */}
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#0c4a600a_1px,transparent_1px),linear-gradient(to_bottom,#0c4a600a_1px,transparent_1px)] dark:bg-[linear-gradient(to_right,#ffffff07_1px,transparent_1px),linear-gradient(to_bottom,#ffffff07_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_70%_55%_at_50%_15%,#000_50%,transparent_100%)] pointer-events-none" />
@@ -1667,7 +1667,7 @@ export const LandingPage: React.FC = () => {
               >
                 {/* Most Popular Choice Badge for Featured Card */}
                 {isFeatured && (
-                  <div className="absolute -top-3.5 start-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full bg-brand-olive-500 text-slate-950 font-black text-[10px] sm:text-[11px] uppercase tracking-wider shadow-md flex items-center gap-1.5 whitespace-nowrap z-10">
+                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full bg-brand-olive-500 text-slate-950 font-black text-[10px] sm:text-[11px] uppercase tracking-wider shadow-md flex items-center gap-1.5 whitespace-nowrap z-10">
                     <Sparkles className="w-3.5 h-3.5 text-slate-950 shrink-0" />
                     <span>{loc('الخيار الأكثر طلباً', 'הבחירה הפופולרית ביותר', 'Most Popular Choice')}</span>
                   </div>
@@ -1713,7 +1713,7 @@ export const LandingPage: React.FC = () => {
                       isFeatured ? 'text-brand-teal-200' : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
-                    {loc('حصص شهرياً', 'שיעורים בחודש', 'classes a month')}
+                    {loc('حصص تدريبية', 'שיעורים בחבילה', 'lessons in package')}
                   </div>
 
                   {/* Frequency Badge */}
@@ -1776,7 +1776,7 @@ export const LandingPage: React.FC = () => {
                         isFeatured ? 'text-brand-teal-200' : 'text-slate-400 dark:text-slate-500'
                       }`}
                     >
-                      {loc('شهرياً', 'לחודש', 'per month')}
+                      {loc('إجمالي الباقة', 'מחיר החבילה', 'total package')}
                     </div>
                     <div
                       className={`text-xs font-bold mt-1.5 ${
