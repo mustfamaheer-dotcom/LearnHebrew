@@ -56,6 +56,7 @@ export async function listActiveShorts(params: { levelCode?: string; languageTra
 
   const shorts = await prisma.practiceShort.findMany({
     where,
+    take: 100,
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
     include: {
       level: { select: { id: true, code: true, labelEn: true, labelHe: true } },
@@ -78,6 +79,7 @@ export async function listActiveShorts(params: { levelCode?: string; languageTra
 
 export async function listAdminShorts() {
   return prisma.practiceShort.findMany({
+    take: 200,
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
     include: {
       level: { select: { id: true, code: true, labelEn: true, labelHe: true } },

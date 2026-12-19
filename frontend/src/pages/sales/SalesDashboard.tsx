@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { paymentsApi, languagesApi, levelsApi } from '../../lib/enterpriseApi';
@@ -11,7 +11,16 @@ import { haptics } from '../../utils/haptics';
 import { GlassSidebar } from '../../components/common/GlassSidebar';
 import { PriceDisplay } from '../../components/common/PriceDisplay';
 import { PageHeaderBanner } from '../../components/common/PageHeaderBanner';
-import { FreeTrialsTab } from '../../components/admin/FreeTrialsTab';
+import { DashboardSkeleton } from '../../components/common/DashboardSkeleton';
+
+const FreeTrialsTab = React.lazy(() =>
+  import('../../components/admin/FreeTrialsTab').then((m) => ({ default: m.FreeTrialsTab }))
+);
+const prefetchSalesTab = (tabId: string) => {
+  if (tabId === 'free_trials') {
+    import('../../components/admin/FreeTrialsTab').catch(() => {});
+  }
+};
 import {
   BarChart2,
   Users,
@@ -103,6 +112,8 @@ export const SalesDashboard: React.FC = () => {
       const res = await languagesApi.list();
       return Array.isArray(res) ? res : ((res as any)?.languages || []);
     },
+    enabled: isCreatingStudent,
+    staleTime: 10 * 60 * 1000,
   });
 
   const { data: levels = [] } = useQuery({
@@ -111,6 +122,8 @@ export const SalesDashboard: React.FC = () => {
       const res = await levelsApi.list();
       return Array.isArray(res) ? res : ((res as any)?.levels || []);
     },
+    enabled: isCreatingStudent,
+    staleTime: 10 * 60 * 1000,
   });
 
   const { data: payments = [], isLoading: isPaymentsLoading, refetch: refetchPayments } = useQuery({
@@ -271,6 +284,7 @@ export const SalesDashboard: React.FC = () => {
         <GlassSidebar
           navItems={authorizedNavItems}
           activeTab={activeTab}
+          onTabHover={prefetchSalesTab}
           onTabChange={(tabId) => {
             haptics.tap();
             setActiveTab(tabId as any);
@@ -871,7 +885,9 @@ export const SalesDashboard: React.FC = () => {
 
           {/* TAB: FREE TRIALS */}
           {activeTab === 'free_trials' && (
-            <FreeTrialsTab />
+            <Suspense fallback={<DashboardSkeleton />}>
+              <FreeTrialsTab />
+            </Suspense>
           )}
 
           {/* TAB 4: PACKAGES CATALOG */}

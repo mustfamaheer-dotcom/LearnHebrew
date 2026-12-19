@@ -3,17 +3,19 @@ import { getCachedOrFetch, cacheInvalidatePrefix } from '../../lib/cache';
 
 export async function listRolesWithPermissions() {
   return getCachedOrFetch('rbac:matrix', 300, async () => {
-    const roles = await prisma.roleDefinition.findMany({
-      include: {
-        permissions: {
-          include: { permission: true },
+    const [roles, permissions] = await Promise.all([
+      prisma.roleDefinition.findMany({
+        include: {
+          permissions: {
+            include: { permission: true },
+          },
         },
-      },
-      orderBy: { createdAt: 'asc' },
-    });
-    const permissions = await prisma.permission.findMany({
-      orderBy: [{ group: 'asc' }, { code: 'asc' }],
-    });
+        orderBy: { createdAt: 'asc' },
+      }),
+      prisma.permission.findMany({
+        orderBy: [{ group: 'asc' }, { code: 'asc' }],
+      }),
+    ]);
     return { roles, permissions };
   });
 }
@@ -71,22 +73,24 @@ export async function updateRolePermissions(
 }
 
 export async function getRolePermissions(roleName: string): Promise<string[]> {
-  if (roleName === 'SUPER_ADMIN') {
-    const all = await prisma.permission.findMany({ select: { code: true } });
-    return all.map((p) => p.code);
-  }
+  return getCachedOrFetch<string[]>(`rbac:permissions:${roleName}`, 300, async () => {
+    if (roleName === 'SUPER_ADMIN') {
+      const all = await prisma.permission.findMany({ select: { code: true } });
+      return all.map((p) => p.code);
+    }
 
-  const roleDef = await prisma.roleDefinition.findFirst({
-    where: { name: roleName },
-    include: {
-      permissions: {
-        where: { granted: true },
-        include: { permission: true },
+    const roleDef = await prisma.roleDefinition.findFirst({
+      where: { name: roleName },
+      include: {
+        permissions: {
+          where: { granted: true },
+          include: { permission: true },
+        },
       },
-    },
-  });
+    });
 
-  return roleDef ? roleDef.permissions.map((rp) => rp.permission.code) : [];
+    return roleDef ? roleDef.permissions.map((rp) => rp.permission.code) : [];
+  });
 }
 
 export async function deleteRole(roleId: string) {

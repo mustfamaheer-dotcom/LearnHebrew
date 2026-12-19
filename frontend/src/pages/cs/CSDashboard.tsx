@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, Suspense } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
@@ -9,7 +9,16 @@ import { toast } from '../../store/toastStore';
 import { haptics } from '../../utils/haptics';
 import { GlassSidebar } from '../../components/common/GlassSidebar';
 import { PageHeaderBanner } from '../../components/common/PageHeaderBanner';
-import { FreeTrialsTab } from '../../components/admin/FreeTrialsTab';
+import { DashboardSkeleton } from '../../components/common/DashboardSkeleton';
+
+const FreeTrialsTab = React.lazy(() =>
+  import('../../components/admin/FreeTrialsTab').then((m) => ({ default: m.FreeTrialsTab }))
+);
+const prefetchCsTab = (tabId: string) => {
+  if (tabId === 'free_trials') {
+    import('../../components/admin/FreeTrialsTab').catch(() => {});
+  }
+};
 import { formatIsraelDateTime, formatSlotRange12Hour, ISRAEL_TZ_LABEL } from '../../lib/timeUtils';
 import {
   BarChart2,
@@ -89,6 +98,8 @@ export const CSDashboard: React.FC = () => {
       const raw = res.data;
       return Array.isArray(raw) ? raw : (raw?.surveys || raw?.data || []);
     },
+    enabled: activeTab === 'surveys',
+    staleTime: 5 * 60 * 1000,
   });
 
   // Safe arrays for guaranteed crash-free rendering
@@ -192,6 +203,7 @@ export const CSDashboard: React.FC = () => {
         <GlassSidebar
           navItems={authorizedNavItems}
           activeTab={activeTab}
+          onTabHover={prefetchCsTab}
           onTabChange={(tabId) => {
             haptics.tap();
             setActiveTab(tabId as any);
@@ -765,7 +777,9 @@ export const CSDashboard: React.FC = () => {
 
           {/* TAB: FREE TRIALS */}
           {activeTab === 'free_trials' && (
-            <FreeTrialsTab />
+            <Suspense fallback={<DashboardSkeleton />}>
+              <FreeTrialsTab />
+            </Suspense>
           )}
 
           {/* TAB 5: SURVEYS & REVIEWS */}

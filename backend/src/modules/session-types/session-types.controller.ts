@@ -3,6 +3,7 @@ import * as service from './session-types.service';
 
 export async function listSessionTypes(req: Request, res: Response) {
   const items = await service.listSessionTypes();
+  res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
   res.json(items);
 }
 

@@ -3,6 +3,7 @@ import * as service from './languages.service';
 
 export async function listLanguages(req: Request, res: Response) {
   const langs = await service.listLanguages();
+  res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
   res.json(langs);
 }
 

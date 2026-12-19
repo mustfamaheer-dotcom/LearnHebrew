@@ -166,12 +166,28 @@ export async function createFreeTrial(
   let studentPhone = data.studentPhone.trim();
   let resolvedStudentId: string | null = data.studentId || null;
 
-  // If linked to an existing studentId, pull missing details from Student/User
+  // Parallelize student & teacher lookup when provided
+  let meetingLink = data.meetingLink?.trim() || null;
+  let teacherUserId: string | null = null;
+
+  const [existingStudent, teacher] = await Promise.all([
+    resolvedStudentId
+      ? prisma.student.findFirst({
+          where: { OR: [{ id: resolvedStudentId }, { userId: resolvedStudentId }] },
+          include: {
+            user: { select: { firstName: true, lastName: true, email: true, phone: true } },
+          },
+        })
+      : Promise.resolve(null),
+    data.teacherId
+      ? prisma.teacher.findUnique({
+          where: { id: data.teacherId },
+          select: { id: true, userId: true, defaultZoomLink: true },
+        })
+      : Promise.resolve(null),
+  ]);
+
   if (resolvedStudentId) {
-    const existingStudent = await prisma.student.findFirst({
-      where: { OR: [{ id: resolvedStudentId }, { userId: resolvedStudentId }] },
-      include: { user: true },
-    });
     if (existingStudent) {
       resolvedStudentId = existingStudent.id;
       if (!studentName) {
@@ -184,19 +200,10 @@ export async function createFreeTrial(
     }
   }
 
-  // Auto-fill teacher's default Zoom link if teacher selected and no custom link supplied
-  let meetingLink = data.meetingLink?.trim() || null;
-  let teacherUserId: string | null = null;
-  if (data.teacherId) {
-    const teacher = await prisma.teacher.findUnique({
-      where: { id: data.teacherId },
-      select: { id: true, userId: true, defaultZoomLink: true },
-    });
-    if (teacher) {
-      teacherUserId = teacher.userId;
-      if (!meetingLink && teacher.defaultZoomLink) {
-        meetingLink = teacher.defaultZoomLink;
-      }
+  if (teacher) {
+    teacherUserId = teacher.userId;
+    if (!meetingLink && teacher.defaultZoomLink) {
+      meetingLink = teacher.defaultZoomLink;
     }
   }
 

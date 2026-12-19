@@ -23,29 +23,32 @@ export async function listLessons(filters: {
     if (filters.to) where.scheduledAt.lte = filters.to;
   }
 
-  // Filter based on role if student or teacher
-  if (filters.userRole === 'STUDENT' && filters.userId) {
-    const student = await prisma.student.findUnique({ where: { userId: filters.userId } });
-    if (student) where.studentId = student.id;
-  } else if (filters.studentId) {
-    const student = await prisma.student.findFirst({
-      where: { OR: [{ id: filters.studentId }, { userId: filters.studentId }] },
-    });
-    if (student) where.studentId = student.id;
-  }
+  // Resolve student and teacher filters in parallel
+  const [resolvedStudent, resolvedTeacher] = await Promise.all([
+    filters.userRole === 'STUDENT' && filters.userId
+      ? prisma.student.findUnique({ where: { userId: filters.userId }, select: { id: true } })
+      : filters.studentId
+      ? prisma.student.findFirst({
+          where: { OR: [{ id: filters.studentId }, { userId: filters.studentId }] },
+          select: { id: true },
+        })
+      : Promise.resolve(null),
+    filters.userRole === 'TEACHER' && filters.userId
+      ? prisma.teacher.findUnique({ where: { userId: filters.userId }, select: { id: true } })
+      : filters.teacherId
+      ? prisma.teacher.findFirst({
+          where: { OR: [{ id: filters.teacherId }, { userId: filters.teacherId }] },
+          select: { id: true },
+        })
+      : Promise.resolve(null),
+  ]);
 
-  if (filters.userRole === 'TEACHER' && filters.userId) {
-    const teacher = await prisma.teacher.findUnique({ where: { userId: filters.userId } });
-    if (teacher) where.teacherId = teacher.id;
-  } else if (filters.teacherId) {
-    const teacher = await prisma.teacher.findFirst({
-      where: { OR: [{ id: filters.teacherId }, { userId: filters.teacherId }] },
-    });
-    if (teacher) where.teacherId = teacher.id;
-  }
+  if (resolvedStudent) where.studentId = resolvedStudent.id;
+  if (resolvedTeacher) where.teacherId = resolvedTeacher.id;
 
   return prisma.lesson.findMany({
     where,
+    take: 250,
     include: {
       student: {
         include: {
@@ -61,7 +64,15 @@ export async function listLessons(filters: {
         },
       },
       sessionType: true,
-      studentPackage: { include: { package: true } },
+      studentPackage: {
+        select: {
+          id: true,
+          lessonsTotal: true,
+          lessonsUsed: true,
+          status: true,
+          package: { select: { id: true, name: true, nameHe: true } },
+        },
+      },
       homework: true,
       feedback: true,
     },
@@ -84,20 +95,27 @@ export async function bookLesson(data: {
   zoomLink?: string;
   bookedById: string;
 }) {
-  const student = await prisma.student.findFirst({
-    where: { OR: [{ id: data.studentId }, { userId: data.studentId }] },
-    include: { user: true },
-  });
+  const [student, teacher, booker, initialSessionType] = await Promise.all([
+    prisma.student.findFirst({
+      where: { OR: [{ id: data.studentId }, { userId: data.studentId }] },
+      include: { user: true },
+    }),
+    prisma.teacher.findFirst({
+      where: { OR: [{ id: data.teacherId }, { userId: data.teacherId }] },
+    }),
+    prisma.user.findUnique({
+      where: { id: data.bookedById },
+      select: { id: true, role: true },
+    }),
+    data.sessionTypeId
+      ? prisma.sessionType.findUnique({ where: { id: data.sessionTypeId } })
+      : prisma.sessionType.findFirst({
+          where: { durationMinutes: data.durationMinutes || 25, isActive: true },
+        }),
+  ]);
   if (!student) throw { status: 404, message: 'Student not found' };
-
-  const teacher = await prisma.teacher.findFirst({
-    where: { OR: [{ id: data.teacherId }, { userId: data.teacherId }] },
-  });
   if (!teacher) throw { status: 404, message: 'Teacher not found' };
 
-  const booker = await prisma.user.findUnique({
-    where: { id: data.bookedById },
-  });
   const isPrivileged = ['ADMIN', 'SUPER_ADMIN', 'SALES', 'CS'].includes(booker?.role || '');
 
   if (!isPrivileged && student.userId !== data.bookedById) {
@@ -107,17 +125,8 @@ export async function bookLesson(data: {
     };
   }
 
-  // 1. Resolve SessionType (or fallback to duration matching session type)
-  let sessionType = null;
-  if (data.sessionTypeId) {
-    sessionType = await prisma.sessionType.findUnique({ where: { id: data.sessionTypeId } });
-  } else {
-    const dur = data.durationMinutes || 25;
-    sessionType = await prisma.sessionType.findFirst({
-      where: { durationMinutes: dur, isActive: true },
-    });
-  }
-
+  // 1. Resolve SessionType (or fallback to first active session type)
+  let sessionType = initialSessionType;
   if (!sessionType) {
     sessionType = await prisma.sessionType.findFirst({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } });
   }

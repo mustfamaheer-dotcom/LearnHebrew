@@ -1,16 +1,17 @@
 import React, { useState, useEffect, Suspense } from 'react';
-import { LevelsTab } from './LevelsTab';
-import { SessionTypesTab } from './SessionTypesTab';
-import { RolesPermissionsTab } from './RolesPermissionsTab';
-import { PaymentsReviewTab } from './PaymentsReviewTab';
-import { LevelExamsTab } from './LevelExamsTab';
-import { ReviewLinksTab } from './ReviewLinksTab';
-import { PointRulesTab } from './PointRulesTab';
-import { LanguagesTab } from './LanguagesTab';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useAuthStore } from '../../store/authStore';
 import { ShieldAlert } from 'lucide-react';
+import { DashboardSkeleton } from '../common/DashboardSkeleton';
 
+const LevelsTab = React.lazy(() => import('./LevelsTab').then((m) => ({ default: m.LevelsTab })));
+const SessionTypesTab = React.lazy(() => import('./SessionTypesTab').then((m) => ({ default: m.SessionTypesTab })));
+const RolesPermissionsTab = React.lazy(() => import('./RolesPermissionsTab').then((m) => ({ default: m.RolesPermissionsTab })));
+const PaymentsReviewTab = React.lazy(() => import('./PaymentsReviewTab').then((m) => ({ default: m.PaymentsReviewTab })));
+const LevelExamsTab = React.lazy(() => import('./LevelExamsTab').then((m) => ({ default: m.LevelExamsTab })));
+const ReviewLinksTab = React.lazy(() => import('./ReviewLinksTab').then((m) => ({ default: m.ReviewLinksTab })));
+const PointRulesTab = React.lazy(() => import('./PointRulesTab').then((m) => ({ default: m.PointRulesTab })));
+const LanguagesTab = React.lazy(() => import('./LanguagesTab').then((m) => ({ default: m.LanguagesTab })));
 const StoreManagementTab = React.lazy(() => import('./StoreManagementTab'));
 
 export type EnterpriseSubTab =
@@ -65,47 +66,41 @@ export const EnterpriseTabsContainer: React.FC<EnterpriseTabsContainerProps> = (
   return (
     <div className="space-y-6">
       {/* Render selected configuration subtab strictly managed by role permissions */}
-      <div>
-        {activeSubTab === 'levels' && (
-          can('levels:view') ? <LevelsTab /> : <AccessRestrictedCard permCode="levels:view" language={language} />
-        )}
-        {activeSubTab === 'session_types' && (
-          can('settings:manage') ? <SessionTypesTab /> : <AccessRestrictedCard permCode="settings:manage" language={language} />
-        )}
-        {activeSubTab === 'roles' && (
-          can('roles:manage') ? <RolesPermissionsTab /> : <AccessRestrictedCard permCode="roles:manage" language={language} />
-        )}
-        {activeSubTab === 'payments' && (
-          can('payments:view_all') ? <PaymentsReviewTab /> : <AccessRestrictedCard permCode="payments:view_all" language={language} />
-        )}
-        {activeSubTab === 'exams' && (
-          can('exams:view') ? <LevelExamsTab /> : <AccessRestrictedCard permCode="exams:view" language={language} />
-        )}
-        {activeSubTab === 'review_links' && (
-          can('reviews:manage_links') ? <ReviewLinksTab /> : <AccessRestrictedCard permCode="reviews:manage_links" language={language} />
-        )}
-        {activeSubTab === 'point_rules' && (
-          can('rewards:view_rules') ? <PointRulesTab /> : <AccessRestrictedCard permCode="rewards:view_rules" language={language} />
-        )}
-        {activeSubTab === 'store_management' && (
-          can('store:manage_items') ? (
-            <Suspense
-              fallback={
-                <div className="p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-sm font-semibold text-slate-500 dark:text-slate-400">
-                  {language === 'he' ? 'טוען ניהול חנות...' : language === 'ar' ? 'جاري تحميل إدارة المتجر...' : 'Loading Store Management...'}
-                </div>
-              }
-            >
+      <Suspense fallback={<DashboardSkeleton />}>
+        <div>
+          {activeSubTab === 'levels' && (
+            can('levels:view') ? <LevelsTab /> : <AccessRestrictedCard permCode="levels:view" language={language} />
+          )}
+          {activeSubTab === 'session_types' && (
+            can('settings:manage') ? <SessionTypesTab /> : <AccessRestrictedCard permCode="settings:manage" language={language} />
+          )}
+          {activeSubTab === 'roles' && (
+            can('roles:manage') ? <RolesPermissionsTab /> : <AccessRestrictedCard permCode="roles:manage" language={language} />
+          )}
+          {activeSubTab === 'payments' && (
+            can('payments:view_all') ? <PaymentsReviewTab /> : <AccessRestrictedCard permCode="payments:view_all" language={language} />
+          )}
+          {activeSubTab === 'exams' && (
+            can('exams:view') ? <LevelExamsTab /> : <AccessRestrictedCard permCode="exams:view" language={language} />
+          )}
+          {activeSubTab === 'review_links' && (
+            can('reviews:manage_links') ? <ReviewLinksTab /> : <AccessRestrictedCard permCode="reviews:manage_links" language={language} />
+          )}
+          {activeSubTab === 'point_rules' && (
+            can('rewards:view_rules') ? <PointRulesTab /> : <AccessRestrictedCard permCode="rewards:view_rules" language={language} />
+          )}
+          {activeSubTab === 'store_management' && (
+            can('store:manage_items') ? (
               <StoreManagementTab />
-            </Suspense>
-          ) : (
-            <AccessRestrictedCard permCode="store:manage_items" language={language} />
-          )
-        )}
-        {activeSubTab === 'languages' && (
-          can('languages:manage') ? <LanguagesTab /> : <AccessRestrictedCard permCode="languages:manage" language={language} />
-        )}
-      </div>
+            ) : (
+              <AccessRestrictedCard permCode="store:manage_items" language={language} />
+            )
+          )}
+          {activeSubTab === 'languages' && (
+            can('languages:manage') ? <LanguagesTab /> : <AccessRestrictedCard permCode="languages:manage" language={language} />
+          )}
+        </div>
+      </Suspense>
     </div>
   );
 };

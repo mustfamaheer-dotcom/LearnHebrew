@@ -17,6 +17,7 @@ const addSlotSchema = z.object({
 export async function listTeachersHandler(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const teachers = await teachersService.listTeachers();
+    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
     res.json({ teachers });
   } catch (error) {
     next(error);

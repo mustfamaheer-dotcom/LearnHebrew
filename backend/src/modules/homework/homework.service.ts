@@ -1,7 +1,7 @@
 import { prisma } from '../../config/database';
 import { HomeworkStatus, PointsEventType } from '@prisma/client';
 import { notificationService } from '../notifications/notifications.service';
-import { cacheInvalidatePrefix } from '../../lib/cache';
+import { cacheInvalidatePrefix, getCachedOrFetch } from '../../lib/cache';
 
 // ====================================================
 // 1. HOMEWORK TEMPLATES (Admin Central Bank)
@@ -256,32 +256,38 @@ export async function listHomeworkCatalog(filters: {
 
   const where: any = { AND: andConditions };
 
-  const templates = await prisma.homeworkTemplate.findMany({
-    where,
-    select: {
-      id: true,
-      title: true,
-      titleAr: true,
-      titleHe: true,
-      description: true,
-      readingPassageTitle: true,
-      readingPassage: true,
-      levelCode: true,
-      levelCodes: true,
-      targetTrack: true,
-      targetTracks: true,
-      totalPoints: true,
-      passingPercentage: true,
-      questions: true,
-      createdAt: true,
-      _count: {
-        select: { assignments: true },
+  const fetchTemplates = () =>
+    prisma.homeworkTemplate.findMany({
+      where,
+      select: {
+        id: true,
+        title: true,
+        titleAr: true,
+        titleHe: true,
+        description: true,
+        readingPassageTitle: true,
+        readingPassage: true,
+        levelCode: true,
+        levelCodes: true,
+        targetTrack: true,
+        targetTracks: true,
+        totalPoints: true,
+        passingPercentage: true,
+        questions: true,
+        createdAt: true,
+        _count: {
+          select: { assignments: true },
+        },
       },
-    },
-    orderBy: { createdAt: 'desc' },
-  });
+      orderBy: { createdAt: 'desc' },
+    });
 
-  return templates;
+  if (!filters.search) {
+    const cacheKey = `homework:catalog:${filters.levelCode || 'ALL'}:${filters.targetTrack || 'ALL'}`;
+    return getCachedOrFetch(cacheKey, 300, fetchTemplates);
+  }
+
+  return fetchTemplates();
 }
 
 export async function assignHomeworkTemplate(data: {
@@ -292,25 +298,23 @@ export async function assignHomeworkTemplate(data: {
   dueDate?: Date;
   customNotes?: string;
 }) {
-  const template = await prisma.homeworkTemplate.findUnique({
-    where: { id: data.templateId },
-  });
+  const [template, student, teacher] = await Promise.all([
+    prisma.homeworkTemplate.findUnique({ where: { id: data.templateId } }),
+    prisma.student.findFirst({
+      where: { OR: [{ id: data.studentId }, { userId: data.studentId }] },
+      include: { user: { select: { id: true, firstName: true, lastName: true, email: true } } },
+    }),
+    prisma.teacher.findFirst({
+      where: { OR: [{ id: data.teacherUserId }, { userId: data.teacherUserId }] },
+      include: { user: { select: { id: true, firstName: true, lastName: true, email: true } } },
+    }),
+  ]);
   if (!template) {
     throw { status: 404, message: 'Homework template not found' };
   }
-
-  const student = await prisma.student.findFirst({
-    where: { OR: [{ id: data.studentId }, { userId: data.studentId }] },
-    include: { user: true },
-  });
   if (!student) {
     throw { status: 404, message: 'Student not found' };
   }
-
-  const teacher = await prisma.teacher.findFirst({
-    where: { OR: [{ id: data.teacherUserId }, { userId: data.teacherUserId }] },
-    include: { user: true },
-  });
   if (!teacher) {
     throw { status: 404, message: 'Teacher profile not found' };
   }
@@ -349,21 +353,27 @@ export async function assignHomeworkTemplate(data: {
 // ====================================================
 
 export async function getHomeworkForSolving(homeworkId: string, studentUserId: string) {
-  const student = await prisma.student.findUnique({
-    where: { userId: studentUserId },
-  });
+  const [student, hw] = await Promise.all([
+    prisma.student.findUnique({
+      where: { userId: studentUserId },
+      select: { id: true },
+    }),
+    prisma.homework.findUnique({
+      where: { id: homeworkId },
+      include: {
+        template: true,
+        teacher: {
+          include: {
+            user: { select: { id: true, firstName: true, lastName: true, email: true, avatarUrl: true } },
+          },
+        },
+        lesson: true,
+      },
+    }),
+  ]);
   if (!student) {
     throw { status: 404, message: 'Student profile not found' };
   }
-
-  const hw = await prisma.homework.findUnique({
-    where: { id: homeworkId },
-    include: {
-      template: true,
-      teacher: { include: { user: true } },
-      lesson: true,
-    },
-  });
 
   if (!hw || hw.studentId !== student.id) {
     throw { status: 404, message: 'Homework not found or unauthorized' };
@@ -411,17 +421,19 @@ export async function submitInteractiveHomework(
   studentUserId: string,
   answers: Record<string, any>
 ) {
-  const student = await prisma.student.findUnique({
-    where: { userId: studentUserId },
-  });
+  const [student, hw] = await Promise.all([
+    prisma.student.findUnique({
+      where: { userId: studentUserId },
+      select: { id: true },
+    }),
+    prisma.homework.findUnique({
+      where: { id: homeworkId },
+      include: { template: true },
+    }),
+  ]);
   if (!student) {
     throw { status: 404, message: 'Student profile not found' };
   }
-
-  const hw = await prisma.homework.findUnique({
-    where: { id: homeworkId },
-    include: { template: true },
-  });
 
   if (!hw || hw.studentId !== student.id) {
     throw { status: 404, message: 'Homework not found or unauthorized' };
@@ -539,31 +551,42 @@ export async function listHomework(params: {
 }) {
   const where: any = {};
 
-  if (params.userRole === 'STUDENT' && params.userId) {
-    const student = await prisma.student.findUnique({ where: { userId: params.userId } });
-    if (student) where.studentId = student.id;
-  } else if (params.studentId) {
-    const student = await prisma.student.findFirst({
-      where: { OR: [{ id: params.studentId }, { userId: params.studentId }] },
-    });
-    if (student) where.studentId = student.id;
-  }
+  const [resolvedStudent, resolvedTeacher] = await Promise.all([
+    params.userRole === 'STUDENT' && params.userId
+      ? prisma.student.findUnique({ where: { userId: params.userId }, select: { id: true } })
+      : params.studentId
+      ? prisma.student.findFirst({
+          where: { OR: [{ id: params.studentId }, { userId: params.studentId }] },
+          select: { id: true },
+        })
+      : Promise.resolve(null),
+    params.userRole === 'TEACHER' && params.userId
+      ? prisma.teacher.findUnique({ where: { userId: params.userId }, select: { id: true } })
+      : params.teacherId
+      ? prisma.teacher.findFirst({
+          where: { OR: [{ id: params.teacherId }, { userId: params.teacherId }] },
+          select: { id: true },
+        })
+      : Promise.resolve(null),
+  ]);
 
-  if (params.userRole === 'TEACHER' && params.userId) {
-    const teacher = await prisma.teacher.findUnique({ where: { userId: params.userId } });
-    if (teacher) where.teacherId = teacher.id;
-  } else if (params.teacherId) {
-    const teacher = await prisma.teacher.findFirst({
-      where: { OR: [{ id: params.teacherId }, { userId: params.teacherId }] },
-    });
-    if (teacher) where.teacherId = teacher.id;
-  }
+  if (resolvedStudent) where.studentId = resolvedStudent.id;
+  if (resolvedTeacher) where.teacherId = resolvedTeacher.id;
 
   return prisma.homework.findMany({
     where,
+    take: 200,
     include: {
-      student: { include: { user: true } },
-      teacher: { include: { user: true } },
+      student: {
+        include: {
+          user: { select: { id: true, firstName: true, lastName: true, email: true, avatarUrl: true } },
+        },
+      },
+      teacher: {
+        include: {
+          user: { select: { id: true, firstName: true, lastName: true, email: true, avatarUrl: true } },
+        },
+      },
       lesson: true,
       template: {
         select: {

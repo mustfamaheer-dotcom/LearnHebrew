@@ -1414,6 +1414,7 @@ export const LandingPage: React.FC = () => {
                             alt={name}
                             className="w-full h-full object-cover group-hover/video:scale-105 transition-transform duration-500"
                             loading="lazy"
+                            decoding="async"
                             onError={(e) => {
                               (e.target as HTMLElement).style.display = 'none';
                             }}
@@ -1456,6 +1457,7 @@ export const LandingPage: React.FC = () => {
                           alt={name}
                           className="w-12 h-12 rounded-2xl object-cover ring-2 ring-brand-teal-500/30"
                           loading="lazy"
+                          decoding="async"
                         />
                         <div className="min-w-0 flex-1">
                           <h3 className="text-base font-black text-slate-900 dark:text-white truncate">
@@ -1571,6 +1573,8 @@ export const LandingPage: React.FC = () => {
                       src={getAvatarUrl(activeTeacherVideo.avatarUrl) || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
                       alt={activeTeacherVideo.teacherName}
                       className="w-12 h-12 rounded-2xl object-cover ring-2 ring-brand-teal-500/40"
+                      loading="lazy"
+                      decoding="async"
                     />
                     <div>
                       <h4 className="text-sm sm:text-base font-black text-white">
@@ -2121,7 +2125,7 @@ export const LandingPage: React.FC = () => {
           <div className="flex flex-col md:flex-row items-center justify-between gap-6 pb-8 border-b border-slate-200/60 dark:border-slate-800">
             <div className="flex items-center gap-3">
               <div className="p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs">
-                <img src="/logo.png" alt="Engrew" className="w-8 h-8 object-contain" />
+                <img src="/logo.png" alt="Engrew" className="w-8 h-8 object-contain" loading="lazy" decoding="async" />
               </div>
               <div>
                 <span className="font-black text-lg text-brand-teal-900 dark:text-brand-teal-100">

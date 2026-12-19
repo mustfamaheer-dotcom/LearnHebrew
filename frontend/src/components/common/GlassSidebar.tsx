@@ -29,6 +29,7 @@ interface GlassSidebarProps {
   activeTab: string;
   onTabChange: (tabId: string) => void;
   onTabHover?: (tabId: string) => void;
+  onHoverItem?: (tabId: string) => void;
   user: {
     firstName?: string;
     lastName?: string;
@@ -53,6 +54,7 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
   activeTab,
   onTabChange,
   onTabHover,
+  onHoverItem,
   user,
   panelSubtitle = 'Dashboard',
   isOpenMobile = false,
@@ -63,6 +65,7 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
 }) => {
   const { language } = useTranslation();
   const { isCollapsed, toggleCollapsed } = useSidebarStore();
+  const handleTabHover = onTabHover || onHoverItem;
 
   // Instant optimistic tab highlight state (<16ms)
   const [optimisticTab, setOptimisticTab] = useState(activeTab);
@@ -218,8 +221,8 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
                   <div
                     key={item.id}
                     className="relative group flex justify-center"
-                    onMouseEnter={() => !hasChildren && onTabHover?.(item.id)}
-                    onFocus={() => !hasChildren && onTabHover?.(item.id)}
+                    onMouseEnter={() => !hasChildren && handleTabHover?.(item.id)}
+                    onFocus={() => !hasChildren && handleTabHover?.(item.id)}
                   >
                     <Comp
                       {...(hasChildren ? { type: 'button' as const } : { href: itemHref })}
@@ -273,8 +276,8 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
                             <a
                               key={child.id}
                               href={`?tab=${child.id}`}
-                              onMouseEnter={() => onTabHover?.(child.id)}
-                              onFocus={() => onTabHover?.(child.id)}
+                              onMouseEnter={() => handleTabHover?.(child.id)}
+                              onFocus={() => handleTabHover?.(child.id)}
                               onClick={(e) => {
                                 if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
                                   e.preventDefault();
@@ -358,8 +361,8 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
                               <a
                                 key={child.id}
                                 href={`?tab=${child.id}`}
-                                onMouseEnter={() => onTabHover?.(child.id)}
-                                onFocus={() => onTabHover?.(child.id)}
+                                onMouseEnter={() => handleTabHover?.(child.id)}
+                                onFocus={() => handleTabHover?.(child.id)}
                                 onClick={(e) => {
                                   if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
                                     e.preventDefault();
@@ -386,8 +389,8 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
                             <a
                               key={child.id}
                               href={`?tab=${child.id}`}
-                              onMouseEnter={() => onTabHover?.(child.id)}
-                              onFocus={() => onTabHover?.(child.id)}
+                              onMouseEnter={() => handleTabHover?.(child.id)}
+                              onFocus={() => handleTabHover?.(child.id)}
                               onClick={(e) => {
                                 if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
                                   e.preventDefault();
@@ -420,8 +423,8 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
                   <a
                     key={item.id}
                     href={`?tab=${item.id}`}
-                    onMouseEnter={() => onTabHover?.(item.id)}
-                    onFocus={() => onTabHover?.(item.id)}
+                    onMouseEnter={() => handleTabHover?.(item.id)}
+                    onFocus={() => handleTabHover?.(item.id)}
                     onClick={(e) => {
                       if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
                         e.preventDefault();
@@ -460,8 +463,8 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
                 <a
                   key={item.id}
                   href={`?tab=${item.id}`}
-                  onMouseEnter={() => onTabHover?.(item.id)}
-                  onFocus={() => onTabHover?.(item.id)}
+                  onMouseEnter={() => handleTabHover?.(item.id)}
+                  onFocus={() => handleTabHover?.(item.id)}
                   onClick={(e) => {
                     if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
                       e.preventDefault();

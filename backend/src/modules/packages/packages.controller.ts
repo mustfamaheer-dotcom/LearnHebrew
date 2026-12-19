@@ -114,6 +114,7 @@ const grantCreditsSchema = z.object({
 export async function listPackagesHandler(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const packages = await packagesService.listPackages();
+    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
     res.json({ packages });
   } catch (error) {
     next(error);

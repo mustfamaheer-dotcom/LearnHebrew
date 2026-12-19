@@ -2,9 +2,14 @@ import { Request, Response, NextFunction } from 'express';
 import { verifyAccessToken, TokenPayload } from '../utils/jwt';
 import { prisma } from '../config/database';
 import { Role } from '@prisma/client';
+import { getCachedOrFetch, cacheDel } from '../lib/cache';
 
 export interface AuthRequest extends Request {
   user?: TokenPayload;
+}
+
+export async function invalidateUserAuthCache(userId: string) {
+  await cacheDel(`auth:user:${userId}`);
 }
 
 export async function authenticate(
@@ -29,17 +34,19 @@ export async function authenticate(
 
     const payload = verifyAccessToken(token);
 
-    // Verify user exists and is active
-    const user = await prisma.user.findUnique({
-      where: { id: payload.userId },
-      select: { id: true, email: true, role: true, isActive: true, lockedUntil: true },
-    });
+    // Verify user exists and is active (short-lived 30s cache to eliminate DB round-trip per request)
+    const user = await getCachedOrFetch(`auth:user:${payload.userId}`, 30, () =>
+      prisma.user.findUnique({
+        where: { id: payload.userId },
+        select: { id: true, email: true, role: true, isActive: true, lockedUntil: true },
+      })
+    );
 
     if (!user || !user.isActive) {
       return res.status(401).json({ error: 'User is inactive or not found' });
     }
 
-    if (user.lockedUntil && user.lockedUntil > new Date()) {
+    if (user.lockedUntil && new Date(user.lockedUntil) > new Date()) {
       return res.status(403).json({ error: 'Account is temporarily locked' });
     }
 

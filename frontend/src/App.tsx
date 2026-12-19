@@ -4,13 +4,22 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Navbar } from './components/common/Navbar';
 import { ToastContainer } from './components/common/ToastContainer';
 import { ConfirmDialogContainer } from './components/common/ConfirmDialogContainer';
-import { ProfileSettingsModal } from './components/common/ProfileSettingsModal';
-import { CommandPaletteModal } from './components/common/CommandPaletteModal';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { PageLoader } from './components/common/PageLoader';
 import { EnterpriseQuickAccessFloatingBar } from './components/common/EnterpriseQuickAccessFloatingBar';
 import { useAuthStore } from './store/authStore';
 import { useThemeStore } from './store/themeStore';
+
+const ProfileSettingsModal = React.lazy(() =>
+  import('./components/common/ProfileSettingsModal').then((m) => ({
+    default: m.ProfileSettingsModal,
+  }))
+);
+const CommandPaletteModal = React.lazy(() =>
+  import('./components/common/CommandPaletteModal').then((m) => ({
+    default: m.CommandPaletteModal,
+  }))
+);
 
 // Lazy loaded routes with resilient named + default fallback
 const resolveRoute = (m: any, name: string) => {
@@ -52,16 +61,18 @@ const PlacementTestPage = React.lazy(() =>
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 2 * 60 * 1000, // 2 minutes
-      gcTime: 10 * 60 * 1000, // 10 minutes cache retention
+      staleTime: 2 * 60 * 1000, // 2 minutes — instant cache hits on tab/page switches
+      gcTime: 15 * 60 * 1000, // 15 minutes cache retention
       retry: 1,
       refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
     },
   },
 });
 
 export const App: React.FC = () => {
   const language = useAuthStore((state) => state.language);
+  const isProfileModalOpen = useAuthStore((state) => state.isProfileModalOpen);
   const theme = useThemeStore((state) => state.theme);
 
   const isPlacementSubdomain =
@@ -172,11 +183,19 @@ export const App: React.FC = () => {
             </Suspense>
           </main>
           <EnterpriseQuickAccessFloatingBar />
-          <CommandPaletteModal
-            isOpen={isCommandPaletteOpen}
-            onClose={() => setIsCommandPaletteOpen(false)}
-          />
-          <ProfileSettingsModal />
+          {isCommandPaletteOpen && (
+            <Suspense fallback={null}>
+              <CommandPaletteModal
+                isOpen={isCommandPaletteOpen}
+                onClose={() => setIsCommandPaletteOpen(false)}
+              />
+            </Suspense>
+          )}
+          {isProfileModalOpen && (
+            <Suspense fallback={null}>
+              <ProfileSettingsModal />
+            </Suspense>
+          )}
           <ToastContainer />
           <ConfirmDialogContainer />
         </div>

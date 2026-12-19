@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback, useTransition } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, useTransition, Suspense } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
@@ -14,18 +14,20 @@ import {
   getSlotDurationMinutes,
   ISRAEL_TZ_LABEL,
 } from '../../lib/timeUtils';
-import { FlashcardGame } from '../../components/games/FlashcardGame';
-import { QuizGame } from '../../components/games/QuizGame';
-import { MatchingGame } from '../../components/games/MatchingGame';
-import { DriveViewerModal } from '../../components/common/DriveViewerModal';
-import { StructuredNotesEditorModal } from '../../components/lessons/StructuredNotesEditorModal';
 import { GlassSidebar } from '../../components/common/GlassSidebar';
 import { AvatarWithFrame } from '../../components/common/AvatarWithFrame';
 import { StyledNickname } from '../../components/common/StyledNickname';
 import { DashboardSkeleton } from '../../components/common/DashboardSkeleton';
-import { TeacherShareModal } from '../../components/teacher/TeacherShareModal';
-import { TeachersCalendarTab } from '../../components/admin/TeachersCalendarTab';
 import { PageHeaderBanner } from '../../components/common/PageHeaderBanner';
+
+// Lazy-loaded heavy teacher calendar monitor, game previews, and modals
+const FlashcardGame = React.lazy(() => import('../../components/games/FlashcardGame').then((m) => ({ default: m.FlashcardGame })));
+const QuizGame = React.lazy(() => import('../../components/games/QuizGame').then((m) => ({ default: m.QuizGame })));
+const MatchingGame = React.lazy(() => import('../../components/games/MatchingGame').then((m) => ({ default: m.MatchingGame })));
+const DriveViewerModal = React.lazy(() => import('../../components/common/DriveViewerModal').then((m) => ({ default: m.DriveViewerModal })));
+const StructuredNotesEditorModal = React.lazy(() => import('../../components/lessons/StructuredNotesEditorModal').then((m) => ({ default: m.StructuredNotesEditorModal })));
+const TeacherShareModal = React.lazy(() => import('../../components/teacher/TeacherShareModal').then((m) => ({ default: m.TeacherShareModal })));
+const TeachersCalendarTab = React.lazy(() => import('../../components/admin/TeachersCalendarTab').then((m) => ({ default: m.TeachersCalendarTab })));
 import { usePermissions } from '../../hooks/usePermissions';
 import { haptics } from '../../utils/haptics';
 import { getGoogleCalendarUrl, downloadIcsFile } from '../../utils/calendarSync';
@@ -1528,7 +1530,9 @@ export const TeacherDashboard: React.FC = () => {
               </div>
 
               {calendarSubMode === 'monitor' ? (
-                <TeachersCalendarTab initialTeacherId={user?.id} isTeacherSelfView={true} />
+                <Suspense fallback={<DashboardSkeleton />}>
+                  <TeachersCalendarTab initialTeacherId={user?.id} isTeacherSelfView={true} />
+                </Suspense>
               ) : (
                 <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-6 transition-colors">
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
@@ -2174,7 +2178,9 @@ export const TeacherDashboard: React.FC = () => {
           {/* TAB 1.5: DEDICATED CALENDAR & BOOKINGS MONITOR */}
           {activeTab === 'calendar_monitor' && (
             <div className="space-y-6">
-              <TeachersCalendarTab initialTeacherId={user?.id} isTeacherSelfView={true} />
+              <Suspense fallback={<DashboardSkeleton />}>
+                <TeachersCalendarTab initialTeacherId={user?.id} isTeacherSelfView={true} />
+              </Suspense>
             </div>
           )}
 
@@ -4344,22 +4350,30 @@ export const TeacherDashboard: React.FC = () => {
       )}
 
       {/* Reusable In-System Google Drive & External Viewer Modal */}
-      <DriveViewerModal
-        isOpen={!!viewerUrl}
-        onClose={() => setViewerUrl(null)}
-        url={viewerUrl || ''}
-        title={viewerTitle}
-        subtitle={viewerSubtitle}
-      />
+      {!!viewerUrl && (
+        <Suspense fallback={null}>
+          <DriveViewerModal
+            isOpen={!!viewerUrl}
+            onClose={() => setViewerUrl(null)}
+            url={viewerUrl || ''}
+            title={viewerTitle}
+            subtitle={viewerSubtitle}
+          />
+        </Suspense>
+      )}
 
       {/* Structured Lesson Notes & Study Guide Editor Modal */}
-      <StructuredNotesEditorModal
-        isOpen={!!structuredNotesLesson}
-        lessonId={structuredNotesLesson?.id || ''}
-        initialNotes={structuredNotesLesson?.teacherNotes}
-        initialRecordingUrl={structuredNotesLesson?.recordingUrl}
-        onClose={() => setStructuredNotesLesson(null)}
-      />
+      {!!structuredNotesLesson && (
+        <Suspense fallback={null}>
+          <StructuredNotesEditorModal
+            isOpen={!!structuredNotesLesson}
+            lessonId={structuredNotesLesson?.id || ''}
+            initialNotes={structuredNotesLesson?.teacherNotes}
+            initialRecordingUrl={structuredNotesLesson?.recordingUrl}
+            onClose={() => setStructuredNotesLesson(null)}
+          />
+        </Suspense>
+      )}
 
       {/* Delete Game Confirmation Modal (No browser alerts/confirms!) */}
       {deletingGameId && (
@@ -4448,6 +4462,7 @@ export const TeacherDashboard: React.FC = () => {
 
             {/* Game Content */}
             <div className="p-6 overflow-y-auto flex-1">
+              <Suspense fallback={<DashboardSkeleton />}>
               {previewGame.gameType === 'FLASHCARD' && (
                 <FlashcardGame
                   gameId={previewGame.id || 'preview'}
@@ -4499,6 +4514,7 @@ export const TeacherDashboard: React.FC = () => {
                   }}
                 />
               )}
+              </Suspense>
             </div>
           </div>
         </div>
@@ -5485,12 +5501,14 @@ export const TeacherDashboard: React.FC = () => {
       )}
 
       {/* Share Teacher Profile Modal */}
-      {user && (
-        <TeacherShareModal
-          isOpen={isShareModalOpen}
-          onClose={() => setIsShareModalOpen(false)}
-          teacher={user as any}
-        />
+      {user && isShareModalOpen && (
+        <Suspense fallback={null}>
+          <TeacherShareModal
+            isOpen={isShareModalOpen}
+            onClose={() => setIsShareModalOpen(false)}
+            teacher={user as any}
+          />
+        </Suspense>
       )}
     </div>
   );

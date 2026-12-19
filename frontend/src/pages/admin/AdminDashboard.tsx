@@ -8,32 +8,59 @@ import { useSidebarStore } from '../../store/sidebarStore';
 import { toast } from '../../store/toastStore';
 import { GlassSidebar } from '../../components/common/GlassSidebar';
 import { DashboardSkeleton } from '../../components/common/DashboardSkeleton';
-import { SystemLogsTab } from '../../components/admin/SystemLogsTab';
-import { ReminderNotificationHubTab } from '../../components/admin/ReminderNotificationHubTab';
-import { ReviewsAndFeedbackTab } from '../../components/admin/ReviewsAndFeedbackTab';
-import { PackagesManagementTab } from '../../components/admin/PackagesManagementTab';
-import { TeachersCalendarTab } from '../../components/admin/TeachersCalendarTab';
-import { EnterpriseTabsContainer } from '../../components/admin/EnterpriseTabsContainer';
 import { usePermissions, Can } from '../../hooks/usePermissions';
-import { LevelsTab } from '../../components/admin/LevelsTab';
-import { SessionTypesTab } from '../../components/admin/SessionTypesTab';
-import { RolesPermissionsTab } from '../../components/admin/RolesPermissionsTab';
-import { PaymentsReviewTab } from '../../components/admin/PaymentsReviewTab';
-import { LevelExamsTab } from '../../components/admin/LevelExamsTab';
-import { ReviewLinksTab } from '../../components/admin/ReviewLinksTab';
-import { PointRulesTab } from '../../components/admin/PointRulesTab';
-import { LanguagesTab } from '../../components/admin/LanguagesTab';
 import { WhatsAppIcon } from '../../components/common/SocialIcons';
 import { formatWhatsAppUrl } from '../../utils/whatsapp';
-import { PlatformSettingsNavModal } from '../../components/admin/PlatformSettingsNavModal';
-import { FamilyManagementModal } from '../../components/admin/FamilyManagementModal';
-import { AddChildModal } from '../../components/admin/AddChildModal';
-import { StudentCrmTable } from '../../components/admin/StudentCrmTable';
-import { PlacementTestAdminTab } from '../../components/admin/PlacementTestAdminTab';
-import { FreeTrialsTab } from '../../components/admin/FreeTrialsTab';
-import { TeacherVideosTab } from '../../components/admin/TeacherVideosTab';
+
+// Lazy-loaded heavy admin tabs & modals for dramatic initial bundle reduction
+const SystemLogsTab = React.lazy(() => import('../../components/admin/SystemLogsTab').then((m) => ({ default: m.SystemLogsTab })));
+const ReminderNotificationHubTab = React.lazy(() => import('../../components/admin/ReminderNotificationHubTab').then((m) => ({ default: m.ReminderNotificationHubTab })));
+const ReviewsAndFeedbackTab = React.lazy(() => import('../../components/admin/ReviewsAndFeedbackTab').then((m) => ({ default: m.ReviewsAndFeedbackTab })));
+const TeachersCalendarTab = React.lazy(() => import('../../components/admin/TeachersCalendarTab').then((m) => ({ default: m.TeachersCalendarTab })));
+const EnterpriseTabsContainer = React.lazy(() => import('../../components/admin/EnterpriseTabsContainer').then((m) => ({ default: m.EnterpriseTabsContainer })));
+const PlacementTestAdminTab = React.lazy(() => import('../../components/admin/PlacementTestAdminTab').then((m) => ({ default: m.PlacementTestAdminTab })));
+const FreeTrialsTab = React.lazy(() => import('../../components/admin/FreeTrialsTab').then((m) => ({ default: m.FreeTrialsTab })));
+const TeacherVideosTab = React.lazy(() => import('../../components/admin/TeacherVideosTab').then((m) => ({ default: m.TeacherVideosTab })));
+const StudentCrmTable = React.lazy(() => import('../../components/admin/StudentCrmTable').then((m) => ({ default: m.StudentCrmTable })));
+const PlatformSettingsNavModal = React.lazy(() => import('../../components/admin/PlatformSettingsNavModal').then((m) => ({ default: m.PlatformSettingsNavModal })));
+const FamilyManagementModal = React.lazy(() => import('../../components/admin/FamilyManagementModal').then((m) => ({ default: m.FamilyManagementModal })));
+const AddChildModal = React.lazy(() => import('../../components/admin/AddChildModal').then((m) => ({ default: m.AddChildModal })));
 const ShortsManagementTab = React.lazy(() => import('../../components/admin/ShortsManagementTab'));
 const HomeworkBankTab = React.lazy(() => import('../../components/admin/HomeworkBankTab'));
+
+// Instant hover prefetch map — preloads tab JS chunks before user clicks (0ms perceived latency)
+const ADMIN_TAB_PREFETCHERS: Record<string, () => Promise<any>> = {
+  users: () => import('../../components/admin/StudentCrmTable'),
+  teachers_calendar: () => import('../../components/admin/TeachersCalendarTab'),
+  teacher_videos: () => import('../../components/admin/TeacherVideosTab'),
+  shorts_management: () => import('../../components/admin/ShortsManagementTab'),
+  homework_bank: () => import('../../components/admin/HomeworkBankTab'),
+  surveys: () => import('../../components/admin/ReviewsAndFeedbackTab'),
+  free_trials: () => import('../../components/admin/FreeTrialsTab'),
+  placement_test: () => import('../../components/admin/PlacementTestAdminTab'),
+  system_logs: () => import('../../components/admin/SystemLogsTab'),
+  reminders_hub: () => import('../../components/admin/ReminderNotificationHubTab'),
+  enterprise: () => import('../../components/admin/EnterpriseTabsContainer'),
+  levels: () => Promise.all([import('../../components/admin/EnterpriseTabsContainer'), import('../../components/admin/LevelsTab')]),
+  session_types: () => Promise.all([import('../../components/admin/EnterpriseTabsContainer'), import('../../components/admin/SessionTypesTab')]),
+  roles: () => Promise.all([import('../../components/admin/EnterpriseTabsContainer'), import('../../components/admin/RolesPermissionsTab')]),
+  payments: () => Promise.all([import('../../components/admin/EnterpriseTabsContainer'), import('../../components/admin/PaymentsReviewTab')]),
+  exams: () => Promise.all([import('../../components/admin/EnterpriseTabsContainer'), import('../../components/admin/LevelExamsTab')]),
+  review_links: () => Promise.all([import('../../components/admin/EnterpriseTabsContainer'), import('../../components/admin/ReviewLinksTab')]),
+  point_rules: () => Promise.all([import('../../components/admin/EnterpriseTabsContainer'), import('../../components/admin/PointRulesTab')]),
+  store_management: () => Promise.all([import('../../components/admin/EnterpriseTabsContainer'), import('../../components/admin/StoreManagementTab')]),
+  languages: () => Promise.all([import('../../components/admin/EnterpriseTabsContainer'), import('../../components/admin/LanguagesTab')]),
+};
+
+const prefetchedAdminTabs = new Set<string>();
+const prefetchAdminTab = (tabId: string) => {
+  if (prefetchedAdminTabs.has(tabId)) return;
+  const loader = ADMIN_TAB_PREFETCHERS[tabId];
+  if (loader) {
+    prefetchedAdminTabs.add(tabId);
+    loader().catch(() => prefetchedAdminTabs.delete(tabId));
+  }
+};
 import { confirmDialog } from '../../store/confirmDialogStore';
 import { PageHeaderBanner } from '../../components/common/PageHeaderBanner';
 import { sessionTypesApi, levelsApi, languagesApi, rolesApi, paymentsApi } from '../../lib/enterpriseApi';
@@ -447,6 +474,8 @@ export const AdminDashboard: React.FC = () => {
   const { data: sessionTypes = [] } = useQuery({
     queryKey: ['session-types'],
     queryFn: sessionTypesApi.list,
+    enabled: activeTab === 'packages' || isCreatingPackage,
+    staleTime: 10 * 60 * 1000,
   });
 
   const activeSessionTypes = useMemo(() => {
@@ -640,13 +669,15 @@ export const AdminDashboard: React.FC = () => {
     },
   });
 
-  // 6. Surveys List
+  // 6. Surveys List (gated to surveys tab to prevent mount-time query storm)
   const { data: surveysData } = useQuery({
     queryKey: ['adminSurveys'],
     queryFn: async () => {
       const res = await api.get('/feedback/surveys');
       return res.data.surveys;
     },
+    enabled: activeTab === 'surveys',
+    staleTime: 5 * 60 * 1000,
   });
 
   // 6.5. Hebrew Proficiency Levels List
@@ -656,6 +687,8 @@ export const AdminDashboard: React.FC = () => {
       const res = await levelsApi.list();
       return Array.isArray(res) ? res : ((res as any)?.levels || []);
     },
+    enabled: activeTab === 'users' || isCreatingUser || isEditingUser || isAddChildModalOpen,
+    staleTime: 10 * 60 * 1000,
   });
 
   const safeLevels = useMemo(() => {
@@ -669,6 +702,8 @@ export const AdminDashboard: React.FC = () => {
       const res = await languagesApi.list();
       return Array.isArray(res) ? res : ((res as any)?.languages || []);
     },
+    enabled: activeTab === 'users' || isCreatingUser || isEditingUser,
+    staleTime: 10 * 60 * 1000,
   });
 
   const safeLanguages = useMemo(() => {
@@ -679,6 +714,8 @@ export const AdminDashboard: React.FC = () => {
   const { data: rolesMatrixData } = useQuery({
     queryKey: ['rolesMatrix'],
     queryFn: rolesApi.getMatrix,
+    enabled: isCreatingUser || activeTab === 'roles',
+    staleTime: 10 * 60 * 1000,
   });
 
   const platformRoles = useMemo(() => {
@@ -714,13 +751,15 @@ export const AdminDashboard: React.FC = () => {
     }
   }, [platformRoles, newUserRoleDefId]);
 
-  // 7. Landing Page CMS Settings
+  // 7. Landing Page CMS Settings (only fetch when landing_cms tab is active)
   const { data: cmsSettings, isLoading: cmsLoading } = useQuery({
     queryKey: ['landingSettingsAdmin'],
     queryFn: async () => {
       const res = await api.get('/settings/landing-page');
       return res.data?.config;
     },
+    enabled: activeTab === 'landing_cms',
+    staleTime: 5 * 60 * 1000,
   });
 
   // CMS Form Local State
@@ -734,13 +773,15 @@ export const AdminDashboard: React.FC = () => {
     }
   }, [cmsSettings, cmsForm]);
 
-  // Notification Configuration Query & State
+  // Notification Configuration Query & State (gated to reminders_hub)
   const { data: notifConfigData } = useQuery({
     queryKey: ['notificationConfigAdmin'],
     queryFn: async () => {
       const res = await api.get('/settings/notification-config');
       return res.data?.config;
     },
+    enabled: activeTab === 'reminders_hub',
+    staleTime: 10 * 60 * 1000,
   });
 
   const [reminderLeadMinutes, setReminderLeadMinutes] = useState<number>(30);
@@ -1453,6 +1494,7 @@ export const AdminDashboard: React.FC = () => {
           navItems={authorizedNavItems}
           activeTab={activeTab}
           onTabChange={handleTabChange}
+          onTabHover={prefetchAdminTab}
           user={{
             firstName: currentUser?.firstName,
             lastName: currentUser?.lastName,
@@ -3069,6 +3111,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
 
                   {userTableViewMode === 'CRM' ? (
+                    <Suspense fallback={<DashboardSkeleton />}>
                     <StudentCrmTable
                       users={usersData || []}
                       teachers={teachersData || []}
@@ -3104,6 +3147,7 @@ export const AdminDashboard: React.FC = () => {
                       isRtl={language === 'he' || language === 'ar'}
                       initialSearch={userSearchTerm}
                     />
+                    </Suspense>
                   ) : (
                     <>
                       {/* Filters & Search Toolbar */}
@@ -3564,13 +3608,17 @@ export const AdminDashboard: React.FC = () => {
                         : 'Monitor individual teacher calendars, 4-week availability matrices, and day-by-day weekly schedules with regular vs one-time class breakdown.'
                     }
                   />
-                  <TeachersCalendarTab />
+                  <Suspense fallback={<DashboardSkeleton />}>
+                    <TeachersCalendarTab />
+                  </Suspense>
                 </div>
               )}
 
               {/* TAB: TEACHER VIDEOS */}
               {activeTab === 'teacher_videos' && (
-                <TeacherVideosTab />
+                <Suspense fallback={<DashboardSkeleton />}>
+                  <TeacherVideosTab />
+                </Suspense>
               )}
 
               {/* TAB: PRACTICE SHORTS (REELS) */}
@@ -3823,10 +3871,12 @@ export const AdminDashboard: React.FC = () => {
                 activeTab === 'point_rules' ||
                 activeTab === 'store_management' ||
                 activeTab === 'languages') && (
-                  <EnterpriseTabsContainer
-                    currentTab={activeTab === 'enterprise' ? 'levels' : (activeTab as any)}
-                    onTabChange={handleTabChange}
-                  />
+                  <Suspense fallback={<DashboardSkeleton />}>
+                    <EnterpriseTabsContainer
+                      currentTab={activeTab === 'enterprise' ? 'levels' : (activeTab as any)}
+                      onTabChange={handleTabChange}
+                    />
+                  </Suspense>
                 )}
 
               {/* TAB 6: BOOKINGS & LESSONS */}
@@ -4186,27 +4236,37 @@ export const AdminDashboard: React.FC = () => {
 
       {/* TAB 7: SURVEYS & REVIEWS */}
       {activeTab === 'surveys' && (
-        <ReviewsAndFeedbackTab />
+        <Suspense fallback={<DashboardSkeleton />}>
+          <ReviewsAndFeedbackTab />
+        </Suspense>
       )}
 
       {/* TAB: FREE TRIALS MANAGEMENT */}
       {activeTab === 'free_trials' && (
-        <FreeTrialsTab />
+        <Suspense fallback={<DashboardSkeleton />}>
+          <FreeTrialsTab />
+        </Suspense>
       )}
 
       {/* TAB: ENGLISH PLACEMENT TEST MANAGEMENT (36 QUESTIONS & LEADS) */}
       {activeTab === 'placement_test' && (
-        <PlacementTestAdminTab />
+        <Suspense fallback={<DashboardSkeleton />}>
+          <PlacementTestAdminTab />
+        </Suspense>
       )}
 
       {/* TAB 8: SYSTEM OBSERVABILITY & ERROR TRACKING (PLATFORM OWNER ONLY) */}
       {activeTab === 'system_logs' && (
-        <SystemLogsTab />
+        <Suspense fallback={<DashboardSkeleton />}>
+          <SystemLogsTab />
+        </Suspense>
       )}
 
       {/* TAB 9: PRE-LESSON REMINDER ENGINE & NOTIFICATION HUB */}
       {activeTab === 'reminders_hub' && (
-        <ReminderNotificationHubTab currentUserRole={currentUser?.role} />
+        <Suspense fallback={<DashboardSkeleton />}>
+          <ReminderNotificationHubTab currentUserRole={currentUser?.role} />
+        </Suspense>
       )}
             </>
           )}
@@ -6668,27 +6728,31 @@ export const AdminDashboard: React.FC = () => {
 }
 
 {/* Platform Settings Mobile Navigation Window */ }
-<PlatformSettingsNavModal
-  isOpen={isPlatformSettingsModalOpen}
-  onClose={() => setIsPlatformSettingsModalOpen(false)}
-  currentTab={
-    activeTab === 'levels' ||
-      activeTab === 'session_types' ||
-      activeTab === 'roles' ||
-      activeTab === 'payments' ||
-      activeTab === 'exams' ||
-      activeTab === 'review_links' ||
-      activeTab === 'point_rules' ||
-      activeTab === 'store_management' ||
-      activeTab === 'languages'
-      ? (activeTab as any)
-      : 'levels'
-  }
-  onSelectTab={(subTab) => {
-    setActiveTab(subTab as any);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }}
-/>
+{isPlatformSettingsModalOpen && (
+  <Suspense fallback={null}>
+    <PlatformSettingsNavModal
+      isOpen={isPlatformSettingsModalOpen}
+      onClose={() => setIsPlatformSettingsModalOpen(false)}
+      currentTab={
+        activeTab === 'levels' ||
+          activeTab === 'session_types' ||
+          activeTab === 'roles' ||
+          activeTab === 'payments' ||
+          activeTab === 'exams' ||
+          activeTab === 'review_links' ||
+          activeTab === 'point_rules' ||
+          activeTab === 'store_management' ||
+          activeTab === 'languages'
+          ? (activeTab as any)
+          : 'levels'
+      }
+      onSelectTab={(subTab) => {
+        setActiveTab(subTab as any);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }}
+    />
+  </Suspense>
+)}
 
       {/* QUICK ROLE & SYSTEM ACCESS MODAL */}
       {isRoleModalOpen && selectedUserForRole && (
@@ -6858,29 +6922,37 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* Family Governance & Tree Modal */}
-      <FamilyManagementModal
-        isOpen={isFamilyModalOpen}
-        onClose={() => {
-          setIsFamilyModalOpen(false);
-          setSelectedFamilyUser(null);
-        }}
-        user={selectedFamilyUser}
-        onOpenAddChild={(parent) => {
-          setAddChildParent(parent);
-          setIsAddChildModalOpen(true);
-        }}
-      />
+      {isFamilyModalOpen && (
+        <Suspense fallback={null}>
+          <FamilyManagementModal
+            isOpen={isFamilyModalOpen}
+            onClose={() => {
+              setIsFamilyModalOpen(false);
+              setSelectedFamilyUser(null);
+            }}
+            user={selectedFamilyUser}
+            onOpenAddChild={(parent) => {
+              setAddChildParent(parent);
+              setIsAddChildModalOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Add Child to Family Modal */}
-      <AddChildModal
-        isOpen={isAddChildModalOpen}
-        onClose={() => {
-          setIsAddChildModalOpen(false);
-          setAddChildParent(null);
-        }}
-        parentUser={addChildParent}
-        levels={safeLevels}
-      />
+      {isAddChildModalOpen && (
+        <Suspense fallback={null}>
+          <AddChildModal
+            isOpen={isAddChildModalOpen}
+            onClose={() => {
+              setIsAddChildModalOpen(false);
+              setAddChildParent(null);
+            }}
+            parentUser={addChildParent}
+            levels={safeLevels}
+          />
+        </Suspense>
+      )}
     </div >
   );
 };

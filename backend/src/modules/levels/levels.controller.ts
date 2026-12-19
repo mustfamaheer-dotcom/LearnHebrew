@@ -3,6 +3,7 @@ import * as levelsService from './levels.service';
 
 export async function listLevels(req: Request, res: Response) {
   const levels = await levelsService.listLevels();
+  res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
   res.json(levels);
 }
 

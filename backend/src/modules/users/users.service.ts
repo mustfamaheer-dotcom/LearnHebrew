@@ -4,6 +4,7 @@ import { Role, HebrewLevel, LanguagePref, PaymentStatus } from '@prisma/client';
 import { logAuditEvent } from '../../utils/audit';
 import { generateAccessToken, generateRefreshToken } from '../../utils/jwt';
 import { invalidateRolePermissionCache } from '../../middleware/permission';
+import { invalidateUserAuthCache } from '../../middleware/auth';
 import { assignPackageToStudent } from '../packages/packages.service';
 import { processAndSaveWebP } from '../../utils/imageProcessor';
 import crypto from 'crypto';
@@ -37,6 +38,7 @@ export async function listUsers(filters: {
   const users = await prisma.user.findMany({
     where,
     orderBy: { createdAt: 'desc' },
+    take: 250,
     select: {
       id: true,
       email: true,
@@ -74,6 +76,7 @@ export async function listUsers(filters: {
               packages: {
                 include: { package: true },
                 orderBy: { createdAt: 'desc' },
+                take: 5,
               },
               payments: {
                 orderBy: { createdAt: 'desc' },
@@ -130,6 +133,7 @@ export async function listUsers(filters: {
           packages: {
             include: { package: true },
             orderBy: { createdAt: 'desc' },
+            take: 5,
           },
           payments: {
             orderBy: { createdAt: 'desc' },
@@ -559,15 +563,19 @@ export async function updateUser(id: string, data: any) {
     await invalidateRolePermissionCache(userData.role);
   }
 
+  await invalidateUserAuthCache(id);
+
   const { passwordHash: _, ...safeUser } = user;
   return safeUser;
 }
 
 export async function deactivateUser(id: string) {
-  return prisma.user.update({
+  const updated = await prisma.user.update({
     where: { id },
     data: { isActive: false },
   });
+  await invalidateUserAuthCache(id);
+  return updated;
 }
 
 export async function forceResetPassword(id: string, newPass: string) {
@@ -619,50 +627,51 @@ export async function getFamilyForUser(userId: string) {
   // Determine root parent ID
   const effectiveParentId = current.parentId || current.id;
 
-  const parent = await prisma.user.findUnique({
-    where: { id: effectiveParentId },
-    select: {
-      id: true,
-      email: true,
-      phone: true,
-      firstName: true,
-      lastName: true,
-      role: true,
-      isParent: true,
-      familyRole: true,
-      languagePref: true,
-      studentProfile: {
-        include: {
-          levelModel: true,
-          sessionBalances: { include: { sessionType: true } },
-          packages: { include: { package: true } },
+  const [parent, children] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: effectiveParentId },
+      select: {
+        id: true,
+        email: true,
+        phone: true,
+        firstName: true,
+        lastName: true,
+        role: true,
+        isParent: true,
+        familyRole: true,
+        languagePref: true,
+        studentProfile: {
+          include: {
+            levelModel: true,
+            sessionBalances: { include: { sessionType: true } },
+            packages: { include: { package: true } },
+          },
         },
       },
-    },
-  });
-
-  const children = await prisma.user.findMany({
-    where: { parentId: effectiveParentId, isActive: true },
-    select: {
-      id: true,
-      email: true,
-      phone: true,
-      firstName: true,
-      lastName: true,
-      role: true,
-      isParent: true,
-      familyRole: true,
-      languagePref: true,
-      studentProfile: {
-        include: {
-          levelModel: true,
-          sessionBalances: { include: { sessionType: true } },
-          packages: { include: { package: true } },
+    }),
+    prisma.user.findMany({
+      where: { parentId: effectiveParentId, isActive: true },
+      select: {
+        id: true,
+        email: true,
+        phone: true,
+        firstName: true,
+        lastName: true,
+        role: true,
+        isParent: true,
+        familyRole: true,
+        languagePref: true,
+        studentProfile: {
+          include: {
+            levelModel: true,
+            sessionBalances: { include: { sessionType: true } },
+            packages: { include: { package: true } },
+          },
         },
       },
-    },
-    orderBy: { createdAt: 'asc' },
-  });
+      orderBy: { createdAt: 'asc' },
+    }),
+  ]);
 
   const hasFamily = Boolean((parent && parent.isParent) || children.length > 0 || current.parentId);
 
@@ -751,19 +760,21 @@ export async function switchFamilyProfile(currentUserId: string, targetUserId: s
   }
 
   // Verify that current user and target user belong to the same family
-  const currentUser = await prisma.user.findUnique({
-    where: { id: currentUserId },
-    select: { id: true, parentId: true, isParent: true },
-  });
-  const targetUser = await prisma.user.findUnique({
-    where: { id: targetUserId },
-    include: {
-      studentProfile: { include: { levelModel: true } },
-      teacherProfile: true,
-      parent: true,
-      children: true,
-    },
-  });
+  const [currentUser, targetUser] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: currentUserId },
+      select: { id: true, parentId: true, isParent: true },
+    }),
+    prisma.user.findUnique({
+      where: { id: targetUserId },
+      include: {
+        studentProfile: { include: { levelModel: true } },
+        teacherProfile: true,
+        parent: true,
+        children: true,
+      },
+    }),
+  ]);
 
   if (!currentUser || !targetUser) {
     throw { status: 404, message: 'User not found' };

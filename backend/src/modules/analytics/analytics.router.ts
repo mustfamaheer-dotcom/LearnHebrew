@@ -13,82 +13,79 @@ router.get('/overview', async (req: AuthRequest, res: Response, next: NextFuncti
       await cacheInvalidatePrefix('analytics:overview');
     }
 
-    const data = await getCachedOrFetch('analytics:overview', 45, async () => {
+    const data = await getCachedOrFetch('analytics:overview', 60, async () => {
       const now = new Date();
     const startOfCurrentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const startOfPrevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const endOfPrevMonth = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
 
-    // Group 1: Core Platform Counts (5 queries)
+    // Batch 1: Core counts, grouped status counts, revenue & rating aggregates (eliminates redundant scans)
     const [
       totalUsers,
       totalStudents,
       totalTeachers,
       totalPackages,
       activePackagesCount,
+      allStudentPackages,
+      lessonStatusGroups,
+      homeworkStatusGroups,
+      feedbackAgg,
+      surveyAgg,
+      timeSlotsCount,
+      studentBalanceAgg,
+      durationGroups,
     ] = await Promise.all([
       prisma.user.count().catch(() => 0),
       prisma.student.count().catch(() => 0),
       prisma.teacher.count().catch(() => 0),
       prisma.package.count().catch(() => 0),
       prisma.studentPackage.count({ where: { status: 'ACTIVE' } }).catch(() => 0),
+      prisma.studentPackage.findMany({
+        select: { createdAt: true, package: { select: { price: true } } },
+      }).catch(() => []),
+      prisma.lesson.groupBy({
+        by: ['status'],
+        _count: { id: true },
+      }).catch(() => []),
+      prisma.homework.groupBy({
+        by: ['status'],
+        _count: { id: true },
+      }).catch(() => []),
+      prisma.lessonFeedback.aggregate({
+        _avg: { qualityRating: true },
+        _count: { qualityRating: true },
+      }).catch(() => ({ _avg: { qualityRating: null }, _count: { qualityRating: 0 } })),
+      prisma.teacherSurvey.aggregate({
+        _avg: { overallRating: true },
+        _count: { overallRating: true },
+      }).catch(() => ({ _avg: { overallRating: null }, _count: { overallRating: 0 } })),
+      prisma.timeSlot.count().catch(() => 0),
+      prisma.studentSessionBalance.aggregate({
+        _sum: { balance: true },
+      }).catch(() => ({ _sum: { balance: 0 } })),
+      prisma.lesson.groupBy({
+        by: ['durationMinutes'],
+        _count: { id: true },
+      }).catch(() => []),
     ]);
 
-    // Group 2: Packages & Revenue Tracking (3 queries)
+    // Batch 2: Top lists, alerts & recent feed items (all bounded with take)
     const [
-      allStudentPackages,
-      currentMonthPackages,
-      prevMonthPackages,
-    ] = await Promise.all([
-      prisma.studentPackage.findMany({
-        include: { package: { select: { price: true } } },
-      }).catch(() => []),
-      prisma.studentPackage.findMany({
-        where: { createdAt: { gte: startOfCurrentMonth } },
-        include: { package: { select: { price: true } } },
-      }).catch(() => []),
-      prisma.studentPackage.findMany({
-        where: { createdAt: { gte: startOfPrevMonth, lte: endOfPrevMonth } },
-        include: { package: { select: { price: true } } },
-      }).catch(() => []),
-    ]);
-
-    // Group 3: Lessons & Homework Activity (7 queries)
-    const [
-      totalLessons,
-      completedLessons,
-      scheduledLessons,
-      cancelledLessons,
-      totalHomework,
-      submittedOrReviewedHw,
       pendingHwReviews,
+      topStudentsRaw,
+      allTeachersRaw,
+      expiringPackages,
+      lowCreditPackages,
+      recentLessons,
+      recentPackages,
+      recentBalanceTransactions,
+      lowBalanceStudents,
     ] = await Promise.all([
-      prisma.lesson.count().catch(() => 0),
-      prisma.lesson.count({ where: { status: 'COMPLETED' } }).catch(() => 0),
-      prisma.lesson.count({ where: { status: 'SCHEDULED' } }).catch(() => 0),
-      prisma.lesson.count({ where: { status: 'CANCELLED' } }).catch(() => 0),
-      prisma.homework.count().catch(() => 0),
-      prisma.homework.count({ where: { status: { in: ['SUBMITTED', 'REVIEWED'] } } }).catch(() => 0),
       prisma.homework.findMany({
         where: { status: 'SUBMITTED' },
         take: 5,
-        include: {
-          student: { include: { user: { select: { firstName: true, lastName: true } } } },
-          teacher: { include: { user: { select: { firstName: true, lastName: true } } } },
-        },
+        select: { id: true },
       }).catch(() => []),
-    ]);
-
-    // Group 4: Feedback, Surveys, Teachers & TimeSlots (5 queries)
-    const [
-      allFeedback,
-      allSurveys,
-      topStudentsRaw,
-      allTeachersRaw,
-      timeSlotsCount,
-    ] = await Promise.all([
-      prisma.lessonFeedback.findMany({ select: { qualityRating: true } }).catch(() => []),
-      prisma.teacherSurvey.findMany({ select: { overallRating: true } }).catch(() => []),
       prisma.student.findMany({
         take: 5,
         orderBy: { totalPoints: 'desc' },
@@ -100,25 +97,12 @@ router.get('/overview', async (req: AuthRequest, res: Response, next: NextFuncti
         },
       }).catch(() => []),
       prisma.teacher.findMany({
+        take: 50,
         include: {
           user: { select: { firstName: true, lastName: true, email: true, avatarUrl: true } },
           _count: { select: { lessons: true } },
         },
       }).catch(() => []),
-      prisma.timeSlot.count().catch(() => 0),
-    ]);
-
-    // Group 5: Balances, Durations & Recent Feed Items (8 queries)
-    const [
-      expiringPackages,
-      lowCreditPackages,
-      recentLessons,
-      recentPackages,
-      studentBalanceAgg,
-      durationGroups,
-      recentBalanceTransactions,
-      lowBalanceStudents,
-    ] = await Promise.all([
       prisma.studentPackage.findMany({
         where: {
           status: 'ACTIVE',
@@ -131,11 +115,13 @@ router.get('/overview', async (req: AuthRequest, res: Response, next: NextFuncti
         take: 5,
       }).catch(() => []),
       prisma.studentPackage.findMany({
-        where: {
-          status: 'ACTIVE',
-        },
-        include: {
-          student: { include: { user: { select: { firstName: true, lastName: true, email: true } } } },
+        where: { status: 'ACTIVE' },
+        take: 50,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          lessonsTotal: true,
+          lessonsUsed: true,
+          student: { select: { user: { select: { firstName: true, lastName: true, email: true } } } },
           package: { select: { name: true } },
         },
       }).catch(() => []),
@@ -154,13 +140,6 @@ router.get('/overview', async (req: AuthRequest, res: Response, next: NextFuncti
           student: { include: { user: { select: { firstName: true, lastName: true } } } },
           package: { select: { name: true, price: true } },
         },
-      }).catch(() => []),
-      prisma.studentSessionBalance.aggregate({
-        _sum: { balance: true },
-      }).catch(() => ({ _sum: { balance: 0 } })),
-      prisma.lesson.groupBy({
-        by: ['durationMinutes'],
-        _count: { id: true },
       }).catch(() => []),
       prisma.balanceTransaction.findMany({
         take: 6,
@@ -187,19 +166,34 @@ router.get('/overview', async (req: AuthRequest, res: Response, next: NextFuncti
       }).catch(() => []),
     ]);
 
-    // Calculate revenue
-    const totalRevenue = allStudentPackages.reduce(
-      (sum, p) => sum + Number(p.package?.price || 0),
-      0
+    // Derive lesson & homework counts from single groupBy results
+    const lessonCountsByStatus = Object.fromEntries(
+      lessonStatusGroups.map((g) => [g.status, g._count.id])
     );
-    const revenueMTD = currentMonthPackages.reduce(
-      (sum, p) => sum + Number(p.package?.price || 0),
-      0
+    const completedLessons = lessonCountsByStatus.COMPLETED || 0;
+    const scheduledLessons = lessonCountsByStatus.SCHEDULED || 0;
+    const cancelledLessons = lessonCountsByStatus.CANCELLED || 0;
+    const totalLessons = lessonStatusGroups.reduce((sum, g) => sum + g._count.id, 0);
+
+    const hwCountsByStatus = Object.fromEntries(
+      homeworkStatusGroups.map((g) => [g.status, g._count.id])
     );
-    const revenuePrevMonth = prevMonthPackages.reduce(
-      (sum, p) => sum + Number(p.package?.price || 0),
-      0
-    );
+    const totalHomework = homeworkStatusGroups.reduce((sum, g) => sum + g._count.id, 0);
+    const submittedOrReviewedHw = (hwCountsByStatus.SUBMITTED || 0) + (hwCountsByStatus.REVIEWED || 0);
+
+    // Calculate revenue in a single pass
+    let totalRevenue = 0;
+    let revenueMTD = 0;
+    let revenuePrevMonth = 0;
+    for (const p of allStudentPackages) {
+      const price = Number(p.package?.price || 0);
+      totalRevenue += price;
+      if (p.createdAt >= startOfCurrentMonth) {
+        revenueMTD += price;
+      } else if (p.createdAt >= startOfPrevMonth && p.createdAt <= endOfPrevMonth) {
+        revenuePrevMonth += price;
+      }
+    }
     const revenueGrowth =
       revenuePrevMonth > 0
         ? Math.round(((revenueMTD - revenuePrevMonth) / revenuePrevMonth) * 100)
@@ -207,10 +201,12 @@ router.get('/overview', async (req: AuthRequest, res: Response, next: NextFuncti
         ? 100
         : 0;
 
-    // Calculate average rating across teacher ratings & survey/feedback entries
-    const feedbackRatings = allFeedback.map((f) => f.qualityRating);
-    const surveyRatings = allSurveys.map((s) => s.overallRating);
-    const allRatings = [...feedbackRatings, ...surveyRatings];
+    // Calculate average rating from DB aggregates
+    const fbCount = feedbackAgg._count.qualityRating || 0;
+    const fbAvg = feedbackAgg._avg.qualityRating || 0;
+    const svCount = surveyAgg._count.overallRating || 0;
+    const svAvg = surveyAgg._avg.overallRating || 0;
+    const totalRatingCount = fbCount + svCount;
 
     const teacherReviewTotal = allTeachersRaw.reduce(
       (sum, t) => sum + (t.ratingCount || 0),
@@ -228,11 +224,11 @@ router.get('/overview', async (req: AuthRequest, res: Response, next: NextFuncti
             : 0);
 
     const avgSatisfaction =
-      allRatings.length > 0
-        ? Number((allRatings.reduce((a, b) => a + b, 0) / allRatings.length).toFixed(2))
+      totalRatingCount > 0
+        ? Number(((fbAvg * fbCount + svAvg * svCount) / totalRatingCount).toFixed(2))
         : teacherRatingAvg;
 
-    const totalVerifiedReviews = allRatings.length > 0 ? allRatings.length : teacherReviewTotal;
+    const totalVerifiedReviews = totalRatingCount > 0 ? totalRatingCount : teacherReviewTotal;
 
     // Lesson slot utilization (real ratio of scheduled + completed lessons to total available time slots)
     const lessonUtilization =

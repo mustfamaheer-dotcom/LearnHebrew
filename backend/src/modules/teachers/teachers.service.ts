@@ -279,23 +279,29 @@ export async function copyDaySlots(
   }
 
   const zoomUrl = teacher.defaultZoomLink || 'https://zoom.us/j/engrew-live';
-  let totalAdded = 0;
+  const targetDays = data.targetDaysOfWeek.map((d) => Number(d));
 
-  for (const targetDay of data.targetDaysOfWeek) {
-    const existing = await prisma.timeSlot.findMany({
-      where: {
-        teacherId: teacher.id,
-        dayOfWeek: Number(targetDay),
-      },
-      select: { startTime: true },
-    });
-    const existingTimes = new Set(existing.map((s) => s.startTime));
+  const existingAll = await prisma.timeSlot.findMany({
+    where: {
+      teacherId: teacher.id,
+      dayOfWeek: { in: targetDays },
+    },
+    select: { dayOfWeek: true, startTime: true },
+  });
 
-    const toCreate = sourceSlots
+  const existingByDay = new Map<number, Set<string>>();
+  for (const row of existingAll) {
+    if (!existingByDay.has(row.dayOfWeek)) existingByDay.set(row.dayOfWeek, new Set());
+    existingByDay.get(row.dayOfWeek)!.add(row.startTime);
+  }
+
+  const allToCreate = targetDays.flatMap((targetDay) => {
+    const existingTimes = existingByDay.get(targetDay) || new Set<string>();
+    return sourceSlots
       .filter((s) => !existingTimes.has(s.startTime))
       .map((s) => ({
         teacherId: teacher.id,
-        dayOfWeek: Number(targetDay),
+        dayOfWeek: targetDay,
         startTime: s.startTime,
         endTime: s.endTime || null,
         slotType: SlotType.REGULAR,
@@ -303,15 +309,14 @@ export async function copyDaySlots(
         isBooked: false,
         zoomLink: s.zoomLink || zoomUrl,
       }));
+  });
 
-    if (toCreate.length > 0) {
-      await prisma.timeSlot.createMany({ data: toCreate });
-      totalAdded += toCreate.length;
-    }
+  if (allToCreate.length > 0) {
+    await prisma.timeSlot.createMany({ data: allToCreate });
   }
 
   await cacheInvalidatePrefix('teachers:');
-  return { addedCount: totalAdded };
+  return { addedCount: allToCreate.length };
 }
 
 export async function getTeacherStudents(teacherIdOrUserId: string) {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useTransition } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useTransition, Suspense } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
@@ -6,31 +6,35 @@ import { useAuthStore } from '../../store/authStore';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useSidebarStore } from '../../store/sidebarStore';
 import { toast } from '../../store/toastStore';
-import { FlashcardGame } from '../../components/games/FlashcardGame';
-import { QuizGame } from '../../components/games/QuizGame';
-import { MatchingGame } from '../../components/games/MatchingGame';
-import { SentenceBuilderGame } from '../../components/games/SentenceBuilderGame';
-import { WordScrambleGame } from '../../components/games/WordScrambleGame';
-import { SpeedRoundGame } from '../../components/games/SpeedRoundGame';
 import { GlassSidebar } from '../../components/common/GlassSidebar';
 import { AvatarWithFrame } from '../../components/common/AvatarWithFrame';
 import { StyledNickname } from '../../components/common/StyledNickname';
 import { useMyCoins } from '../../hooks/useStore';
 import { DashboardSkeleton } from '../../components/common/DashboardSkeleton';
-import { DriveViewerModal } from '../../components/common/DriveViewerModal';
-import { RescheduleModal } from '../../components/student/RescheduleModal';
-import { StudentExamsAndWalletModal } from '../../components/student/StudentExamsAndWalletModal';
 import { LiveLessonCountdownIsland } from '../../components/lessons/LiveLessonCountdownIsland';
 import { haptics } from '../../utils/haptics';
 import { triggerConfetti } from '../../utils/confetti';
 import { getGoogleCalendarUrl, downloadIcsFile } from '../../utils/calendarSync';
 import { StructuredNotesViewer } from '../../components/lessons/StructuredNotesViewer';
 import { PageHeaderBanner } from '../../components/common/PageHeaderBanner';
-import { CertificateModal, CertificateData } from '../../components/common/CertificateModal';
-import { StudentBookingFlow } from '../../components/student/StudentBookingFlow';
+import type { CertificateData } from '../../components/common/CertificateModal';
 import { FamilyProfileSwitcher } from '../../components/student/FamilyProfileSwitcher';
-import { InteractiveHomeworkSolverModal } from '../../components/student/InteractiveHomeworkSolverModal';
 import { isGoogleDriveUrl, getVideoEmbedUrl } from '../../lib/driveUtils';
+
+// Lazy-loaded heavy interactive games, booking engine, and modals
+const FlashcardGame = React.lazy(() => import('../../components/games/FlashcardGame').then((m) => ({ default: m.FlashcardGame })));
+const QuizGame = React.lazy(() => import('../../components/games/QuizGame').then((m) => ({ default: m.QuizGame })));
+const MatchingGame = React.lazy(() => import('../../components/games/MatchingGame').then((m) => ({ default: m.MatchingGame })));
+const SentenceBuilderGame = React.lazy(() => import('../../components/games/SentenceBuilderGame').then((m) => ({ default: m.SentenceBuilderGame })));
+const WordScrambleGame = React.lazy(() => import('../../components/games/WordScrambleGame').then((m) => ({ default: m.WordScrambleGame })));
+const SpeedRoundGame = React.lazy(() => import('../../components/games/SpeedRoundGame').then((m) => ({ default: m.SpeedRoundGame })));
+const DriveViewerModal = React.lazy(() => import('../../components/common/DriveViewerModal').then((m) => ({ default: m.DriveViewerModal })));
+const RescheduleModal = React.lazy(() => import('../../components/student/RescheduleModal').then((m) => ({ default: m.RescheduleModal })));
+const StudentExamsAndWalletModal = React.lazy(() => import('../../components/student/StudentExamsAndWalletModal').then((m) => ({ default: m.StudentExamsAndWalletModal })));
+const CertificateModal = React.lazy(() => import('../../components/common/CertificateModal').then((m) => ({ default: m.CertificateModal })));
+const StudentBookingFlow = React.lazy(() => import('../../components/student/StudentBookingFlow').then((m) => ({ default: m.StudentBookingFlow })));
+const InteractiveHomeworkSolverModal = React.lazy(() => import('../../components/student/InteractiveHomeworkSolverModal').then((m) => ({ default: m.InteractiveHomeworkSolverModal })));
+const ReceiptModal = React.lazy(() => import('../../components/receipts/ReceiptModal').then((m) => ({ default: m.ReceiptModal })));
 import {
   formatSlotRange12Hour,
   formatIsraelDateTime,
@@ -98,8 +102,7 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { formatWhatsAppUrl } from '../../utils/whatsapp';
-import { ReceiptModal } from '../../components/receipts/ReceiptModal';
-import { ReceiptData } from '../../utils/receiptGenerator';
+import type { ReceiptData } from '../../utils/receiptGenerator';
 
 const LEVEL_AR_MAP: Record<string, string> = {
   A1: 'A1 — مبتدئ (أليف)',
@@ -1955,14 +1958,16 @@ export const StudentDashboard: React.FC = () => {
               />
 
               <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-                <StudentBookingFlow
-                  studentId={dashboard?.student?.id || user?.id}
-                  sessionBalances={sessionBalances}
-                  packageAllowance={dashboard?.student?.packageAllowance}
-                  teachersData={teachersData || []}
-                  language={language}
-                  isModal={false}
-                />
+                <Suspense fallback={<DashboardSkeleton />}>
+                  <StudentBookingFlow
+                    studentId={dashboard?.student?.id || user?.id}
+                    sessionBalances={sessionBalances}
+                    packageAllowance={dashboard?.student?.packageAllowance}
+                    teachersData={teachersData || []}
+                    language={language}
+                    isModal={false}
+                  />
+                </Suspense>
               </div>
             </div>
           )}
@@ -3317,6 +3322,7 @@ export const StudentDashboard: React.FC = () => {
                     </button>
                   </div>
 
+                  <Suspense fallback={<DashboardSkeleton />}>
                   {activeGame.gameType === 'FLASHCARD' && (
                     <FlashcardGame
                       gameId={activeGame.id}
@@ -3435,6 +3441,7 @@ export const StudentDashboard: React.FC = () => {
                       }}
                     />
                   )}
+                  </Suspense>
                 </div>
                 );
               })() : (
@@ -4559,40 +4566,54 @@ export const StudentDashboard: React.FC = () => {
       {isBookingModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm overflow-y-auto">
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5 my-8 max-h-[90vh] overflow-y-auto">
-            <StudentBookingFlow
-              studentId={dashboard?.student?.id || user?.id}
-              sessionBalances={sessionBalances}
-              packageAllowance={dashboard?.student?.packageAllowance}
-              teachersData={teachersData || []}
-              language={language}
-              isModal={true}
-              onClose={() => setIsBookingModalOpen(false)}
-            />
+            <Suspense fallback={<DashboardSkeleton />}>
+              <StudentBookingFlow
+                studentId={dashboard?.student?.id || user?.id}
+                sessionBalances={sessionBalances}
+                packageAllowance={dashboard?.student?.packageAllowance}
+                teachersData={teachersData || []}
+                language={language}
+                isModal={true}
+                onClose={() => setIsBookingModalOpen(false)}
+              />
+            </Suspense>
           </div>
         </div>
       )}
 
       {/* In-System Drive Viewer Modal for PDFs & Videos */}
-      <DriveViewerModal
-        isOpen={!!viewerUrl}
-        onClose={() => setViewerUrl(null)}
-        url={viewerUrl || ''}
-        title={viewerTitle}
-        subtitle={viewerSubtitle}
-      />
+      {!!viewerUrl && (
+        <Suspense fallback={null}>
+          <DriveViewerModal
+            isOpen={!!viewerUrl}
+            onClose={() => setViewerUrl(null)}
+            url={viewerUrl || ''}
+            title={viewerTitle}
+            subtitle={viewerSubtitle}
+          />
+        </Suspense>
+      )}
 
       {/* Lesson Rescheduling Modal (Same Teacher, Zero Extra Charge) */}
-      <RescheduleModal
-        isOpen={!!reschedulingLesson}
-        lesson={reschedulingLesson}
-        onClose={() => setReschedulingLesson(null)}
-      />
+      {!!reschedulingLesson && (
+        <Suspense fallback={null}>
+          <RescheduleModal
+            isOpen={!!reschedulingLesson}
+            lesson={reschedulingLesson}
+            onClose={() => setReschedulingLesson(null)}
+          />
+        </Suspense>
+      )}
 
       {/* Session Packages & Level Progression Exams Modal */}
-      <StudentExamsAndWalletModal
-        isOpen={isExamsAndPackagesModalOpen}
-        onClose={() => setIsExamsAndPackagesModalOpen(false)}
-      />
+      {isExamsAndPackagesModalOpen && (
+        <Suspense fallback={null}>
+          <StudentExamsAndWalletModal
+            isOpen={isExamsAndPackagesModalOpen}
+            onClose={() => setIsExamsAndPackagesModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Floating Capsule Island Bottom Navigation Bar (Matches Uploaded Pill Styling) */}
       <nav
@@ -4932,27 +4953,37 @@ export const StudentDashboard: React.FC = () => {
       )}
 
       {/* Certificate Modal for Viewing & Printing Official PDF Certificates */}
-      <CertificateModal
-        isOpen={!!selectedCert}
-        certificate={selectedCert}
-        onClose={() => setSelectedCert(null)}
-      />
+      {!!selectedCert && (
+        <Suspense fallback={null}>
+          <CertificateModal
+            isOpen={!!selectedCert}
+            certificate={selectedCert}
+            onClose={() => setSelectedCert(null)}
+          />
+        </Suspense>
+      )}
 
       {/* Official Receipt & Voucher PDF Modal */}
-      <ReceiptModal
-        isOpen={isReceiptModalOpen}
-        onClose={() => setIsReceiptModalOpen(false)}
-        data={selectedReceiptData}
-        language={language}
-      />
+      {isReceiptModalOpen && (
+        <Suspense fallback={null}>
+          <ReceiptModal
+            isOpen={isReceiptModalOpen}
+            onClose={() => setIsReceiptModalOpen(false)}
+            data={selectedReceiptData}
+            language={language}
+          />
+        </Suspense>
+      )}
 
       {/* Interactive Homework Reading & Auto-Grading Solver Modal */}
       {solvingInteractiveHwId && (
-        <InteractiveHomeworkSolverModal
-          homeworkId={solvingInteractiveHwId}
-          isOpen={!!solvingInteractiveHwId}
-          onClose={() => setSolvingInteractiveHwId(null)}
-        />
+        <Suspense fallback={null}>
+          <InteractiveHomeworkSolverModal
+            homeworkId={solvingInteractiveHwId}
+            isOpen={!!solvingInteractiveHwId}
+            onClose={() => setSolvingInteractiveHwId(null)}
+          />
+        </Suspense>
       )}
     </div>
   );

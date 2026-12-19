@@ -49,13 +49,14 @@ const DEFAULT_LANDING_CONFIG = {
 // GET Landing Page Config (Public with Redis cache)
 router.get('/landing-page', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const config = await getCachedOrFetch('settings:landing-page', 60, async () => {
+    const config = await getCachedOrFetch('settings:landing-page', 300, async () => {
       const setting = await prisma.systemSetting.findUnique({
         where: { key: 'landing_page_config' },
       });
       return setting ? setting.valueJson : DEFAULT_LANDING_CONFIG;
     });
 
+    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
     res.json({ config });
   } catch (error) {
     next(error);
@@ -106,6 +107,7 @@ router.get('/session-pricing', async (req: Request, res: Response, next: NextFun
       });
       return setting?.valueJson || DEFAULT_SESSION_PRICING;
     });
+    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
     res.json({ pricing });
   } catch (error) {
     next(error);
@@ -142,15 +144,19 @@ router.put(
 // GET Notification Config
 router.get('/notification-config', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const setting = await prisma.systemSetting.findUnique({
-      where: { key: 'notification_config' },
+    const config = await getCachedOrFetch('settings:notification-config', 300, async () => {
+      const setting = await prisma.systemSetting.findUnique({
+        where: { key: 'notification_config' },
+      });
+      return (
+        setting?.valueJson || {
+          lessonReminderMinutes: 30,
+          enableSoundChime: true,
+        }
+      );
     });
-    res.json({
-      config: setting?.valueJson || {
-        lessonReminderMinutes: 30,
-        enableSoundChime: true,
-      },
-    });
+    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
+    res.json({ config });
   } catch (error) {
     next(error);
   }
@@ -172,6 +178,7 @@ router.put(
           valueJson: config,
         },
       });
+      await cacheDel('settings:notification-config');
       res.json({
         message: 'Notification settings updated successfully!',
         config: setting.valueJson,
@@ -185,13 +192,18 @@ router.put(
 // GET / PUT Platform Currency Configuration (USD or ILS)
 router.get('/currency', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const setting = await prisma.systemSetting.findUnique({
-      where: { key: 'platform_currency' },
+    const data = await getCachedOrFetch('settings:currency', 300, async () => {
+      const setting = await prisma.systemSetting.findUnique({
+        where: { key: 'platform_currency' },
+      });
+      const currency = (setting?.valueJson as any)?.currency || 'USD';
+      return {
+        currency,
+        symbol: currency === 'ILS' ? '₪' : '$',
+      };
     });
-    res.json({
-      currency: (setting?.valueJson as any)?.currency || 'USD',
-      symbol: (setting?.valueJson as any)?.currency === 'ILS' ? '₪' : '$',
-    });
+    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
+    res.json(data);
   } catch (error) {
     next(error);
   }
@@ -212,6 +224,7 @@ router.put(
           valueJson: { currency },
         },
       });
+      await cacheDel('settings:currency');
       res.json({
         message: `Platform default currency set to ${currency}`,
         currency,
@@ -331,7 +344,7 @@ const DEFAULT_TEACHER_VIDEOS: TeacherVideo[] = [
 // GET Teacher Videos (Public with Redis cache)
 router.get('/teacher-videos', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const videos = await getCachedOrFetch('settings:teacher-videos', 60, async () => {
+    const videos = await getCachedOrFetch('settings:teacher-videos', 300, async () => {
       const setting = await prisma.systemSetting.findUnique({
         where: { key: 'teacher_videos' },
       });
@@ -341,6 +354,7 @@ router.get('/teacher-videos', async (req: Request, res: Response, next: NextFunc
       return DEFAULT_TEACHER_VIDEOS;
     });
 
+    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
     res.json({ videos });
   } catch (error) {
     next(error);
