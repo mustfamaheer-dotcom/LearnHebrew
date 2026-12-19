@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import { toast } from '../../store/toastStore';
+import { confirmDialog } from '../../store/confirmDialogStore';
 import { homeworkTemplatesApi } from '../../lib/enterpriseApi';
 import confetti from 'canvas-confetti';
 
@@ -363,9 +364,18 @@ export const InteractiveHomeworkSolverModal: React.FC<InteractiveHomeworkSolverM
           {!isAlreadySubmitted && (
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 if (answeredCount < questions.length) {
-                  if (!confirm(isAr ? 'لم تجب عن جميع الأسئلة بعد. هل تريد المتابعة والتسليم الآن؟' : 'You have unanswered questions. Are you sure you want to submit?')) {
+                  const confirmed = await confirmDialog({
+                    title: isAr ? 'تأكيد التسليم' : 'Submit Homework?',
+                    titleHe: 'אישור הגשה',
+                    message: isAr ? 'لم تجب عن جميع الأسئلة بعد. هل تريد المتابعة والتسليم الآن؟' : 'You have unanswered questions. Are you sure you want to submit?',
+                    messageHe: 'לא ענית על כל השאלות. האם להגיש בכל זאת?',
+                    confirmText: isAr ? 'تسليم الآن' : 'Submit Now',
+                    confirmTextHe: 'הגש עכשיו',
+                    variant: 'warning',
+                  });
+                  if (!confirmed) {
                     return;
                   }
                 }

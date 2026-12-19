@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
+import { confirmDialog } from '../../store/confirmDialogStore';
+import { toast } from '../../store/toastStore';
 import {
   FileText,
   Search,
@@ -306,8 +308,9 @@ export const PlacementTestAdminTab: React.FC = () => {
       setAssessmentModalOpen(false);
       setEditingAssessment(null);
       await fetchAssessments();
+      toast.success(editingAssessment ? 'Assessment updated successfully!' : 'Assessment created successfully!');
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to save assessment.');
+      toast.error(err.response?.data?.message || 'Failed to save assessment.');
     } finally {
       setSavingAssessment(false);
     }
@@ -315,39 +318,46 @@ export const PlacementTestAdminTab: React.FC = () => {
 
   // Delete Assessment
   const handleDeleteAssessment = async (a: PlacementAssessment) => {
-    if (
-      !window.confirm(
-        `Delete "${a.title}" and all ${a.questionCount} of its questions? Candidate submission history will be preserved.`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmDialog({
+      title: 'Delete Assessment',
+      titleHe: 'מחיקת מבחן רמה',
+      message: `Delete "${a.title}" and all ${a.questionCount} of its questions? Candidate submission history will be preserved.`,
+      messageHe: `למחוק את "${a.title}" ואת כל ${a.questionCount} השאלות שלו? היסטוריית הנבחנים תישמר.`,
+      confirmText: 'Delete',
+      confirmTextHe: 'מחק',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await api.delete(`/placement-test/admin/assessments/${a.id}`);
+      toast.success(`"${a.title}" deleted successfully.`);
       await fetchAssessments();
       if (activeSubTab === 'submissions') fetchSubmissions();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to delete assessment.');
+      toast.error(err.response?.data?.message || 'Failed to delete assessment.');
     }
   };
 
   // Action: Allow Retake
   const handleAllowRetake = async (sub: Submission) => {
-    if (
-      !window.confirm(
-        `Allow a new placement test attempt for ${sub.firstName} ${sub.lastName} (${sub.email})?`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmDialog({
+      title: 'Allow Retake',
+      titleHe: 'פתיחת ניסיון חוזר',
+      message: `Allow a new placement test attempt for ${sub.firstName} ${sub.lastName} (${sub.email})?`,
+      messageHe: `לאפשר ניסיון נוסף במבחן הרמה עבור ${sub.firstName} ${sub.lastName} (${sub.email})?`,
+      confirmText: 'Unlock Retake',
+      confirmTextHe: 'פתח ניסיון חוזר',
+      variant: 'warning',
+    });
+    if (!confirmed) return;
 
     setActionLoadingId(sub.id);
     try {
       await api.post(`/placement-test/submissions/${sub.id}/allow-retake`);
-      alert(`Retake unlocked successfully! ${sub.firstName} can now take the test again.`);
+      toast.success(`Retake unlocked successfully! ${sub.firstName} can now take the test again.`);
       fetchSubmissions();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to unlock retake.');
+      toast.error(err.response?.data?.message || 'Failed to unlock retake.');
     } finally {
       setActionLoadingId(null);
     }
@@ -355,23 +365,26 @@ export const PlacementTestAdminTab: React.FC = () => {
 
   // Action: Convert to Student User
   const handleConvertToStudent = async (sub: Submission) => {
-    if (
-      !window.confirm(
-        `Create a Student Account for ${sub.firstName} ${sub.lastName} with CEFR Level ${sub.evaluatedLevel}?`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmDialog({
+      title: 'Create Student Account',
+      titleHe: 'יצירת חשבון תלמיד',
+      message: `Create a Student Account for ${sub.firstName} ${sub.lastName} with CEFR Level ${sub.evaluatedLevel}?`,
+      messageHe: `ליצור חשבון תלמיד עבור ${sub.firstName} ${sub.lastName} ברמת ${sub.evaluatedLevel}?`,
+      confirmText: 'Create Student',
+      confirmTextHe: 'צור תלמיד',
+      variant: 'info',
+    });
+    if (!confirmed) return;
 
     setActionLoadingId(sub.id);
     try {
       await api.post(`/placement-test/submissions/${sub.id}/convert-to-student`);
-      alert(
-        `Success! Student account created for ${sub.email}. Temporary password: Student@2026!`
+      toast.success(
+        `Student account created for ${sub.email}. Temporary password: Student@2026!`
       );
       fetchSubmissions();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to convert to student.');
+      toast.error(err.response?.data?.message || 'Failed to convert to student.');
     } finally {
       setActionLoadingId(null);
     }
@@ -395,20 +408,31 @@ export const PlacementTestAdminTab: React.FC = () => {
       }
       setQuestionModalOpen(false);
       setEditingQuestion(null);
+      toast.success(editingQuestion ? 'Question updated successfully!' : 'Question added successfully!');
       await Promise.all([fetchQuestions(selectedAssessmentId), fetchAssessments()]);
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to save question.');
+      toast.error(err.response?.data?.message || 'Failed to save question.');
     }
   };
 
   // Action: Delete Question
   const handleDeleteQuestion = async (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this placement test question?')) return;
+    const confirmed = await confirmDialog({
+      title: 'Delete Question',
+      titleHe: 'מחיקת שאלה',
+      message: 'Are you sure you want to delete this placement test question?',
+      messageHe: 'האם אתה בטוח שברצונך למחוק שאלה זו ממבחן הרמה?',
+      confirmText: 'Delete',
+      confirmTextHe: 'מחק',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await api.delete(`/placement-test/questions/${id}`);
+      toast.success('Question deleted.');
       await Promise.all([fetchQuestions(selectedAssessmentId), fetchAssessments()]);
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to delete question.');
+      toast.error(err.response?.data?.message || 'Failed to delete question.');
     }
   };
 

@@ -21,6 +21,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { toast } from '../../store/toastStore';
+import { confirmDialog } from '../../store/confirmDialogStore';
 import {
   homeworkTemplatesApi,
   HomeworkTemplateModel,
@@ -452,8 +453,17 @@ export const HomeworkBankTab: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (confirm(isAr ? 'هل أنت متأكد من حذف هذا الواجب من البنك؟' : 'Are you sure you want to delete this template?')) {
+                    onClick={async () => {
+                      const confirmed = await confirmDialog({
+                        title: isAr ? 'حذف الواجب' : 'Delete Homework Template',
+                        titleHe: 'מחיקת תבנית שיעורי בית',
+                        message: isAr ? 'هل أنت متأكد من حذف هذا الواجب من البنك؟' : 'Are you sure you want to delete this template?',
+                        messageHe: 'האם אתה בטוח שברצונך למחוק תבנית זו מהמאגר?',
+                        confirmText: isAr ? 'حذف' : 'Delete',
+                        confirmTextHe: 'מחק',
+                        variant: 'danger',
+                      });
+                      if (confirmed) {
                         deleteMutation.mutate(tpl.id);
                       }
                     }}

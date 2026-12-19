@@ -30,6 +30,8 @@ export const PaymentsReviewTab: React.FC = () => {
   const queryClient = useQueryClient();
   const { can } = usePermissions();
   const [selectedScreenshot, setSelectedScreenshot] = useState<string | null>(null);
+  const [rejectingPaymentId, setRejectingPaymentId] = useState<string | null>(null);
+  const [rejectionReason, setRejectionReason] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -275,11 +277,11 @@ export const PaymentsReviewTab: React.FC = () => {
                           {can('payments:reject') && (
                             <button
                               onClick={() => {
-                                const reason = prompt(language === 'he' ? 'ציין סיבת דחייה:' : 'Enter rejection reason:');
-                                if (reason !== null) rejectMutation.mutate({ id: p.id, reason });
+                                setRejectingPaymentId(p.id);
+                                setRejectionReason('');
                               }}
                               disabled={rejectMutation.isPending}
-                              className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 rounded-xl text-xs font-bold transition border border-rose-200 dark:border-rose-800 active:scale-95"
+                              className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 rounded-xl text-xs font-bold transition border border-rose-200 dark:border-rose-800 active:scale-95 cursor-pointer"
                             >
                               {language === 'he' ? 'דחה' : 'Reject'}
                             </button>
@@ -361,6 +363,71 @@ export const PaymentsReviewTab: React.FC = () => {
                 className="px-5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold"
               >
                 {language === 'he' ? 'סגור' : 'Close'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Rejection Reason Popup Modal */}
+      {rejectingPaymentId && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
+          onClick={() => setRejectingPaymentId(null)}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-200 dark:border-rose-900/60 space-y-4 animate-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
+                <XCircle className="w-5 h-5" />
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  {language === 'he' ? 'דחיית תשלום' : language === 'ar' ? 'رفض الدفع' : 'Reject Payment'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRejectingPaymentId(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+                {language === 'he' ? 'ציין סיבת דחייה:' : language === 'ar' ? 'سبب الرفض:' : 'Rejection reason:'}
+              </label>
+              <textarea
+                rows={3}
+                autoFocus
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                placeholder={language === 'he' ? 'לדוגמה: אסמכתה לא ברורה או סכום שגוי...' : 'e.g. Unclear receipt screenshot or amount mismatch...'}
+                className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-rose-500 focus:outline-hidden"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setRejectingPaymentId(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
+              >
+                {language === 'he' ? 'ביטול' : language === 'ar' ? 'إلغاء' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                disabled={rejectMutation.isPending}
+                onClick={() => {
+                  rejectMutation.mutate(
+                    { id: rejectingPaymentId, reason: rejectionReason.trim() || undefined },
+                    { onSuccess: () => setRejectingPaymentId(null) }
+                  );
+                }}
+                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
+              >
+                {language === 'he' ? 'אשר דחייה' : language === 'ar' ? 'تأكيد الرفض' : 'Confirm Reject'}
               </button>
             </div>
           </div>

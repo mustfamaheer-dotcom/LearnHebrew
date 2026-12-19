@@ -8,6 +8,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useSidebarStore } from '../../store/sidebarStore';
 import { toast } from '../../store/toastStore';
+import { confirmDialog } from '../../store/confirmDialogStore';
 import {
   formatSlotRange12Hour,
   formatIsraelDateTime,
@@ -1956,8 +1957,17 @@ export const TeacherDashboard: React.FC = () => {
                           {slots.filter((s: any) => s.dayOfWeek === selectedDay).length > 0 && (
                             <button
                               type="button"
-                              onClick={() => {
-                                if (window.confirm(language === 'he' ? 'האם להסיר את כל השעות הפתוחות (הלא מוזמנות) מיום זה?' : 'Clear all unbooked open slots for this day?')) {
+                              onClick={async () => {
+                                const confirmed = await confirmDialog({
+                                  title: 'Clear Open Slots',
+                                  titleHe: 'ניקוי שעות פתוחות',
+                                  message: language === 'he' ? 'האם להסיר את כל השעות הפתוחות (הלא מוזמנות) מיום זה?' : 'Clear all unbooked open slots for this day?',
+                                  messageHe: 'האם להסיר את כל השעות הפתוחות (הלא מוזמנות) מיום זה?',
+                                  confirmText: 'Clear Slots',
+                                  confirmTextHe: 'נקה שעות',
+                                  variant: 'danger',
+                                });
+                                if (confirmed) {
                                   clearDaySlotsMutation.mutate();
                                 }
                               }}

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
 import { usePermissions } from '../../hooks/usePermissions';
+import { confirmDialog } from '../../store/confirmDialogStore';
 import { toast } from '../../store/toastStore';
 import { formatIsraelDateTime } from '../../lib/timeUtils';
 import {
@@ -420,13 +421,16 @@ export const FreeTrialsTab: React.FC = () => {
   };
 
   const handleConvertToStudent = async (trial: FreeTrial) => {
-    if (
-      !window.confirm(
-        `Convert "${trial.studentName}" into a registered Student account? (Temporary password: Student@2026!)`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmDialog({
+      title: 'Convert to Student',
+      titleHe: 'המרה לתלמיד',
+      message: `Convert "${trial.studentName}" into a registered Student account? (Temporary password: Student@2026!)`,
+      messageHe: `להמיר את "${trial.studentName}" לחשבון תלמיד פעיל? (סיסמה זמנית: Student@2026!)`,
+      confirmText: 'Convert',
+      confirmTextHe: 'המר לתלמיד',
+      variant: 'info',
+    });
+    if (!confirmed) return;
     setActionLoadingId(trial.id);
     try {
       const res = await api.post(`/free-trials/${trial.id}/convert`);
@@ -444,7 +448,16 @@ export const FreeTrialsTab: React.FC = () => {
   };
 
   const handleDelete = async (trial: FreeTrial) => {
-    if (!window.confirm(`Delete the free trial booking for "${trial.studentName}"?`)) return;
+    const confirmed = await confirmDialog({
+      title: 'Delete Free Trial',
+      titleHe: 'מחיקת שיעור ניסיון',
+      message: `Delete the free trial booking for "${trial.studentName}"?`,
+      messageHe: `למחוק את שיעור הניסיון של "${trial.studentName}"?`,
+      confirmText: 'Delete',
+      confirmTextHe: 'מחק',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     setActionLoadingId(trial.id);
     try {
       await api.delete(`/free-trials/${trial.id}`);
