@@ -9,6 +9,7 @@ const router = Router();
 // ==========================================
 // Public Endpoints (Accessible for candidates with rate limiting)
 // ==========================================
+router.get('/assessments', controller.listPublicAssessments);
 router.get('/config', controller.getPublicQuestions);
 router.post('/check-eligibility', placementTestLimiter, controller.checkEligibility);
 router.post('/check-answer', controller.checkAnswer);
@@ -17,6 +18,34 @@ router.post('/submit', placementTestLimiter, controller.submitTest);
 // ==========================================
 // Administrative Endpoints (Admin & Super Admin)
 // ==========================================
+router.get(
+  '/admin/assessments',
+  authenticate,
+  requireRoles(Role.SUPER_ADMIN, Role.ADMIN),
+  controller.listAdminAssessments
+);
+
+router.post(
+  '/admin/assessments',
+  authenticate,
+  requireRoles(Role.SUPER_ADMIN, Role.ADMIN),
+  controller.createAssessment
+);
+
+router.put(
+  '/admin/assessments/:id',
+  authenticate,
+  requireRoles(Role.SUPER_ADMIN, Role.ADMIN),
+  controller.updateAssessment
+);
+
+router.delete(
+  '/admin/assessments/:id',
+  authenticate,
+  requireRoles(Role.SUPER_ADMIN, Role.ADMIN),
+  controller.deleteAssessment
+);
+
 router.get(
   '/submissions',
   authenticate,

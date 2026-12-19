@@ -1078,9 +1078,36 @@ model Coupon {
 // ----------------------------------------------------
 // Public Placement Test (English Level Assessment)
 // ----------------------------------------------------
+model PlacementAssessment {
+  id              String                    @id @default(uuid())
+  slug            String                    @unique
+  title           String
+  titleHe         String?
+  titleAr         String?
+  description     String?
+  descriptionHe   String?
+  descriptionAr   String?
+  targetLanguage  String                    @default("en") // "en", "he", etc.
+  durationMinutes Int                       @default(20)
+  maxMistakes     Int                       @default(4)
+  isActive        Boolean                   @default(true)
+  isDefault       Boolean                   @default(false)
+  sortOrder       Int                       @default(0)
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+
+  questions       PlacementTestQuestion[]
+  submissions     PlacementTestSubmission[]
+
+  @@index([targetLanguage])
+  @@index([isActive])
+}
+
 model PlacementTestQuestion {
-  id            String   @id @default(uuid())
-  orderNumber   Int      // 1 to 36
+  id            String               @id @default(uuid())
+  assessmentId  String?
+  assessment    PlacementAssessment? @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  orderNumber   Int                  // 1 to N
   questionText  String
   questionTextHe String?
   questionTextAr String?
@@ -1096,43 +1123,48 @@ model PlacementTestQuestion {
   optionD       String
   optionDHe     String?
   optionDAr     String?
-  correctOption String   // "A", "B", "C", "D"
-  level         String   // "A1", "A2", "B1", "B2", "C1", "C2"
+  correctOption String               // "A", "B", "C", "D"
+  level         String               // "A1", "A2", "B1", "B2", "C1", "C2"
   explanation   String?
   explanationHe String?
   explanationAr String?
-  isActive      Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  isActive      Boolean              @default(true)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
 
+  @@index([assessmentId])
   @@index([orderNumber])
   @@index([level])
   @@index([isActive])
 }
 
 model PlacementTestSubmission {
-  id                 String    @id @default(uuid())
+  id                 String               @id @default(uuid())
+  assessmentId       String?
+  assessment         PlacementAssessment? @relation(fields: [assessmentId], references: [id], onDelete: SetNull)
   firstName          String
   lastName           String
   email              String
   phone              String
-  nativeLanguage     String    // "he", "ar", "en"
-  score              Int       // Number of correct answers
-  totalQuestions     Int       @default(36)
-  wrongCount         Int       @default(0)
-  stoppedEarly       Boolean   @default(false)
-  evaluatedLevel     String    // "A1", "A2", "B1", "B2", "C1", "C2"
+  nativeLanguage     String               // "he", "ar", "en"
+  targetLanguage     String               @default("en") // "en", "he"
+  score              Int                  // Number of correct answers
+  totalQuestions     Int                  @default(36)
+  wrongCount         Int                  @default(0)
+  stoppedEarly       Boolean              @default(false)
+  evaluatedLevel     String               // "A1", "A2", "B1", "B2", "C1", "C2"
   timeSpentSeconds   Int?
-  answers            Json      // Array of detailed answers
-  status             String    @default("COMPLETED") // "COMPLETED", "RETAKE_ALLOWED"
-  convertedToStudent Boolean   @default(false)
+  answers            Json                 // Array of detailed answers
+  status             String               @default("COMPLETED") // "COMPLETED", "RETAKE_ALLOWED"
+  convertedToStudent Boolean              @default(false)
   convertedStudentId String?
   notes              String?
   ipAddress          String?
   userAgent          String?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
 
+  @@index([assessmentId])
   @@index([email])
   @@index([phone])
   @@index([evaluatedLevel])

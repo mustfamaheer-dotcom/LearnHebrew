@@ -10,7 +10,6 @@ import {
   ArrowLeft,
   CheckCircle2,
   AlertCircle,
-  HelpCircle,
   Globe,
   Award,
   Sparkles,
@@ -19,11 +18,29 @@ import {
   User,
   ShieldAlert,
   RotateCcw,
-  BookOpen,
   Printer,
   Download,
 } from 'lucide-react';
-import { printPlacementCertificate, downloadCertificateHtml } from '../../utils/placementCertificateGenerator';
+import {
+  printPlacementCertificate,
+  downloadCertificateHtml,
+} from '../../utils/placementCertificateGenerator';
+
+interface PublicAssessment {
+  id: string;
+  slug: string;
+  title: string;
+  titleHe?: string | null;
+  titleAr?: string | null;
+  description?: string | null;
+  descriptionHe?: string | null;
+  descriptionAr?: string | null;
+  targetLanguage: string; // 'en' | 'he' | 'ar'
+  durationMinutes: number;
+  maxMistakes: number;
+  isDefault: boolean;
+  questionCount: number;
+}
 
 interface Question {
   id: string;
@@ -53,17 +70,60 @@ type Lang = 'he' | 'en' | 'ar';
 
 /**
  * Strips any Hebrew or Arabic translations in parentheses, brackets, or after dashes/slashes,
- * guaranteeing the placement test question and options render in clean, pure English only.
+ * guaranteeing an English placement test renders in clean, pure English only.
  */
 function cleanEnglishText(str?: string | null): string {
   if (!str) return '';
-  // 1. Strip any parenthesized block containing Hebrew or Arabic characters
   let cleaned = str.replace(/\s*\([^)]*[\u0590-\u05FF\u0600-\u06FF][^)]*\)/g, '');
-  // 2. Strip any bracketed block containing Hebrew or Arabic characters
   cleaned = cleaned.replace(/\s*\[[^\]]*[\u0590-\u05FF\u0600-\u06FF][^\]]*\]/g, '');
-  // 3. Strip any trailing Hebrew or Arabic phrases separated by dashes or slashes
   cleaned = cleaned.replace(/\s*[-—/]\s*[\u0590-\u05FF\u0600-\u06FF\s]+$/g, '');
   return cleaned.trim();
+}
+
+/**
+ * Formats question/option text strictly in the assessment's target language.
+ * NEVER translates into the user's UI language so answers/translations never leak.
+ */
+function formatExamContent(text: string | undefined | null, targetLanguage: string): string {
+  if (!text) return '';
+  if (targetLanguage === 'en') {
+    return cleanEnglishText(text);
+  }
+  return text.trim();
+}
+
+function getAssessmentTitle(a: PublicAssessment | null, uiLang: Lang): string {
+  if (!a) return uiLang === 'ar' ? 'اختبار تحديد المستوى' : uiLang === 'he' ? 'מבחן רמה' : 'Placement Test';
+  if (uiLang === 'he' && a.titleHe) return a.titleHe;
+  if (uiLang === 'ar' && a.titleAr) return a.titleAr;
+  return a.title;
+}
+
+function getAssessmentDesc(a: PublicAssessment | null, uiLang: Lang): string {
+  if (!a) return '';
+  if (uiLang === 'he' && a.descriptionHe) return a.descriptionHe;
+  if (uiLang === 'ar' && a.descriptionAr) return a.descriptionAr;
+  return a.description || '';
+}
+
+function getTargetLangDisplay(targetLang: string, uiLang: Lang): { flag: string; name: string } {
+  const code = (targetLang || 'en').toLowerCase();
+  if (code === 'he') {
+    return {
+      flag: '🇮🇱',
+      name: uiLang === 'ar' ? 'اللغة العبرية' : uiLang === 'he' ? 'עברית' : 'Hebrew',
+    };
+  }
+  if (code === 'ar') {
+    return {
+      flag: '🇸🇦',
+      name: uiLang === 'ar' ? 'اللغة العربية' : uiLang === 'he' ? 'ערבית' : 'Arabic',
+    };
+  }
+  return {
+    flag: '🇺🇸',
+    name: uiLang === 'ar' ? 'اللغة الإنجليزية' : uiLang === 'he' ? 'אנגלית' : 'English',
+  };
 }
 
 export const PlacementTestPage: React.FC = () => {
@@ -84,7 +144,13 @@ export const PlacementTestPage: React.FC = () => {
     setLang(newLang);
     setGlobalLang(newLang);
   };
+
   const [step, setStep] = useState<'instructions' | 'welcome' | 'exam' | 'result'>('instructions');
+
+  // Multi-Assessment State
+  const [assessments, setAssessments] = useState<PublicAssessment[]>([]);
+  const [selectedAssessmentId, setSelectedAssessmentId] = useState<string>('');
+  const [loadingAssessments, setLoadingAssessments] = useState(true);
 
   // Candidate Registration Data
   const [firstName, setFirstName] = useState('');
@@ -93,17 +159,18 @@ export const PlacementTestPage: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [checkingEligibility, setCheckingEligibility] = useState(false);
-  const [previousSubmission, setPreviousSubmission] = useState<any>(null);
 
   // Exam Questions & State
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loadingQuestions, setLoadingQuestions] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
-  const [answers, setAnswers] = useState<Array<{ questionId: string; orderNumber: number; selectedOption: string }>>([]);
+  const [answers, setAnswers] = useState<
+    Array<{ questionId: string; orderNumber: number; selectedOption: string }>
+  >([]);
   const [wrongCount, setWrongCount] = useState(0);
   const [checkingAnswer, setCheckingAnswer] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(20 * 60); // 20 minutes in seconds
+  const [timeLeft, setTimeLeft] = useState(20 * 60);
   const [submitting, setSubmitting] = useState(false);
   const [examResult, setExamResult] = useState<any>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -111,6 +178,15 @@ export const PlacementTestPage: React.FC = () => {
     Array<{ questionId: string; orderNumber: number; selectedOption: string }>
   >([]);
   const [stoppedEarlyModal, setStoppedEarlyModal] = useState(false);
+
+  const selectedAssessment =
+    assessments.find((a) => a.id === selectedAssessmentId) || assessments[0] || null;
+
+  const examTargetLang = (selectedAssessment?.targetLanguage || 'en').toLowerCase() as Lang;
+  const examIsRTL = examTargetLang === 'he' || examTargetLang === 'ar';
+  const durationMinutes = selectedAssessment?.durationMinutes || 20;
+  const maxMistakes = selectedAssessment?.maxMistakes || 4;
+  const totalQuestionCount = questions.length || selectedAssessment?.questionCount || 36;
 
   // Timer & Answers Refs
   const timerRef = useRef<any>(null);
@@ -121,20 +197,54 @@ export const PlacementTestPage: React.FC = () => {
 
   const isRTL = lang === 'he' || lang === 'ar';
   const isExamActive = step === 'exam';
-  const effectiveIsRTL = isExamActive ? false : isRTL;
+  const effectiveIsRTL = isExamActive ? examIsRTL : isRTL;
 
   // Apply direction to HTML element on change
   useEffect(() => {
     document.documentElement.dir = effectiveIsRTL ? 'rtl' : 'ltr';
-    document.documentElement.lang = isExamActive ? 'en' : lang;
-  }, [lang, effectiveIsRTL, isExamActive]);
+    document.documentElement.lang = isExamActive ? examTargetLang : lang;
+  }, [lang, effectiveIsRTL, isExamActive, examTargetLang]);
 
-  // Load questions on mount
+  // 1. Load active assessments on mount and honor ?assessment=<slug-or-id>
+  useEffect(() => {
+    const fetchAssessments = async () => {
+      setLoadingAssessments(true);
+      try {
+        const res = await api.get('/placement-test/assessments');
+        const list: PublicAssessment[] = res.data?.assessments || [];
+        setAssessments(list);
+
+        if (list.length > 0) {
+          const params = new URLSearchParams(window.location.search);
+          const queryParam = params.get('assessment')?.trim().toLowerCase();
+          const matched = queryParam
+            ? list.find(
+                (a) =>
+                  a.slug.toLowerCase() === queryParam ||
+                  a.id.toLowerCase() === queryParam ||
+                  a.targetLanguage.toLowerCase() === queryParam
+              )
+            : null;
+          const fallback = list.find((a) => a.isDefault) || list[0];
+          setSelectedAssessmentId((matched || fallback).id);
+        }
+      } catch (err) {
+        console.error('Failed to load placement assessments:', err);
+      } finally {
+        setLoadingAssessments(false);
+      }
+    };
+    fetchAssessments();
+  }, []);
+
+  // 2. Load questions whenever selected assessment changes
   useEffect(() => {
     const fetchQuestions = async () => {
       setLoadingQuestions(true);
       try {
-        const res = await api.get('/placement-test/config');
+        const res = await api.get('/placement-test/config', {
+          params: selectedAssessmentId ? { assessment: selectedAssessmentId } : undefined,
+        });
         if (res.data?.questions) {
           setQuestions(res.data.questions);
         }
@@ -144,8 +254,10 @@ export const PlacementTestPage: React.FC = () => {
         setLoadingQuestions(false);
       }
     };
-    fetchQuestions();
-  }, []);
+    if (!loadingAssessments) {
+      fetchQuestions();
+    }
+  }, [selectedAssessmentId, loadingAssessments]);
 
   // Timer Countdown in Exam Step
   useEffect(() => {
@@ -179,6 +291,17 @@ export const PlacementTestPage: React.FC = () => {
     e.preventDefault();
     setFormError(null);
 
+    if (questions.length === 0) {
+      setFormError(
+        lang === 'he'
+          ? 'אין שאלות זמינות כרגע למבחן זה. נא לבחור מבחן אחר.'
+          : lang === 'ar'
+          ? 'لا توجد أسئلة متاحة حالياً لهذا الاختبار. يرجى اختيار اختبار آخر.'
+          : 'No questions are currently available for this assessment. Please select another test.'
+      );
+      return;
+    }
+
     if (!firstName.trim() || !lastName.trim() || !email.trim() || !phone.trim()) {
       setFormError(
         lang === 'he'
@@ -195,13 +318,13 @@ export const PlacementTestPage: React.FC = () => {
       const res = await api.post('/placement-test/check-eligibility', {
         email: email.trim(),
         phone: phone.trim(),
+        assessmentId: selectedAssessment?.id,
       });
 
       if (!res.data.eligible) {
-        setPreviousSubmission(res.data.submission);
         setFormError(
           lang === 'he'
-            ? `כבר ביצעת את המבחן בעבר. הרמה שנקבעה: ${res.data.submission?.evaluatedLevel || 'A1'}. מותר ניסיון אחד בלבד.`
+            ? `כבר ביצעת את המבחן הזה בעבר. הרמה שנקבעה: ${res.data.submission?.evaluatedLevel || 'A1'}. מותר ניסיון אחד בלבד.`
             : lang === 'ar'
             ? `لقد أجريت هذا الاختبار مسبقاً. المستوى المقيّم: ${res.data.submission?.evaluatedLevel || 'A1'}. يُسمح بمحاولة واحدة فقط.`
             : `You have already completed this test. Evaluated Level: ${res.data.submission?.evaluatedLevel || 'A1'}. Only 1 attempt is allowed.`
@@ -209,7 +332,6 @@ export const PlacementTestPage: React.FC = () => {
         return;
       }
 
-      // Proceed to Welcome Screen (Image 2)
       setStep('welcome');
     } catch (err: any) {
       setFormError(err.response?.data?.error || 'Validation error. Please verify your details.');
@@ -227,7 +349,7 @@ export const PlacementTestPage: React.FC = () => {
     setWrongCount(0);
     setSubmitError(null);
     setStoppedEarlyModal(false);
-    setTimeLeft(20 * 60);
+    setTimeLeft(durationMinutes * 60);
   };
 
   // Step 3: Handle Answer Option Selection & Next
@@ -253,6 +375,7 @@ export const PlacementTestPage: React.FC = () => {
     let nextWrongCount = wrongCount;
     try {
       const checkRes = await api.post('/placement-test/check-answer', {
+        assessmentId: selectedAssessment?.id,
         questionId: currentQ.id,
         orderNumber: currentQ.orderNumber,
         selectedOption,
@@ -263,7 +386,6 @@ export const PlacementTestPage: React.FC = () => {
       }
     } catch (err) {
       console.error('Check answer failed:', err);
-      // If check-answer fails transiently, count DONT_KNOW as mistake and continue
       if (selectedOption === 'DONT_KNOW') {
         nextWrongCount = wrongCount + 1;
         setWrongCount(nextWrongCount);
@@ -272,8 +394,8 @@ export const PlacementTestPage: React.FC = () => {
       setCheckingAnswer(false);
     }
 
-    // Stop immediately when 4 mistakes are reached
-    if (nextWrongCount >= 4) {
+    // Stop immediately when maxMistakes are reached
+    if (nextWrongCount >= maxMistakes) {
       await submitFinalTest(newAnswers, true);
       return;
     }
@@ -283,7 +405,6 @@ export const PlacementTestPage: React.FC = () => {
       setCurrentIndex((prev) => prev + 1);
       setSelectedOption(null);
     } else {
-      // Completed all 36 questions!
       await submitFinalTest(newAnswers, false);
     }
   };
@@ -292,18 +413,22 @@ export const PlacementTestPage: React.FC = () => {
     submitFinalTest(answersRef.current, false);
   };
 
-  const submitFinalTest = async (collectedAnswers: typeof answers, stoppedByMistakes = false) => {
+  const submitFinalTest = async (
+    collectedAnswers: typeof answers,
+    stoppedByMistakes = false
+  ) => {
     setSubmitting(true);
     setSubmitError(null);
     setLastSubmittedAnswers(collectedAnswers);
     try {
       const res = await api.post('/placement-test/submit', {
+        assessmentId: selectedAssessment?.id,
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         email: email.trim(),
         phone: phone.trim(),
         nativeLanguage: lang,
-        timeSpentSeconds: Math.max(0, 20 * 60 - timeLeft),
+        timeSpentSeconds: Math.max(0, durationMinutes * 60 - timeLeft),
         answers: collectedAnswers,
       });
 
@@ -312,7 +437,6 @@ export const PlacementTestPage: React.FC = () => {
       if (stoppedByMistakes || res.data?.stoppedEarly) {
         setStoppedEarlyModal(true);
       } else {
-        // Trigger Celebration Confetti
         confetti({
           particleCount: 120,
           spread: 80,
@@ -331,13 +455,52 @@ export const PlacementTestPage: React.FC = () => {
     }
   };
 
-  // Translations Map
+  const targetLangDisplay = getTargetLangDisplay(examTargetLang, lang);
+  const activeAssessmentTitle = getAssessmentTitle(selectedAssessment, lang);
+
+  // Exam UI chrome strictly in the target language being tested
+  const examChrome =
+    examTargetLang === 'he'
+      ? {
+          headerTitle: `Engrew Academy • ${selectedAssessment?.titleHe || selectedAssessment?.title || 'מבחן רמה בעברית'}`,
+          questionOf: `שאלה ${currentIndex + 1} מתוך ${questions.length}`,
+          mistakesLabel: `טעויות: ${wrongCount} / ${maxMistakes}`,
+          dontKnow: 'אינני יודע / לא בטוח',
+          next: 'השאלה הבאה',
+          finish: 'סיום והגשת המבחן',
+          checking: 'בודק...',
+          submitting: 'שולח...',
+        }
+      : examTargetLang === 'ar'
+      ? {
+          headerTitle: `Engrew Academy • ${selectedAssessment?.titleAr || selectedAssessment?.title || 'اختبار تحديد المستوى'}`,
+          questionOf: `السؤال ${currentIndex + 1} من ${questions.length}`,
+          mistakesLabel: `الأخطاء: ${wrongCount} / ${maxMistakes}`,
+          dontKnow: 'لا أعرف',
+          next: 'السؤال التالي',
+          finish: 'إنهاء وتسليم الاختبار',
+          checking: 'جاري التحقق...',
+          submitting: 'جاري الإرسال...',
+        }
+      : {
+          headerTitle: `Engrew Academy • ${selectedAssessment?.title || 'English Placement Test'}`,
+          questionOf: `Question ${currentIndex + 1} of ${questions.length}`,
+          mistakesLabel: `Mistakes: ${wrongCount} / ${maxMistakes}`,
+          dontKnow: "I don't know",
+          next: 'Next Question',
+          finish: 'Finish & Submit Test',
+          checking: 'Checking...',
+          submitting: 'Submitting...',
+        };
+
+  // UI Translations Map (for Step 1, Step 2, Step 4)
   const t = {
     he: {
-      navTitle: 'מבחן רמה באנגלית • Engrew Academy',
+      pickerTitle: 'באיזו שפה תרצה לבדוק את הרמה שלך?',
+      pickerSubtitle: 'בחר את מבחן הרמה המתאים לשפה שאתה רוצה ללמוד — השאלות יופיעו בשפת היעד בלבד.',
       instructionsTitle: 'הוראות למבחן:',
       instructions: [
-        'ענו על כל השאלות: בסך הכל ישנן 36 שאלות, שבהן יש לבחור תשובה אחת בלבד.',
+        `ענו על כל השאלות: בסך הכל ישנן ${totalQuestionCount} שאלות, שבהן יש לבחור תשובה אחת בלבד.`,
         'היו כנים: כדי להפיק את המרב מהמבחן, הקפידו שהתשובות שלכם ישקפו את המציאות. אם אינכם יודעים את התשובה, בחרו באפשרות "אינני יודע". איש אינו שופט אתכם!',
         'קראו את השאלות בעיון: אל תמהרו בקריאת השאלות, וודאו שאתם מבינים אותן היטב לפני שאתם עונים.',
         'בדקו את התוצאות: לאחר סיום המבחן, תקבלו הערכה משוערת של הרמה הנוכחית שלכם.',
@@ -345,8 +508,8 @@ export const PlacementTestPage: React.FC = () => {
       highlights: {
         noFees: 'בלי תשלום',
         results: 'התוצאות מיידיות',
-        questions: '36 שאלות',
-        time: '20 דקות',
+        questions: `${totalQuestionCount} שאלות`,
+        time: `${durationMinutes} דקות`,
       },
       form: {
         title: 'פרטים אישיים לפני תחילת המבחן',
@@ -359,28 +522,18 @@ export const PlacementTestPage: React.FC = () => {
         checking: 'בודק זכאות...',
       },
       welcome: {
-        quote: 'ברוכים הבאים למבחן הרמה באנגלית!',
-        subtitle: 'מבחן זה בוחן את הידע שלכם בדקדוק אנגלי.',
+        quote: `ברוכים הבאים ל${activeAssessmentTitle}!`,
+        subtitle: `מבחן זה בוחן את הידע שלך ב${targetLangDisplay.name}.`,
         levelNote: 'השאלות מתחילות ברמה בסיסית (A1) והופכות לקשות יותר בהדרגה.',
-        b1: 'ענו על כל השאלות.',
-        b2: 'המבחן מסתיים לאחר 4 תשובות שגויות.',
-        b3: 'אם אינכם יודעים את התשובה, בחרו באפשרות "I don\'t know."',
+        b1: `ענו על כל ${totalQuestionCount} השאלות.`,
+        b2: `המבחן מסתיים אוטומטית לאחר ${maxMistakes} תשובות שגויות.`,
+        b3: 'השאלות והתשובות יוצגו בשפת היעד בלבד ללא תרגום.',
         letsStart: 'בואו נתחיל!',
-      },
-      exam: {
-        questionOf: 'שאלה',
-        of: 'מתוך',
-        dontKnow: "אינני יודע / I don't know",
-        next: 'השאלה הבאה',
-        finish: 'סיום והגשת המבחן',
-        levelBadge: 'רמת קושי:',
-        timeRemaining: 'זמן נותר:',
       },
       result: {
         congrats: 'כל הכבוד! סיימת את מבחן הרמה',
-        evaluatedLevel: 'רמת האנגלית המשוערת שלך:',
-        scoreLabel: 'ציון:',
-        correctAnswers: 'תשובות נכונות מתוך 36',
+        evaluatedLevel: `רמת ה${targetLangDisplay.name} המשוערת שלך:`,
+        correctAnswers: `תשובות נכונות מתוך ${examResult?.totalQuestions || totalQuestionCount}`,
         printTitle: 'תעודת רמה רשמית CEFR',
         printDesc: 'הדפס או שמור כ-PDF את תעודת ההערכה הרשמית שלך המעוצבת לפי תקן CEFR האירופי.',
         printBtn: 'הדפסת תעודת הרמה (PDF)',
@@ -388,10 +541,12 @@ export const PlacementTestPage: React.FC = () => {
       },
     },
     en: {
-      navTitle: 'English Placement Test • Engrew Academy',
+      pickerTitle: 'Which language would you like to take the placement test for?',
+      pickerSubtitle:
+        'Select the language you want to learn — all exam questions are presented strictly in that target language.',
       instructionsTitle: 'Test instructions:',
       instructions: [
-        'Answer all questions: There are 36 single-select questions in total.',
+        `Answer all questions: There are ${totalQuestionCount} single-select questions in total.`,
         "Be honest: To get the most out of the test, make sure your answers are real. If you don't know the answer, select “I don't know”. No one is judging you!",
         "Read questions carefully: Don't rush when you read the questions and make sure you understand them before answering.",
         "Check your results: After the test, you'll get an approximate evaluation of your current level.",
@@ -399,8 +554,8 @@ export const PlacementTestPage: React.FC = () => {
       highlights: {
         noFees: 'No fees',
         results: 'Immediate results',
-        questions: '36 questions',
-        time: '20 minutes',
+        questions: `${totalQuestionCount} questions`,
+        time: `${durationMinutes} minutes`,
       },
       form: {
         title: 'Candidate Information Before Starting',
@@ -413,39 +568,33 @@ export const PlacementTestPage: React.FC = () => {
         checking: 'Verifying eligibility...',
       },
       welcome: {
-        quote: 'Welcome to the Placement Test!',
-        subtitle: 'This test evaluates your knowledge on English grammar.',
-        levelNote: 'The questions start at Elementary (A1) level and become gradually more difficult.',
-        b1: 'Answer all the questions.',
-        b2: 'The test stops after 4 wrong answers.',
-        b3: 'If you don\'t know the answer, choose "I don\'t know."',
+        quote: `Welcome to the ${activeAssessmentTitle}!`,
+        subtitle: `This test evaluates your knowledge of ${targetLangDisplay.name}.`,
+        levelNote:
+          'The questions start at Elementary (A1) level and become gradually more difficult.',
+        b1: `Answer all ${totalQuestionCount} questions.`,
+        b2: `The test stops automatically after ${maxMistakes} wrong answers.`,
+        b3: `All questions and options appear strictly in ${targetLangDisplay.name} with no translations.`,
         letsStart: "Let's start!",
-      },
-      exam: {
-        questionOf: 'Question',
-        of: 'of',
-        dontKnow: "I don't know",
-        next: 'Next Question',
-        finish: 'Finish & Submit Test',
-        levelBadge: 'Difficulty:',
-        timeRemaining: 'Time Left:',
       },
       result: {
         congrats: 'Congratulations! You have completed the test',
-        evaluatedLevel: 'Your Evaluated English Level:',
-        scoreLabel: 'Score:',
-        correctAnswers: 'correct answers out of 36',
-        printTitle: 'Official CEFR English Certificate',
-        printDesc: 'Print or save as PDF your verified certificate formatted according to the CEFR standard.',
+        evaluatedLevel: `Your Evaluated ${targetLangDisplay.name} Level:`,
+        correctAnswers: `correct answers out of ${examResult?.totalQuestions || totalQuestionCount}`,
+        printTitle: 'Official CEFR Placement Certificate',
+        printDesc:
+          'Print or save as PDF your verified certificate formatted according to the CEFR standard.',
         printBtn: 'Print Your Level (PDF Certificate)',
         downloadBtn: 'Download Certificate (HTML/PDF)',
       },
     },
     ar: {
-      navTitle: 'اختبار تحديد مستوى اللغة الإنجليزية • أكاديمية إنجرو',
+      pickerTitle: 'أي لغة ترغب في تحديد مستواك فيها؟',
+      pickerSubtitle:
+        'اختر اختبار اللغة التي ترغب في تعلمها — ستظهر جميع أسئلة الاختبار بلغة الاختبار فقط دون ترجمة.',
       instructionsTitle: 'تعليمات الاختبار:',
       instructions: [
-        'أجب عن جميع الأسئلة: يتكون الاختبار من 36 سؤالاً، ولكل سؤال إجابة واحدة صحيحة.',
+        `أجب عن جميع الأسئلة: يتكون الاختبار من ${totalQuestionCount} سؤالاً، ولكل سؤال إجابة واحدة صحيحة.`,
         'كن صادقاً: للحصول على أدق تقييم ممكن، تأكد من أن إجاباتك تعبر عن واقعك. إذا كنت لا تعرف الإجابة، فاختر "لا أعرف". لا أحد يقيّمك أو يحكم عليك!',
         'اقرأ الأسئلة بعناية: لا تتسرع في قراءة الأسئلة، وتأكد من فهمها جيداً قبل تقديم إجابتك.',
         'اطلع على نتائجك: بعد الانتهاء من الاختبار، ستحصل على تقييم تقريبي لمستواك الحالي.',
@@ -453,8 +602,8 @@ export const PlacementTestPage: React.FC = () => {
       highlights: {
         noFees: 'بدون أي رسوم',
         results: 'نتائج فورية',
-        questions: '36 سؤالاً',
-        time: '20 دقيقة',
+        questions: `${totalQuestionCount} سؤالاً`,
+        time: `${durationMinutes} دقيقة`,
       },
       form: {
         title: 'البيانات الشخصية قبل بدء الاختبار',
@@ -467,28 +616,18 @@ export const PlacementTestPage: React.FC = () => {
         checking: 'جاري التحقق...',
       },
       welcome: {
-        quote: 'مرحباً بك في اختبار تحديد مستوى اللغة الإنجليزية!',
-        subtitle: 'يقيم هذا الاختبار معرفتك في قواعد اللغة الإنجليزية.',
+        quote: `مرحباً بك في ${activeAssessmentTitle}!`,
+        subtitle: `يقيم هذا الاختبار مستواك في ${targetLangDisplay.name}.`,
         levelNote: 'تبدأ الأسئلة من المستوى التأسيسي (A1) وتزداد صعوبة بالتدريج.',
-        b1: 'أجب عن جميع الأسئلة.',
-        b2: 'ينتهي الاختبار تلقائياً بعد 4 إجابات خاطئة.',
-        b3: 'إذا كنت لا تعرف الإجابة، اختر "I don\'t know".',
+        b1: `أجب عن جميع الأسئلة (${totalQuestionCount} سؤالاً).`,
+        b2: `ينتهي الاختبار تلقائياً بعد ${maxMistakes} إجابات خاطئة.`,
+        b3: `تظهر جميع الأسئلة والخيارات بلغة الاختبار (${targetLangDisplay.name}) فقط دون ترجمة.`,
         letsStart: 'لنبدأ الآن!',
-      },
-      exam: {
-        questionOf: 'السؤال',
-        of: 'من',
-        dontKnow: "لا أعرف / I don't know",
-        next: 'السؤال التالي',
-        finish: 'إنهاء وتسليم الاختبار',
-        levelBadge: 'مستوى الصعوبة:',
-        timeRemaining: 'الوقت المتبقي:',
       },
       result: {
         congrats: 'أحسنت! لقد أكملت اختبار تحديد المستوى بنجاح',
-        evaluatedLevel: 'مستواك المقدر في اللغة الإنجليزية:',
-        scoreLabel: 'النتيجة:',
-        correctAnswers: 'إجابة صحيحة من أصل 36',
+        evaluatedLevel: `مستواك المقدر في ${targetLangDisplay.name}:`,
+        correctAnswers: `إجابة صحيحة من أصل ${examResult?.totalQuestions || totalQuestionCount}`,
         printTitle: 'شهادة المستوى الرسمية معيار CEFR',
         printDesc: 'اطبع أو احفظ بصيغة PDF شهادتك المعتمدة المصممة وفق المعايير الأوروبية للغات.',
         printBtn: 'طباعة شهادة مستواك (PDF)',
@@ -499,22 +638,26 @@ export const PlacementTestPage: React.FC = () => {
 
   return (
     <div
-      className={`min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans ${effectiveIsRTL ? 'rtl' : 'ltr'}`}
+      className={`min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans ${
+        effectiveIsRTL ? 'rtl' : 'ltr'
+      }`}
       dir={effectiveIsRTL ? 'rtl' : 'ltr'}
     >
       {/* Top Header Navigation */}
       <header className="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 lg:px-8 py-3 flex items-center justify-center shadow-xs">
         {isExamActive ? (
-          <div className="flex items-center gap-2 font-bold text-xs sm:text-sm text-slate-700 dark:text-slate-200" dir="ltr">
+          <div
+            className="flex items-center gap-2 font-bold text-xs sm:text-sm text-slate-700 dark:text-slate-200"
+            dir={examIsRTL ? 'rtl' : 'ltr'}
+          >
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Engrew Academy • English Placement Test</span>
+            <span>{examChrome.headerTitle}</span>
           </div>
         ) : (
-          /* Native Language Selector Switcher */
           <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
             <button
               onClick={() => handleLangChange('he')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 lang === 'he'
                   ? 'bg-white dark:bg-slate-900 text-teal-600 dark:text-teal-400 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -525,7 +668,7 @@ export const PlacementTestPage: React.FC = () => {
             </button>
             <button
               onClick={() => handleLangChange('ar')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 lang === 'ar'
                   ? 'bg-white dark:bg-slate-900 text-teal-600 dark:text-teal-400 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -536,7 +679,7 @@ export const PlacementTestPage: React.FC = () => {
             </button>
             <button
               onClick={() => handleLangChange('en')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 lang === 'en'
                   ? 'bg-white dark:bg-slate-900 text-teal-600 dark:text-teal-400 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -552,11 +695,85 @@ export const PlacementTestPage: React.FC = () => {
       {/* Main Container */}
       <main className="max-w-4xl mx-auto px-4 py-8 lg:py-12">
         {/* ========================================================================= */}
-        {/* STEP 1: INSTRUCTIONS & CANDIDATE REGISTRATION FORM                        */}
+        {/* STEP 1: ASSESSMENT LANGUAGE PICKER + INSTRUCTIONS + REGISTRATION FORM     */}
         {/* ========================================================================= */}
         {step === 'instructions' && (
           <div className="space-y-8 animate-in fade-in duration-300">
-            {/* Header Title */}
+            {/* Language / Assessment Selector */}
+            {assessments.length > 0 && (
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 lg:p-7 shadow-sm space-y-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-teal-600 dark:text-teal-400">
+                    <Globe className="w-5 h-5" />
+                    <h1 className="text-lg lg:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+                      {t.pickerTitle}
+                    </h1>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                    {t.pickerSubtitle}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {assessments.map((a) => {
+                    const isSelected = selectedAssessment?.id === a.id;
+                    const langInfo = getTargetLangDisplay(a.targetLanguage, lang);
+                    const title = getAssessmentTitle(a, lang);
+                    const desc = getAssessmentDesc(a, lang);
+
+                    return (
+                      <button
+                        key={a.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedAssessmentId(a.id);
+                          setFormError(null);
+                        }}
+                        className={`p-4 rounded-2xl border-2 text-start transition-all flex items-start justify-between gap-3 cursor-pointer ${
+                          isSelected
+                            ? 'bg-teal-50/70 dark:bg-teal-950/40 border-teal-500 ring-2 ring-teal-500/20 shadow-sm'
+                            : 'bg-slate-50/50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 hover:border-teal-300 dark:hover:border-teal-700'
+                        }`}
+                      >
+                        <div className="space-y-1.5 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-2xl leading-none">{langInfo.flag}</span>
+                            <span className="text-base font-extrabold text-slate-900 dark:text-white truncate">
+                              {title}
+                            </span>
+                          </div>
+                          {desc && (
+                            <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
+                              {desc}
+                            </p>
+                          )}
+                          <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                            <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                              {a.questionCount} Qs
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                              {a.durationMinutes} min
+                            </span>
+                          </div>
+                        </div>
+
+                        <div
+                          className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all ${
+                            isSelected
+                              ? 'bg-teal-600 border-teal-600 text-white'
+                              : 'border-slate-300 dark:border-slate-600'
+                          }`}
+                        >
+                          {isSelected && <CheckCircle2 className="w-4 h-4" />}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Header Title & Instructions */}
             <div className="space-y-3">
               <h2 className="text-2xl lg:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                 {t.instructionsTitle}
@@ -573,7 +790,7 @@ export const PlacementTestPage: React.FC = () => {
               </div>
             </div>
 
-            {/* 4 Feature Badges (Matching User's Uploaded Image 1) */}
+            {/* 4 Feature Badges */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 py-4 border-y border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-3 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs">
                 <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
@@ -734,15 +951,21 @@ export const PlacementTestPage: React.FC = () => {
                 <div className="pt-2">
                   <button
                     type="submit"
-                    disabled={checkingEligibility}
-                    className="w-full py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-sm shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
+                    disabled={checkingEligibility || loadingQuestions}
+                    className="w-full py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-sm shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                   >
                     {checkingEligibility ? (
                       <span>{t.form.checking}</span>
                     ) : (
                       <>
-                        <span>{t.form.startBtn}</span>
-                        {isRTL ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
+                        <span>
+                          {t.form.startBtn} ({targetLangDisplay.flag} {targetLangDisplay.name})
+                        </span>
+                        {isRTL ? (
+                          <ArrowLeft className="w-4 h-4" />
+                        ) : (
+                          <ArrowRight className="w-4 h-4" />
+                        )}
                       </>
                     )}
                   </button>
@@ -753,16 +976,19 @@ export const PlacementTestPage: React.FC = () => {
         )}
 
         {/* ========================================================================= */}
-        {/* STEP 2: WELCOME SCREEN (Matching User's Uploaded Image 2)                 */}
+        {/* STEP 2: WELCOME SCREEN                                                    */}
         {/* ========================================================================= */}
         {step === 'welcome' && (
           <div className="max-w-2xl mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 lg:p-12 shadow-md space-y-8 animate-in zoom-in-95 duration-300">
-            {/* Opening quotation mark */}
             <div className="text-4xl lg:text-5xl font-serif text-slate-400 dark:text-slate-600 leading-none select-none">
               &ldquo;
             </div>
 
             <div className="space-y-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-xs font-extrabold border border-teal-200 dark:border-teal-800">
+                <span>{targetLangDisplay.flag}</span>
+                <span>{activeAssessmentTitle}</span>
+              </div>
               <h2 className="text-2xl lg:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                 {t.welcome.quote}
               </h2>
@@ -771,9 +997,7 @@ export const PlacementTestPage: React.FC = () => {
               </p>
             </div>
 
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              {t.welcome.levelNote}
-            </p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t.welcome.levelNote}</p>
 
             <div className="space-y-3 py-2 text-sm text-slate-700 dark:text-slate-300">
               <div className="flex items-center gap-3">
@@ -785,16 +1009,15 @@ export const PlacementTestPage: React.FC = () => {
                 <span className="font-semibold">{t.welcome.b2}</span>
               </div>
               <div className="flex items-center gap-3">
-                <span className="text-base">🤷🏽</span>
+                <span className="text-base">🔒</span>
                 <span className="font-semibold">{t.welcome.b3}</span>
               </div>
             </div>
 
-            {/* Pink Button matching uploaded image */}
             <div className="pt-4">
               <button
                 onClick={handleLaunchExam}
-                className="px-8 py-3.5 rounded-xl bg-[#ff4d88] hover:bg-[#ff3377] active:scale-98 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all"
+                className="px-8 py-3.5 rounded-xl bg-[#ff4d88] hover:bg-[#ff3377] active:scale-98 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all cursor-pointer"
               >
                 {t.welcome.letsStart}
               </button>
@@ -803,31 +1026,37 @@ export const PlacementTestPage: React.FC = () => {
         )}
 
         {/* ========================================================================= */}
-        {/* STEP 3: EXAM INTERACTIVE EXPERIENCE (STRICTLY PURE ENGLISH ONLY)           */}
+        {/* STEP 3: EXAM INTERACTIVE EXPERIENCE (STRICTLY PURE TARGET LANGUAGE ONLY)  */}
         {/* ========================================================================= */}
         {step === 'exam' && questions.length > 0 && (
-          <div className="space-y-6 animate-in fade-in duration-200" dir="ltr">
+          <div
+            className="space-y-6 animate-in fade-in duration-200"
+            dir={examIsRTL ? 'rtl' : 'ltr'}
+          >
             {/* Sticky Header with Timer & Progress */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-4" dir="ltr">
+            <div
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-4"
+              dir={examIsRTL ? 'rtl' : 'ltr'}
+            >
               <div className="flex items-center gap-3">
                 <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300">
-                  Question {currentIndex + 1} of {questions.length}
+                  {examChrome.questionOf}
                 </span>
                 <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">
                   CEFR: {questions[currentIndex]?.level || 'A1'}
                 </span>
               </div>
 
-              {/* 20-min Countdown Timer */}
+              {/* Countdown Timer */}
               <div className="flex items-center gap-2 text-sm font-extrabold text-amber-600 dark:text-amber-400 px-3 py-1 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800">
                 <Clock className="w-4 h-4 animate-pulse" />
                 <span className="font-mono">{formatTimer(timeLeft)}</span>
               </div>
 
-              {/* Live Mistakes Counter: X / 4 */}
+              {/* Live Mistakes Counter */}
               <div
                 className={`flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-xl border ${
-                  wrongCount >= 3
+                  wrongCount >= maxMistakes - 1
                     ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300'
                     : wrongCount >= 1
                     ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300'
@@ -835,80 +1064,87 @@ export const PlacementTestPage: React.FC = () => {
                 }`}
               >
                 <ShieldAlert className="w-4 h-4 shrink-0" />
-                <span>Mistakes: {wrongCount} / 4</span>
-                <div className="flex items-center gap-1 ms-1">
-                  {[0, 1, 2, 3].map((idx) => (
-                    <span
-                      key={idx}
-                      className={`w-2 h-2 rounded-full ${
-                        idx < wrongCount
-                          ? 'bg-rose-500'
-                          : 'bg-slate-300 dark:bg-slate-600'
-                      }`}
-                    />
-                  ))}
-                </div>
+                <span>{examChrome.mistakesLabel}</span>
+                {maxMistakes <= 8 && (
+                  <div className="flex items-center gap-1 ms-1">
+                    {Array.from({ length: maxMistakes }).map((_, idx) => (
+                      <span
+                        key={idx}
+                        className={`w-2 h-2 rounded-full ${
+                          idx < wrongCount ? 'bg-rose-500' : 'bg-slate-300 dark:bg-slate-600'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
             {/* Progress Bar */}
-            <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden" dir="ltr">
+            <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-teal-500 to-emerald-500 transition-all duration-300"
                 style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }}
               />
             </div>
 
-            {/* Current Question Card - Pure English Text */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 lg:p-10 shadow-sm space-y-6" dir="ltr">
-              <div className="space-y-1 text-left">
+            {/* Current Question Card - Strictly Target Language Only */}
+            <div
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 lg:p-10 shadow-sm space-y-6"
+              dir={examIsRTL ? 'rtl' : 'ltr'}
+            >
+              <div className={`space-y-1 ${examIsRTL ? 'text-right' : 'text-left'}`}>
                 <span className="text-xs font-bold text-teal-600 dark:text-teal-400 uppercase tracking-wider">
                   #{questions[currentIndex]?.orderNumber}
                 </span>
                 <h3 className="text-xl lg:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug">
-                  {cleanEnglishText(questions[currentIndex]?.questionText)}
+                  {formatExamContent(questions[currentIndex]?.questionText, examTargetLang)}
                 </h3>
               </div>
 
-              {/* 4 Standard Options - Pure English Only */}
+              {/* 4 Standard Options - Strictly Target Language Only */}
               <div className="grid grid-cols-1 gap-3 pt-2">
                 {[
                   {
                     key: 'A' as const,
-                    text: cleanEnglishText(questions[currentIndex]?.optionA),
+                    text: formatExamContent(questions[currentIndex]?.optionA, examTargetLang),
                   },
                   {
                     key: 'B' as const,
-                    text: cleanEnglishText(questions[currentIndex]?.optionB),
+                    text: formatExamContent(questions[currentIndex]?.optionB, examTargetLang),
                   },
                   {
                     key: 'C' as const,
-                    text: cleanEnglishText(questions[currentIndex]?.optionC),
+                    text: formatExamContent(questions[currentIndex]?.optionC, examTargetLang),
                   },
                   {
                     key: 'D' as const,
-                    text: cleanEnglishText(questions[currentIndex]?.optionD),
+                    text: formatExamContent(questions[currentIndex]?.optionD, examTargetLang),
                   },
                 ].map(({ key, text }) => (
                   <button
                     key={key}
                     type="button"
                     onClick={() => handleAnswerQuestion(key)}
-                    className={`w-full p-4 rounded-2xl text-left font-semibold text-sm border transition-all flex items-center justify-between cursor-pointer ${
+                    className={`w-full p-4 rounded-2xl font-semibold text-sm border transition-all flex items-center justify-between cursor-pointer ${
+                      examIsRTL ? 'text-right' : 'text-left'
+                    } ${
                       selectedOption === key
                         ? 'bg-teal-50 dark:bg-teal-950/50 border-teal-500 text-teal-900 dark:text-teal-100 ring-2 ring-teal-500/30'
                         : 'bg-slate-50/50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <span className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
-                        selectedOption === key
-                          ? 'bg-teal-600 text-white'
-                          : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
-                      }`}>
+                      <span
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
+                          selectedOption === key
+                            ? 'bg-teal-600 text-white'
+                            : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
                         {key}
                       </span>
-                      <span className="text-left font-medium">{text}</span>
+                      <span className="font-medium">{text}</span>
                     </div>
                     {selectedOption === key && (
                       <CheckCircle2 className="w-5 h-5 text-teal-600 dark:text-teal-400 shrink-0" />
@@ -922,7 +1158,9 @@ export const PlacementTestPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleAnswerQuestion('DONT_KNOW')}
-                  className={`w-full p-3.5 rounded-2xl text-left font-semibold text-xs border transition-all flex items-center justify-between cursor-pointer ${
+                  className={`w-full p-3.5 rounded-2xl font-semibold text-xs border transition-all flex items-center justify-between cursor-pointer ${
+                    examIsRTL ? 'text-right' : 'text-left'
+                  } ${
                     selectedOption === 'DONT_KNOW'
                       ? 'bg-purple-50 dark:bg-purple-950/40 border-purple-500 text-purple-900 dark:text-purple-200 ring-2 ring-purple-500/30'
                       : 'bg-slate-50 dark:bg-slate-800/30 border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -930,7 +1168,7 @@ export const PlacementTestPage: React.FC = () => {
                 >
                   <div className="flex items-center gap-2.5">
                     <span className="text-base">🤷🏽</span>
-                    <span>I don't know</span>
+                    <span>{examChrome.dontKnow}</span>
                   </div>
                   {selectedOption === 'DONT_KNOW' && (
                     <CheckCircle2 className="w-4 h-4 text-purple-600 dark:text-purple-400" />
@@ -955,18 +1193,22 @@ export const PlacementTestPage: React.FC = () => {
                   }`}
                 >
                   {submitting ? (
-                    <span>Submitting...</span>
+                    <span>{examChrome.submitting}</span>
                   ) : checkingAnswer ? (
-                    <span>Checking...</span>
+                    <span>{examChrome.checking}</span>
                   ) : currentIndex + 1 === questions.length ? (
                     <>
-                      <span>Finish & Submit Test</span>
+                      <span>{examChrome.finish}</span>
                       <CheckCircle2 className="w-4 h-4" />
                     </>
                   ) : (
                     <>
-                      <span>Next Question</span>
-                      <ArrowRight className="w-4 h-4" />
+                      <span>{examChrome.next}</span>
+                      {examIsRTL ? (
+                        <ArrowLeft className="w-4 h-4" />
+                      ) : (
+                        <ArrowRight className="w-4 h-4" />
+                      )}
                     </>
                   )}
                 </button>
@@ -989,18 +1231,18 @@ export const PlacementTestPage: React.FC = () => {
               </div>
 
               <div className="space-y-2">
-                <span className="text-xs font-bold text-teal-600 dark:text-teal-400 uppercase tracking-widest">
-                  Engrew Verified Placement Test
+                <span className="text-xs font-bold text-teal-600 dark:text-teal-400 uppercase tracking-widest block">
+                  {targetLangDisplay.flag} {activeAssessmentTitle} • Engrew Verified
                 </span>
                 {examResult.stoppedEarly && (
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 text-xs font-bold mx-auto">
                     <ShieldAlert className="w-3.5 h-3.5" />
                     <span>
                       {lang === 'he'
-                        ? 'המבחן נעצר לאחר 4 טעויות — הרמה שלך נקבעה לפי השאלות שענית'
+                        ? `המבחן נעצר לאחר ${maxMistakes} טעויות — הרמה שלך נקבעה לפי השאלות שענית`
                         : lang === 'ar'
-                        ? 'توقف الاختبار عند الوصول إلى 4 أخطاء — تم تحديد مستواك بناءً على إجاباتك'
-                        : 'Exam stopped at 4 mistakes limit — your CEFR level was determined from your answers'}
+                        ? `توقف الاختبار عند الوصول إلى ${maxMistakes} أخطاء — تم تحديد مستواك بناءً على إجاباتك`
+                        : `Exam stopped at ${maxMistakes} mistakes limit — your CEFR level was determined from your answers`}
                     </span>
                   </div>
                 )}
@@ -1036,7 +1278,10 @@ export const PlacementTestPage: React.FC = () => {
                 <div className="h-8 w-px bg-slate-200 dark:bg-slate-700" />
                 <div>
                   <span className="block text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
-                    {Math.round((examResult.score / examResult.totalQuestions) * 100)}%
+                    {examResult.totalQuestions > 0
+                      ? Math.round((examResult.score / examResult.totalQuestions) * 100)
+                      : 0}
+                    %
                   </span>
                   <span className="text-xs text-slate-500 dark:text-slate-400">
                     Accuracy Rate
@@ -1097,8 +1342,9 @@ export const PlacementTestPage: React.FC = () => {
                         phone: phone.trim(),
                         evaluatedLevel: examResult.evaluatedLevel,
                         score: examResult.score,
-                        totalQuestions: examResult.totalQuestions || 36,
-                        timeSpentSeconds: examResult.timeSpentSeconds || 20 * 60 - timeLeft,
+                        totalQuestions: examResult.totalQuestions || totalQuestionCount,
+                        timeSpentSeconds:
+                          examResult.timeSpentSeconds || durationMinutes * 60 - timeLeft,
                         submissionId: examResult.submissionId,
                         issuedAt: examResult.createdAt || new Date(),
                       },
@@ -1121,8 +1367,9 @@ export const PlacementTestPage: React.FC = () => {
                         phone: phone.trim(),
                         evaluatedLevel: examResult.evaluatedLevel,
                         score: examResult.score,
-                        totalQuestions: examResult.totalQuestions || 36,
-                        timeSpentSeconds: examResult.timeSpentSeconds || 20 * 60 - timeLeft,
+                        totalQuestions: examResult.totalQuestions || totalQuestionCount,
+                        timeSpentSeconds:
+                          examResult.timeSpentSeconds || durationMinutes * 60 - timeLeft,
                         submissionId: examResult.submissionId,
                         issuedAt: examResult.createdAt || new Date(),
                       },
@@ -1140,7 +1387,7 @@ export const PlacementTestPage: React.FC = () => {
         )}
       </main>
 
-      {/* 4-Mistakes Exam Stopped Popup Modal */}
+      {/* Max-Mistakes Exam Stopped Popup Modal */}
       {stoppedEarlyModal && examResult && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-amber-300 dark:border-amber-700 space-y-5 text-center animate-in zoom-in-95 duration-200">
@@ -1151,23 +1398,27 @@ export const PlacementTestPage: React.FC = () => {
             <div className="space-y-2">
               <h3 className="text-xl font-black text-slate-900 dark:text-white">
                 {lang === 'he'
-                  ? 'המבחן הסתיים (4 טעויות)'
+                  ? `המבחן הסתיים (${maxMistakes} טעויות)`
                   : lang === 'ar'
-                  ? 'توقف الاختبار (تم الوصول إلى 4 أخطاء)'
-                  : 'Exam Stopped (4 Mistakes Limit Reached)'}
+                  ? `توقف الاختبار (تم الوصول إلى ${maxMistakes} أخطاء)`
+                  : `Exam Stopped (${maxMistakes} Mistakes Limit Reached)`}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                 {lang === 'he'
-                  ? 'המבחן נעצר אוטומטית לאחר 4 תשובות שגויות כדי לקבוע את רמתך המדויקת.'
+                  ? `המבחן נעצר אוטומטית לאחר ${maxMistakes} תשובות שגויות כדי לקבוע את רמתך המדויקת.`
                   : lang === 'ar'
-                  ? 'توقف الاختبار تلقائياً بعد 4 إجابات خاطئة لتحديد مستواك الدقيق في اللغة الإنجليزية.'
-                  : 'The placement test automatically stopped after 4 wrong answers to pinpoint your accurate English level.'}
+                  ? `توقف الاختبار تلقائياً بعد ${maxMistakes} إجابات خاطئة لتحديد مستواك الدقيق في ${targetLangDisplay.name}.`
+                  : `The placement test automatically stopped after ${maxMistakes} wrong answers to pinpoint your accurate ${targetLangDisplay.name} level.`}
               </p>
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
               <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                {lang === 'he' ? 'הרמה שהושגה' : lang === 'ar' ? 'المستوى الذي تم الوصول إليه' : 'CEFR Level Reached'}
+                {lang === 'he'
+                  ? 'הרמה שהושגה'
+                  : lang === 'ar'
+                  ? 'المستوى الذي تم الوصول إليه'
+                  : 'CEFR Level Reached'}
               </p>
               <div className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 text-white text-2xl font-black shadow-md">
                 <Award className="w-5 h-5 text-yellow-300" />
@@ -1197,7 +1448,7 @@ export const PlacementTestPage: React.FC = () => {
         </div>
       )}
 
-      {/* Custom Submission Error Modal with Retry (never browser alert) */}
+      {/* Custom Submission Error Modal with Retry */}
       {submitError && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-300 dark:border-rose-800 space-y-5 text-center animate-in zoom-in-95 duration-200">
@@ -1230,11 +1481,13 @@ export const PlacementTestPage: React.FC = () => {
               <button
                 type="button"
                 disabled={submitting}
-                onClick={() => submitFinalTest(lastSubmittedAnswers, wrongCount >= 4)}
+                onClick={() => submitFinalTest(lastSubmittedAnswers, wrongCount >= maxMistakes)}
                 className="flex-1 py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold transition shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>{lang === 'he' ? 'נסה שוב' : lang === 'ar' ? 'إعادة المحاولة' : 'Retry Submit'}</span>
+                <span>
+                  {lang === 'he' ? 'נסה שוב' : lang === 'ar' ? 'إعادة المحاولة' : 'Retry Submit'}
+                </span>
               </button>
             </div>
           </div>
