@@ -35,6 +35,9 @@ import {
   Radio,
   FileCheck2,
   ShoppingBag,
+  Gift,
+  BookOpen,
+  Video,
 } from 'lucide-react';
 import { PageHeaderBanner } from '../common/PageHeaderBanner';
 
@@ -49,6 +52,14 @@ const getGroupIcon = (group: string) => {
       return Users;
     case 'lessons':
       return Calendar;
+    case 'freetrials':
+      return Gift;
+    case 'placementtest':
+      return Award;
+    case 'homework':
+      return BookOpen;
+    case 'content':
+      return Video;
     case 'packages':
       return Layers;
     case 'payments':
@@ -84,10 +95,10 @@ const getGroupIcon = (group: string) => {
 const DOMAIN_GROUPS = [
   { id: 'all', labelEn: 'All Actions', labelHe: 'כל הפעולות', groups: [] },
   { id: 'users', labelEn: 'Users & Academics', labelHe: 'משתמשים ותלמידים', groups: ['Users', 'Students', 'Teachers'] },
-  { id: 'lessons', labelEn: 'Lessons & Calendar', labelHe: 'שיעורים ויומנים', groups: ['Lessons'] },
+  { id: 'lessons', labelEn: 'Lessons & Free Trials', labelHe: 'שיעורים וניסיון חינם', groups: ['Lessons', 'FreeTrials'] },
   { id: 'finance', labelEn: 'Finance & Bundles', labelHe: 'כספים וחבילות', groups: ['Packages', 'Payments'] },
-  { id: 'academic', labelEn: 'Curriculum & Exams', labelHe: 'מסלולים ומבחנים', groups: ['Curriculum', 'Exams'] },
-  { id: 'engagement', labelEn: 'Engagement & Alerts', labelHe: 'משובים והתראות', groups: ['Rewards', 'Store', 'Reviews', 'Surveys', 'Notifications'] },
+  { id: 'academic', labelEn: 'Curriculum, Exams & Homework', labelHe: 'מסלולים, מבחנים ושיעורי בית', groups: ['Curriculum', 'Exams', 'PlacementTest', 'Homework', 'Content'] },
+  { id: 'engagement', labelEn: 'Engagement & Alerts', labelHe: 'משובים והתראות', groups: ['Rewards', 'Store', 'Games', 'Reviews', 'Surveys', 'Notifications'] },
   { id: 'security', labelEn: 'Security & Matrix', labelHe: 'אבטחה ומערכת', groups: ['Security', 'Roles', 'Settings'] },
 ];
 
@@ -550,6 +561,98 @@ const PERMISSION_CATALOG: Record<string, PermissionMeta> = {
     descEn: 'Audit all student coin earnings, redemptions, and admin adjustments',
     descHe: 'צפייה ובקרה על כל צבירות, מימושי והתאמות המטבעות במערכת',
   },
+
+  // Free Trials
+  'free_trials:view': {
+    titleEn: 'View Free Trial Pipeline',
+    titleHe: 'צפייה בשיעורי ניסיון חינם',
+    descEn: 'View all booked free trial lessons, prospect details, and conversion KPIs',
+    descHe: 'צפייה בכל שיעורי הניסיון שנקבעו, פרטי מועמדים ומדדי המרה',
+  },
+  'free_trials:create': {
+    titleEn: 'Book Free Trial Lessons',
+    titleHe: 'קביעת שיעורי ניסיון חינם',
+    descEn: 'Create new complimentary trial bookings for leads or existing students',
+    descHe: 'יצירת שיעור ניסיון חינמי חדש עבור מועמד חדש או תלמיד קיים',
+  },
+  'free_trials:manage': {
+    titleEn: 'Manage & Reschedule Free Trials',
+    titleHe: 'ניהול, עריכה ושינוי מועד לשיעורי ניסיון',
+    descEn: 'Edit trial details, update attendance status, add feedback, or delete trials',
+    descHe: 'עריכת פרטי ניסיון, עדכון סטטוס, הוספת משוב מורה ומחיקת תיאומים',
+    risk: 'medium',
+  },
+  'free_trials:convert': {
+    titleEn: 'Convert Trial Prospects to Students',
+    titleHe: 'המרת מועמדי ניסיון לתלמידים',
+    descEn: 'One-click create student accounts from completed free trial bookings',
+    descHe: 'פתיחת חשבון תלמיד פעיל בלחיצה מתוך שיעור ניסיון חינם',
+    risk: 'academic',
+  },
+
+  // Placement Test & Multi-Language Assessments
+  'placement_test:view_submissions': {
+    titleEn: 'View Placement Test Submissions',
+    titleHe: 'צפייה בתוצאות מבחני רמה',
+    descEn: 'Inspect candidate CEFR levels, scores, answers, and contact details',
+    descHe: 'צפייה בתוצאות נבחנים, רמות CEFR, פירוט תשובות ופרטי קשר',
+  },
+  'placement_test:manage_assessments': {
+    titleEn: 'Manage Placement Assessments & Questions',
+    titleHe: 'ניהול מבחני רמה ומאגרי שאלות',
+    descEn: 'Create multi-language placement tests (English, Hebrew, etc.) and edit question banks',
+    descHe: 'יצירת מבחני רמה רב-לשוניים (אנגלית, עברית ועוד) ועריכת מאגרי השאלות',
+    risk: 'academic',
+  },
+  'placement_test:allow_retake': {
+    titleEn: 'Unlock Placement Test Retakes',
+    titleHe: 'פתיחת ניסיון חוזר למבחן רמה',
+    descEn: 'Authorize a candidate to retake a specific language placement assessment',
+    descHe: 'אישור למועמד לגשת לניסיון נוסף במבחן הרמה',
+  },
+  'placement_test:convert_student': {
+    titleEn: 'Convert Placement Leads to Students',
+    titleHe: 'המרת נבחני רמה לתלמידים',
+    descEn: 'Create student accounts automatically placed at their evaluated CEFR level',
+    descHe: 'יצירת חשבון תלמיד אוטומטי עם הרמה שהושגה במבחן הרמה',
+    risk: 'academic',
+  },
+
+  // Homework & Reading Bank
+  'homework:view_bank': {
+    titleEn: 'Browse Homework & Reading Bank',
+    titleHe: 'צפייה במאגר שיעורי בית וקריאה',
+    descEn: 'Search and preview interactive reading passages and quiz templates',
+    descHe: 'חיפוש וצפייה במאגר שיעורי הבית האינטראקטיביים וקטעי הקריאה',
+  },
+  'homework:manage_bank': {
+    titleEn: 'Manage Homework Templates Bank',
+    titleHe: 'ניהול ויצירת שיעורי בית במאגר',
+    descEn: 'Create, edit, and delete interactive reading comprehension & quiz templates',
+    descHe: 'יצירה, עריכה ומחיקה של תבניות שיעורי בית ושאלות במאגר',
+    risk: 'academic',
+  },
+  'homework:assign': {
+    titleEn: 'Assign Homework to Students',
+    titleHe: 'שיוך שיעורי בית לתלמידים',
+    descEn: 'Assign interactive homework from the bank to students and monitor scores',
+    descHe: 'הקצאת שיעורי בית מהמאגר לתלמידים ומעקב אחר הגשות וציונים',
+  },
+
+  // Content & CMS
+  'teacher_videos:manage': {
+    titleEn: 'Manage Teacher Intro Videos',
+    titleHe: 'ניהול סרטוני היכרות של מורים',
+    descEn: 'Upload, edit, and organize teacher showcase videos across the platform',
+    descHe: 'העלאה, עריכה וניהול של סרטוני היכרות למורים בפלטפורמה',
+  },
+  'landing_cms:manage': {
+    titleEn: 'Manage Landing Page CMS & Socials',
+    titleHe: 'ניהול תוכן דף הבית וקישורים חברתיים',
+    descEn: 'Edit public landing page sections, branding, and social media channels',
+    descHe: 'עריכת תכני דף הבית, מיתוג וערוצי הרשתות החברתיות',
+    risk: 'medium',
+  },
 };
 
 export const RolesPermissionsTab: React.FC = () => {
@@ -594,6 +697,7 @@ export const RolesPermissionsTab: React.FC = () => {
     mutationFn: () => rolesApi.updatePermissions(selectedRoleId!, selectedPermIds),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['roles-matrix'] });
+      queryClient.invalidateQueries({ queryKey: ['myPermissions'] });
       toast.success(isHe ? 'הרשאות התפקיד נשמרו בהצלחה' : 'Role permissions updated successfully');
     },
     onError: (err: any) =>

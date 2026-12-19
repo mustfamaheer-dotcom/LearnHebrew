@@ -227,6 +227,7 @@ export const SalesDashboard: React.FC = () => {
       icon: Gift,
       badge: 'New',
       badgeColor: 'bg-emerald-500 text-white',
+      permission: 'free_trials:view',
     },
     {
       id: 'payments',

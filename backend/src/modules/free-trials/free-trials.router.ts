@@ -1,16 +1,18 @@
 import { Router } from 'express';
 import { Role } from '@prisma/client';
 import { authenticate, requireRoles } from '../../middleware/auth';
+import { requirePermission } from '../../middleware/permission';
 import * as controller from './free-trials.controller';
 
 const router = Router();
 
 router.use(authenticate);
 
-// List free trials (Admin, Super Admin, Sales, CS, and Teachers for their assigned trials)
+// List free trials
 router.get(
   '/',
   requireRoles(Role.SUPER_ADMIN, Role.ADMIN, Role.SALES, Role.CS, Role.TEACHER),
+  requirePermission('free_trials:view'),
   controller.listTrials
 );
 
@@ -18,6 +20,7 @@ router.get(
 router.post(
   '/',
   requireRoles(Role.SUPER_ADMIN, Role.ADMIN, Role.SALES, Role.CS),
+  requirePermission('free_trials:create'),
   controller.createTrial
 );
 
@@ -25,13 +28,15 @@ router.post(
 router.put(
   '/:id',
   requireRoles(Role.SUPER_ADMIN, Role.ADMIN, Role.SALES, Role.CS),
+  requirePermission('free_trials:manage'),
   controller.updateTrial
 );
 
-// Quick status update (also allowed for Teachers to mark COMPLETED / NO_SHOW)
+// Quick status update
 router.patch(
   '/:id/status',
   requireRoles(Role.SUPER_ADMIN, Role.ADMIN, Role.SALES, Role.CS, Role.TEACHER),
+  requirePermission('free_trials:manage'),
   controller.updateStatus
 );
 
@@ -39,13 +44,15 @@ router.patch(
 router.post(
   '/:id/convert',
   requireRoles(Role.SUPER_ADMIN, Role.ADMIN, Role.SALES, Role.CS),
+  requirePermission('free_trials:convert'),
   controller.convertToStudent
 );
 
 // Delete a free trial record
 router.delete(
   '/:id',
-  requireRoles(Role.SUPER_ADMIN, Role.ADMIN, Role.SALES),
+  requireRoles(Role.SUPER_ADMIN, Role.ADMIN, Role.SALES, Role.CS),
+  requirePermission('free_trials:manage'),
   controller.deleteTrial
 );
 

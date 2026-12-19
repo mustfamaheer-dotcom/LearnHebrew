@@ -1198,7 +1198,7 @@ export const AdminDashboard: React.FC = () => {
       labelAr: 'إدارة الصفحة الرئيسية',
       icon: Sliders,
       badge: 'Live',
-      permission: 'settings:manage',
+      permission: 'landing_cms:manage',
     },
     {
       id: 'users',
@@ -1226,7 +1226,7 @@ export const AdminDashboard: React.FC = () => {
       icon: Video,
       badge: 'New',
       badgeColor: 'bg-emerald-500 text-white',
-      permission: 'teachers:view_all',
+      permission: 'teacher_videos:manage',
     },
     {
       id: 'shorts_management',
@@ -1246,6 +1246,7 @@ export const AdminDashboard: React.FC = () => {
       icon: BookOpen,
       badge: 'New',
       badgeColor: 'bg-teal-500 text-white',
+      permission: 'homework:view_bank',
     },
     {
       id: 'teachers_calendar',
@@ -1282,6 +1283,7 @@ export const AdminDashboard: React.FC = () => {
       icon: Gift,
       badge: 'New',
       badgeColor: 'bg-emerald-500 text-white',
+      permission: 'free_trials:view',
     },
     {
       id: 'placement_test',
@@ -1291,7 +1293,7 @@ export const AdminDashboard: React.FC = () => {
       icon: Award,
       badge: 'Active',
       badgeColor: 'bg-teal-500 text-white',
-      permission: undefined,
+      permission: 'placement_test:view_submissions',
     },
     {
       id: 'surveys',
