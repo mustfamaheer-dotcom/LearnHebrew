@@ -30,6 +30,7 @@ import { FamilyManagementModal } from '../../components/admin/FamilyManagementMo
 import { AddChildModal } from '../../components/admin/AddChildModal';
 import { StudentCrmTable } from '../../components/admin/StudentCrmTable';
 import { PlacementTestAdminTab } from '../../components/admin/PlacementTestAdminTab';
+import { FreeTrialsTab } from '../../components/admin/FreeTrialsTab';
 import { TeacherVideosTab } from '../../components/admin/TeacherVideosTab';
 const ShortsManagementTab = React.lazy(() => import('../../components/admin/ShortsManagementTab'));
 const HomeworkBankTab = React.lazy(() => import('../../components/admin/HomeworkBankTab'));
@@ -163,6 +164,7 @@ export const AdminDashboard: React.FC = () => {
     | 'teacher_videos'
     | 'packages'
     | 'bookings'
+    | 'free_trials'
     | 'surveys'
     | 'system_logs'
   >(() => {
@@ -192,6 +194,7 @@ export const AdminDashboard: React.FC = () => {
         'teacher_videos',
         'packages',
         'bookings',
+        'free_trials',
         'surveys',
         'system_logs',
       ].includes(searchTab)
@@ -225,6 +228,7 @@ export const AdminDashboard: React.FC = () => {
           'teachers',
           'packages',
           'bookings',
+          'free_trials',
           'surveys',
           'system_logs',
         ].includes(e.detail.tab)
@@ -262,6 +266,7 @@ export const AdminDashboard: React.FC = () => {
         'teacher_videos',
         'packages',
         'bookings',
+        'free_trials',
         'surveys',
         'system_logs',
       ].includes(searchTab)
@@ -293,6 +298,7 @@ export const AdminDashboard: React.FC = () => {
           'teachers',
           'packages',
           'bookings',
+          'free_trials',
           'surveys',
           'system_logs',
         ].includes(searchTab)
@@ -1267,6 +1273,15 @@ export const AdminDashboard: React.FC = () => {
       icon: Calendar,
       badge: lessonsData?.length || 0,
       permission: 'lessons:view_all',
+    },
+    {
+      id: 'free_trials',
+      label: 'Free Trials',
+      labelHe: 'שיעורי ניסיון חינם',
+      labelAr: 'الحصص التجريبية المجانية',
+      icon: Gift,
+      badge: 'New',
+      badgeColor: 'bg-emerald-500 text-white',
     },
     {
       id: 'placement_test',
@@ -4170,6 +4185,11 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB 7: SURVEYS & REVIEWS */}
       {activeTab === 'surveys' && (
         <ReviewsAndFeedbackTab />
+      )}
+
+      {/* TAB: FREE TRIALS MANAGEMENT */}
+      {activeTab === 'free_trials' && (
+        <FreeTrialsTab />
       )}
 
       {/* TAB: ENGLISH PLACEMENT TEST MANAGEMENT (36 QUESTIONS & LEADS) */}

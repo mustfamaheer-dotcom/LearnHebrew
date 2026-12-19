@@ -32,6 +32,7 @@ import pointRulesRouter from './modules/point-rules/point-rules.router';
 import placementTestRouter from './modules/placement-test/placement-test.router';
 import storeRouter from './modules/store/store.router';
 import shortsRouter from './modules/shorts/shorts.router';
+import freeTrialsRouter from './modules/free-trials/free-trials.router';
 
 import { errorHandler } from './middleware/errorHandler';
 import { apiLimiter } from './middleware/rateLimiter';
@@ -213,6 +214,7 @@ app.use('/api/v1/point-rules', pointRulesRouter);
 app.use('/api/v1/placement-test', placementTestRouter);
 app.use('/api/v1/store', storeRouter);
 app.use('/api/v1/shorts', shortsRouter);
+app.use('/api/v1/free-trials', freeTrialsRouter);
 
 app.use(errorHandler);
 

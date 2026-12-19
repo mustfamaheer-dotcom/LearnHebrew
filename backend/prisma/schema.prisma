@@ -137,6 +137,14 @@ enum ExamStatus {
   RESET
 }
 
+enum FreeTrialStatus {
+  SCHEDULED
+  COMPLETED
+  CONVERTED
+  NO_SHOW
+  CANCELLED
+}
+
 // ----------------------------------------------------
 // RBAC Dynamic Roles & Permissions Matrix
 // ----------------------------------------------------
@@ -292,6 +300,7 @@ model User {
   createdShorts          PracticeShort[]             @relation("CreatedShorts")
   shortInteractions      ShortInteraction[]
   createdHomeworkTemplates HomeworkTemplate[]        @relation("CreatedHomeworkTemplates")
+  createdFreeTrials      FreeTrial[]                 @relation("CreatedFreeTrials")
   notificationPreference UserNotificationPreference?
 
   @@index([email])
@@ -369,6 +378,7 @@ model Student {
   certificates           Certificate[]
   coinTransactions       CoinTransaction[]
   storeInventory         StudentStoreItem[]
+  freeTrials             FreeTrial[]
 
   @@index([userId])
   @@index([levelId])
@@ -408,6 +418,7 @@ model Teacher {
   homeworks        Homework[]
   surveys          TeacherSurvey[]
   recordedSessions RecordedSession[]
+  freeTrials       FreeTrial[]
 
   @@index([userId])
 }
@@ -1309,6 +1320,43 @@ model ShortInteraction {
   @@unique([shortId, userId])
   @@index([userId])
   @@map("short_interactions")
+}
+
+// ----------------------------------------------------
+// Free Trial Lessons (Sales / Admin / CS Trial Bookings)
+// ----------------------------------------------------
+model FreeTrial {
+  id              String          @id @default(uuid())
+  studentName     String
+  studentEmail    String?
+  studentPhone    String
+  nativeLanguage  String?         @default("ar")
+  targetLanguage  String          @default("en") // "en" | "he"
+  levelEstimate   String?         // "A1".."C2" or "UNKNOWN"
+  studentId       String?
+  student         Student?        @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  teacherId       String?
+  teacher         Teacher?        @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  scheduledAt     DateTime
+  durationMinutes Int             @default(25)
+  meetingLink     String?
+  status          FreeTrialStatus @default(SCHEDULED)
+  source          String?         @default("SALES") // "SALES", "ADMIN", "CS", "WHATSAPP", "WEBSITE", "PLACEMENT_TEST"
+  notes           String?
+  teacherFeedback String?
+  createdById     String?
+  createdBy       User?           @relation("CreatedFreeTrials", fields: [createdById], references: [id], onDelete: SetNull)
+  convertedUserId String?
+  convertedAt     DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([status])
+  @@index([scheduledAt])
+  @@index([teacherId])
+  @@index([createdById])
+  @@index([studentPhone])
+  @@map("free_trials")
 }
 
 

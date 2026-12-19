@@ -11,6 +11,7 @@ import { haptics } from '../../utils/haptics';
 import { GlassSidebar } from '../../components/common/GlassSidebar';
 import { PriceDisplay } from '../../components/common/PriceDisplay';
 import { PageHeaderBanner } from '../../components/common/PageHeaderBanner';
+import { FreeTrialsTab } from '../../components/admin/FreeTrialsTab';
 import {
   BarChart2,
   Users,
@@ -36,6 +37,7 @@ import {
   ShieldCheck,
   ShieldAlert,
   TrendingUp,
+  Gift,
 } from 'lucide-react';
 
 export const SalesDashboard: React.FC = () => {
@@ -46,7 +48,7 @@ export const SalesDashboard: React.FC = () => {
   const { can } = usePermissions();
 
   // Active navigation tab
-  const [activeTab, setActiveTab] = useState<'overview' | 'students' | 'payments' | 'packages'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'students' | 'free_trials' | 'payments' | 'packages'>('overview');
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
@@ -216,6 +218,15 @@ export const SalesDashboard: React.FC = () => {
       icon: Users,
       badge: totalStudents > 0 ? String(totalStudents) : null,
       permission: 'users:view',
+    },
+    {
+      id: 'free_trials',
+      label: 'Free Trials',
+      labelHe: 'שיעורי ניסיון חינם',
+      labelAr: 'الحصص التجريبية المجانية',
+      icon: Gift,
+      badge: 'New',
+      badgeColor: 'bg-emerald-500 text-white',
     },
     {
       id: 'payments',
@@ -855,6 +866,11 @@ export const SalesDashboard: React.FC = () => {
                 </div>
               </div>
             </div>
+          )}
+
+          {/* TAB: FREE TRIALS */}
+          {activeTab === 'free_trials' && (
+            <FreeTrialsTab />
           )}
 
           {/* TAB 4: PACKAGES CATALOG */}

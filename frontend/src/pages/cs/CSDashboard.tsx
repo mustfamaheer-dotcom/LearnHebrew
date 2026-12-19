@@ -9,6 +9,7 @@ import { toast } from '../../store/toastStore';
 import { haptics } from '../../utils/haptics';
 import { GlassSidebar } from '../../components/common/GlassSidebar';
 import { PageHeaderBanner } from '../../components/common/PageHeaderBanner';
+import { FreeTrialsTab } from '../../components/admin/FreeTrialsTab';
 import { formatIsraelDateTime, formatSlotRange12Hour, ISRAEL_TZ_LABEL } from '../../lib/timeUtils';
 import {
   BarChart2,
@@ -32,6 +33,7 @@ import {
   ExternalLink,
   ChevronRight,
   Star,
+  Gift,
 } from 'lucide-react';
 
 export const CSDashboard: React.FC = () => {
@@ -42,7 +44,7 @@ export const CSDashboard: React.FC = () => {
   const { can } = usePermissions();
 
   // Active navigation tab
-  const [activeTab, setActiveTab] = useState<'overview' | 'students' | 'bookings' | 'attendance' | 'surveys'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'students' | 'bookings' | 'free_trials' | 'attendance' | 'surveys'>('overview');
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -138,6 +140,15 @@ export const CSDashboard: React.FC = () => {
       badge: upcomingLessons.length > 0 ? String(upcomingLessons.length) : null,
       badgeColor: 'bg-blue-500 text-white',
       permission: 'lessons:view_all',
+    },
+    {
+      id: 'free_trials',
+      label: 'Free Trials',
+      labelHe: 'שיעורי ניסיון חינם',
+      labelAr: 'الحصص التجريبية المجانية',
+      icon: Gift,
+      badge: 'New',
+      badgeColor: 'bg-emerald-500 text-white',
     },
     {
       id: 'attendance',
@@ -749,6 +760,11 @@ export const CSDashboard: React.FC = () => {
                 </div>
               </div>
             </div>
+          )}
+
+          {/* TAB: FREE TRIALS */}
+          {activeTab === 'free_trials' && (
+            <FreeTrialsTab />
           )}
 
           {/* TAB 5: SURVEYS & REVIEWS */}
