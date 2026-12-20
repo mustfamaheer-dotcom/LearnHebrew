@@ -461,14 +461,14 @@ export const TeacherDashboard: React.FC = () => {
     }
   }, [calendarData?.defaultZoomLink]);
 
-  // 2. Fetch Teacher Students
+  // 2. Fetch Teacher Students (only students assigned to/studying with this teacher)
   const { data: studentsData } = useQuery({
     queryKey: ['teacherStudents', user?.id],
     queryFn: async () => {
       const res = await api.get(`/teachers/${user?.id}/students`);
       return res.data.students;
     },
-    enabled: !!user?.id,
+    enabled: !!user?.id && (activeTab === 'students' || activeTab === 'homework' || activeTab === 'recordings' || activeTab === 'games'),
     staleTime: 3 * 60 * 1000,
   });
 
@@ -479,6 +479,7 @@ export const TeacherDashboard: React.FC = () => {
       const res = await api.get('/homework');
       return res.data.homework;
     },
+    enabled: !!user?.id && activeTab === 'homework',
     staleTime: 2 * 60 * 1000,
   });
 
@@ -489,6 +490,7 @@ export const TeacherDashboard: React.FC = () => {
       const res = await api.get('/recorded-sessions');
       return res.data.sessions;
     },
+    enabled: !!user?.id && activeTab === 'recordings',
     staleTime: 5 * 60 * 1000,
   });
 
@@ -1364,6 +1366,24 @@ export const TeacherDashboard: React.FC = () => {
                 language === 'he'
                   ? 'עקוב אחר המועדים שלך במחזור חודשי של 4 שבועות (Matrix) וצפה בלוח השבועי המפורט עם שמות תלמידים, שיעורים קבועים (Regular) ושיעורים בודדים (One-Time).'
                   : 'Monitor your upcoming time slots, 4-week availability matrix, and day-by-day weekly schedule with student bookings.'
+              }
+              action={
+                can('teachers:manage_slots') ? (
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange('calendar')}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-brand-teal-800 hover:bg-brand-teal-50 font-extrabold text-xs shadow-sm transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>
+                      {language === 'he'
+                        ? 'פתיחה וניהול שעות זמינות'
+                        : language === 'ar'
+                        ? 'فتح وإدارة أوقات التوفر'
+                        : 'Open / Manage Time Slots'}
+                    </span>
+                  </button>
+                ) : undefined
               }
             />
           )}

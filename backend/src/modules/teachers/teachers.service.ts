@@ -323,7 +323,15 @@ export async function getTeacherStudents(teacherIdOrUserId: string) {
   const teacher = await getTeacherById(teacherIdOrUserId);
 
   return getCachedOrFetch(`teachers:students:${teacher.id}`, 20, async () => {
-    const allStudents = await prisma.student.findMany({
+    const teacherStudents = await prisma.student.findMany({
+      where: {
+        OR: [
+          { lessons: { some: { teacherId: teacher.id } } },
+          { homeworks: { some: { teacherId: teacher.id } } },
+          { recordedSessions: { some: { teacherId: teacher.id } } },
+          { freeTrials: { some: { teacherId: teacher.id } } },
+        ],
+      },
       include: {
         user: {
           select: { id: true, firstName: true, lastName: true, email: true, avatarUrl: true, createdAt: true },
@@ -336,16 +344,18 @@ export async function getTeacherStudents(teacherIdOrUserId: string) {
           where: { teacherId: teacher.id },
           include: { sessionType: true },
           orderBy: { scheduledAt: 'desc' },
+          take: 50,
         },
         homeworks: {
           where: { teacherId: teacher.id },
           orderBy: { createdAt: 'desc' },
+          take: 50,
         },
         gameUnlocks: {
-          include: { game: true },
+          include: { game: { select: { id: true, title: true, gameType: true } } },
         },
         examAttempts: {
-          include: { exam: true },
+          include: { exam: { select: { id: true, title: true, levelId: true } } },
         },
         equippedAvatarFrame: true,
         equippedNickname: true,
@@ -355,7 +365,7 @@ export async function getTeacherStudents(teacherIdOrUserId: string) {
 
     const now = new Date();
 
-    return allStudents.map((s) => {
+    return teacherStudents.map((s) => {
       const teacherLessons = s.lessons || [];
       const completedLessons = teacherLessons.filter((l) => l.status === 'COMPLETED');
       const scheduledLessons = teacherLessons.filter(
