@@ -206,35 +206,66 @@ export async function updateTeacherZoomLink(teacherIdOrUserId: string, zoomLink:
 export async function addSlotsBatch(
   teacherIdOrUserId: string,
   data: {
-    dayOfWeek: number;
+    dayOfWeek?: number;
+    daysOfWeek?: number[];
     slots: Array<{ startTime: string; endTime?: string }>;
+    slotType?: 'REGULAR' | 'ONE_TIME';
     zoomLink?: string;
   }
 ) {
   const teacher = await getTeacherById(teacherIdOrUserId);
   const zoomUrl = data.zoomLink?.trim() || teacher.defaultZoomLink || 'https://zoom.us/j/engrew-live';
 
+  const targetDays =
+    data.daysOfWeek && data.daysOfWeek.length > 0
+      ? Array.from(new Set(data.daysOfWeek.map((d) => Number(d)).filter((d) => d >= 0 && d <= 6)))
+      : data.dayOfWeek !== undefined
+        ? [Number(data.dayOfWeek)]
+        : [];
+
+  if (targetDays.length === 0) {
+    throw { status: 400, message: 'At least one day of the week is required.' };
+  }
+
   const existing = await prisma.timeSlot.findMany({
     where: {
       teacherId: teacher.id,
-      dayOfWeek: Number(data.dayOfWeek),
+      dayOfWeek: { in: targetDays },
     },
-    select: { startTime: true },
+    select: { dayOfWeek: true, startTime: true },
   });
-  const existingTimes = new Set(existing.map((s) => s.startTime));
+  const existingKeys = new Set(existing.map((s) => `${s.dayOfWeek}:${s.startTime}`));
 
-  const slotsToCreate = data.slots
-    .filter((s) => !existingTimes.has(s.startTime))
-    .map((s) => ({
-      teacherId: teacher.id,
-      dayOfWeek: Number(data.dayOfWeek),
-      startTime: s.startTime,
-      endTime: s.endTime || null,
-      slotType: SlotType.REGULAR,
-      isAvailable: true,
-      isBooked: false,
-      zoomLink: zoomUrl,
-    }));
+  const slotTypeEnum = data.slotType === 'ONE_TIME' ? SlotType.ONE_TIME : SlotType.REGULAR;
+  const slotsToCreate: Array<{
+    teacherId: string;
+    dayOfWeek: number;
+    startTime: string;
+    endTime: string | null;
+    slotType: SlotType;
+    isAvailable: boolean;
+    isBooked: boolean;
+    zoomLink: string;
+  }> = [];
+
+  for (const day of targetDays) {
+    for (const s of data.slots) {
+      const key = `${day}:${s.startTime}`;
+      if (!existingKeys.has(key)) {
+        existingKeys.add(key);
+        slotsToCreate.push({
+          teacherId: teacher.id,
+          dayOfWeek: day,
+          startTime: s.startTime,
+          endTime: s.endTime || null,
+          slotType: slotTypeEnum,
+          isAvailable: true,
+          isBooked: false,
+          zoomLink: zoomUrl,
+        });
+      }
+    }
+  }
 
   if (slotsToCreate.length > 0) {
     await prisma.timeSlot.createMany({
@@ -243,7 +274,7 @@ export async function addSlotsBatch(
   }
 
   await cacheInvalidatePrefix('teachers:');
-  return { addedCount: slotsToCreate.length };
+  return { addedCount: slotsToCreate.length, daysCount: targetDays.length };
 }
 
 export async function clearDaySlots(teacherIdOrUserId: string, dayOfWeek: number) {

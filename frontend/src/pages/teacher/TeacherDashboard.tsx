@@ -28,6 +28,7 @@ const MatchingGame = React.lazy(() => import('../../components/games/MatchingGam
 const DriveViewerModal = React.lazy(() => import('../../components/common/DriveViewerModal').then((m) => ({ default: m.DriveViewerModal })));
 const StructuredNotesEditorModal = React.lazy(() => import('../../components/lessons/StructuredNotesEditorModal').then((m) => ({ default: m.StructuredNotesEditorModal })));
 const TeacherShareModal = React.lazy(() => import('../../components/teacher/TeacherShareModal').then((m) => ({ default: m.TeacherShareModal })));
+const BulkOpenSlotsModal = React.lazy(() => import('../../components/teacher/BulkOpenSlotsModal').then((m) => ({ default: m.BulkOpenSlotsModal })));
 const TeachersCalendarTab = React.lazy(() => import('../../components/admin/TeachersCalendarTab').then((m) => ({ default: m.TeachersCalendarTab })));
 import { usePermissions } from '../../hooks/usePermissions';
 import { haptics } from '../../utils/haptics';
@@ -244,6 +245,7 @@ export const TeacherDashboard: React.FC = () => {
   // Modern Calendar Slot Filtering & Batch Actions
   const [timePeriodFilter, setTimePeriodFilter] = useState<'all' | 'morning' | 'afternoon' | 'evening'>('all');
   const [isCopyScheduleModalOpen, setIsCopyScheduleModalOpen] = useState(false);
+  const [isBulkSlotsModalOpen, setIsBulkSlotsModalOpen] = useState(false);
   const [targetCopyDays, setTargetCopyDays] = useState<number[]>([]);
 
   // Time period classification helpers
@@ -1941,6 +1943,22 @@ export const TeacherDashboard: React.FC = () => {
 
                         {/* Batch Actions Group */}
                         <div className="flex items-center gap-2 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => setIsBulkSlotsModalOpen(true)}
+                            className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                            title={language === 'he' ? 'בחירת מספר שעות וימים בבת אחת' : 'Select multiple time slots and days to open at once'}
+                          >
+                            <CalendarRange className="w-3.5 h-3.5" />
+                            <span>
+                              {language === 'ar'
+                                ? 'اختيار وفتح عدة أوقات'
+                                : language === 'he'
+                                ? 'בחר ופתח מספר שעות'
+                                : 'Bulk Select & Open'}
+                            </span>
+                          </button>
+
                           <button
                             type="button"
                             onClick={() => handleOpenPreset(timePeriodFilter)}
@@ -5537,6 +5555,23 @@ export const TeacherDashboard: React.FC = () => {
             isOpen={isShareModalOpen}
             onClose={() => setIsShareModalOpen(false)}
             teacher={user as any}
+          />
+        </Suspense>
+      )}
+      {/* Bulk Multi-Select Open Slots Modal */}
+      {isBulkSlotsModalOpen && (
+        <Suspense fallback={null}>
+          <BulkOpenSlotsModal
+            isOpen={isBulkSlotsModalOpen}
+            onClose={() => setIsBulkSlotsModalOpen(false)}
+            teacherId={user?.id}
+            currentDay={selectedDay}
+            zoomLink={permanentZoomLink.trim() || calendarData?.defaultZoomLink || ''}
+            slotsList={AVAILABILITY_SLOTS_25}
+            language={(language as 'en' | 'he' | 'ar') || 'en'}
+            onSuccess={() => {
+              queryClient.invalidateQueries({ queryKey: ['teacherCalendar'] });
+            }}
           />
         </Suspense>
       )}

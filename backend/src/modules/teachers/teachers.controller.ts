@@ -94,13 +94,15 @@ export async function updateTeacherZoomLinkHandler(req: AuthRequest, res: Respon
 }
 
 const addSlotsBatchSchema = z.object({
-  dayOfWeek: z.number().int().min(0).max(6),
+  dayOfWeek: z.number().int().min(0).max(6).optional(),
+  daysOfWeek: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
   slots: z.array(
     z.object({
       startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
       endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
     })
-  ),
+  ).min(1),
+  slotType: z.enum(['REGULAR', 'ONE_TIME']).optional(),
   zoomLink: z.string().optional(),
 });
 
