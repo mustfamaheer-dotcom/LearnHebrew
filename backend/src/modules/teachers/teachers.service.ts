@@ -3,7 +3,7 @@ import { SlotType } from '@prisma/client';
 import { getCachedOrFetch, cacheInvalidatePrefix } from '../../lib/cache';
 
 export async function listTeachers() {
-  return getCachedOrFetch('teachers:list', 60, async () => {
+  return getCachedOrFetch('teachers:list:v2', 120, async () => {
     return prisma.teacher.findMany({
       include: {
         user: {
@@ -18,6 +18,14 @@ export async function listTeachers() {
         },
         timeSlots: {
           where: { isAvailable: true },
+          select: {
+            id: true,
+            dayOfWeek: true,
+            startTime: true,
+            endTime: true,
+            slotType: true,
+            isBooked: true,
+          },
         },
         lessons: {
           where: {
@@ -63,8 +71,24 @@ export async function getTeacherById(id: string) {
   return teacher;
 }
 
+export async function getTeacherRef(id: string) {
+  const teacher = await prisma.teacher.findFirst({
+    where: {
+      OR: [{ id }, { userId: id }],
+    },
+    select: {
+      id: true,
+      userId: true,
+      defaultZoomLink: true,
+    },
+  });
+
+  if (!teacher) throw { status: 404, message: 'Teacher not found' };
+  return teacher;
+}
+
 export async function getTeacherCalendar(teacherIdOrUserId: string) {
-  const teacher = await getTeacherById(teacherIdOrUserId);
+  const teacher = await getTeacherRef(teacherIdOrUserId);
 
   return getCachedOrFetch(`teachers:calendar:${teacher.id}`, 15, async () => {
     // Window lessons to past 30 days and all future lessons to eliminate historical payload bloat
@@ -99,7 +123,7 @@ export async function getTeacherCalendar(teacherIdOrUserId: string) {
 }
 
 export async function getTeacherSlots(teacherIdOrUserId: string) {
-  const teacher = await getTeacherById(teacherIdOrUserId);
+  const teacher = await getTeacherRef(teacherIdOrUserId);
   return getCachedOrFetch(`teachers:slots:${teacher.id}`, 15, async () => {
     return prisma.timeSlot.findMany({
       where: { teacherId: teacher.id },
@@ -125,7 +149,7 @@ export async function addSlot(
     saveAsDefault?: boolean;
   }
 ) {
-  const teacher = await getTeacherById(teacherIdOrUserId);
+  const teacher = await getTeacherRef(teacherIdOrUserId);
 
   let slotDate: Date | null = null;
   if (data.date) {
@@ -174,7 +198,7 @@ export async function deleteSlot(slotId: string) {
 }
 
 export async function updateTeacherZoomLink(teacherIdOrUserId: string, zoomLink: string) {
-  const teacher = await getTeacherById(teacherIdOrUserId);
+  const teacher = await getTeacherRef(teacherIdOrUserId);
   const trimmed = zoomLink.trim();
   if (!trimmed || (!trimmed.startsWith('http://') && !trimmed.startsWith('https://'))) {
     throw { status: 400, message: 'Zoom link must be a valid URL starting with https:// or http://' };
@@ -213,7 +237,7 @@ export async function addSlotsBatch(
     zoomLink?: string;
   }
 ) {
-  const teacher = await getTeacherById(teacherIdOrUserId);
+  const teacher = await getTeacherRef(teacherIdOrUserId);
   const zoomUrl = data.zoomLink?.trim() || teacher.defaultZoomLink || 'https://zoom.us/j/engrew-live';
 
   const targetDays =
@@ -278,7 +302,7 @@ export async function addSlotsBatch(
 }
 
 export async function clearDaySlots(teacherIdOrUserId: string, dayOfWeek: number) {
-  const teacher = await getTeacherById(teacherIdOrUserId);
+  const teacher = await getTeacherRef(teacherIdOrUserId);
   const deleted = await prisma.timeSlot.deleteMany({
     where: {
       teacherId: teacher.id,
@@ -297,7 +321,7 @@ export async function copyDaySlots(
     targetDaysOfWeek: number[];
   }
 ) {
-  const teacher = await getTeacherById(teacherIdOrUserId);
+  const teacher = await getTeacherRef(teacherIdOrUserId);
   const sourceSlots = await prisma.timeSlot.findMany({
     where: {
       teacherId: teacher.id,
@@ -351,7 +375,7 @@ export async function copyDaySlots(
 }
 
 export async function getTeacherStudents(teacherIdOrUserId: string) {
-  const teacher = await getTeacherById(teacherIdOrUserId);
+  const teacher = await getTeacherRef(teacherIdOrUserId);
 
   return getCachedOrFetch(`teachers:students:${teacher.id}`, 20, async () => {
     const teacherStudents = await prisma.student.findMany({

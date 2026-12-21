@@ -3,6 +3,7 @@ import { z } from 'zod';
 import * as teachersService from './teachers.service';
 import { AuthRequest } from '../../middleware/auth';
 import { SlotType } from '@prisma/client';
+import { setPublicCacheHeaders } from '../../utils/cacheHeaders';
 
 const addSlotSchema = z.object({
   dayOfWeek: z.number().int().min(0).max(6),
@@ -17,7 +18,7 @@ const addSlotSchema = z.object({
 export async function listTeachersHandler(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const teachers = await teachersService.listTeachers();
-    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
+    setPublicCacheHeaders(res);
     res.json({ teachers });
   } catch (error) {
     next(error);

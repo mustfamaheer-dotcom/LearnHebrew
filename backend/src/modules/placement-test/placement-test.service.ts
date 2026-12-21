@@ -126,7 +126,7 @@ export async function listPublicAssessments() {
  * Public: Get active questions for a specific assessment (or default English assessment)
  */
 export async function getPublicPlacementQuestions(assessmentIdOrSlug?: string) {
-  const cacheKey = `placement-test:questions:public:${assessmentIdOrSlug?.trim() || 'default'}`;
+  const cacheKey = `placement-test:questions:public:v2:${assessmentIdOrSlug?.trim() || 'default'}`;
   return getCachedOrFetch(cacheKey, 300, async () => {
     const assessment = await resolveAssessment(assessmentIdOrSlug);
 
@@ -143,24 +143,11 @@ export async function getPublicPlacementQuestions(assessmentIdOrSlug?: string) {
         assessmentId: true,
         orderNumber: true,
         questionText: true,
-        questionTextHe: true,
-        questionTextAr: true,
         optionA: true,
-        optionAHe: true,
-        optionAAr: true,
         optionB: true,
-        optionBHe: true,
-        optionBAr: true,
         optionC: true,
-        optionCHe: true,
-        optionCAr: true,
         optionD: true,
-        optionDHe: true,
-        optionDAr: true,
         level: true,
-        explanation: true,
-        explanationHe: true,
-        explanationAr: true,
       },
     });
 

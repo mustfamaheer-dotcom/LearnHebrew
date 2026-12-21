@@ -1012,7 +1012,7 @@ export const LandingPage: React.FC = () => {
 
             {/* Right Column: Interactive Live Session Experience Card */}
             <div className="lg:col-span-5 w-full min-w-0">
-              <div className="relative rounded-3xl bg-white/95 dark:bg-slate-900/95 p-4 sm:p-6 border border-slate-200/90 dark:border-slate-800 shadow-[0_20px_50px_-12px_rgba(12,74,96,0.08)] dark:shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7)] backdrop-blur-xl space-y-3 sm:space-y-4 w-full max-w-full overflow-hidden transition-all">
+              <div className="relative rounded-3xl bg-white/98 dark:bg-slate-900/98 p-4 sm:p-6 border border-slate-200/90 dark:border-slate-800 shadow-[0_20px_50px_-12px_rgba(12,74,96,0.08)] dark:shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7)] space-y-3 sm:space-y-4 w-full max-w-full overflow-hidden transition-all">
                 {/* Subtle Top Specular Edge Highlight */}
                 <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand-teal-400/40 to-transparent pointer-events-none" />
 
@@ -1137,7 +1137,7 @@ export const LandingPage: React.FC = () => {
       {/* STATS COUNTERS BAR (CMS Managed) */}
       <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full min-w-0">
         <div className="bg-gradient-to-r from-brand-teal-900 via-brand-teal-950 to-slate-900 rounded-2xl sm:rounded-3xl p-5 sm:p-10 text-white shadow-xl border border-brand-teal-800/50 relative overflow-hidden w-full">
-          <div className="hidden sm:block absolute top-0 end-0 w-80 h-80 bg-brand-olive-500/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="hidden sm:block absolute top-0 end-0 w-80 h-80 rounded-full bg-[radial-gradient(circle,rgba(163,230,53,0.12)_0%,transparent_70%)] pointer-events-none" />
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 relative z-10 text-center">
             {stats.map((st: any, idx: number) => {
@@ -1293,7 +1293,7 @@ export const LandingPage: React.FC = () => {
       {/* WHY 25-MINUTES MICRO-LESSONS SECTION */}
       <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full min-w-0">
         <div className="bg-gradient-to-br from-brand-teal-950 via-brand-teal-900 to-brand-teal-800 rounded-2xl sm:rounded-3xl p-5 sm:p-12 lg:p-16 text-white relative overflow-hidden shadow-xl w-full max-w-full">
-          <div className="hidden sm:block absolute top-0 right-0 w-96 h-96 bg-brand-olive-500/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="hidden sm:block absolute top-0 right-0 w-96 h-96 rounded-full bg-[radial-gradient(circle,rgba(163,230,53,0.12)_0%,transparent_70%)] pointer-events-none" />
 
           <div className="grid lg:grid-cols-12 gap-8 items-center relative z-10">
             <div className="lg:col-span-7 space-y-4">

@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import * as service from './placement-test.service';
 import { z } from 'zod';
+import { setPublicCacheHeaders } from '../../utils/cacheHeaders';
 
 const submitSchema = z.object({
   assessmentId: z.string().max(100).optional(),
@@ -40,7 +41,7 @@ const assessmentSchema = z.object({
 export async function listPublicAssessments(_req: Request, res: Response, next: NextFunction) {
   try {
     const assessments = await service.listPublicAssessments();
-    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
+    setPublicCacheHeaders(res);
     res.json({ assessments });
   } catch (err) {
     next(err);
@@ -52,7 +53,7 @@ export async function getPublicQuestions(req: Request, res: Response, next: Next
     const assessmentKey =
       (req.query.assessment as string) || (req.query.assessmentId as string) || undefined;
     const data = await service.getPublicPlacementQuestions(assessmentKey);
-    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
+    setPublicCacheHeaders(res);
     res.json(data);
   } catch (err) {
     next(err);

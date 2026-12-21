@@ -2707,7 +2707,7 @@ export const StudentDashboard: React.FC = () => {
           {activeTab === 'recordings' && (
             <div className="space-y-6">
               {/* Header Banner */}
-              <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="bg-white/95 dark:bg-slate-900/95 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-teal-50 dark:bg-brand-teal-950/70 border border-brand-teal-200 dark:border-brand-teal-800 text-xs font-bold text-brand-teal-800 dark:text-brand-teal-300 mb-2">
                     <PlayCircle className="w-3.5 h-3.5 text-brand-olive-500" />
@@ -2750,7 +2750,7 @@ export const StudentDashboard: React.FC = () => {
                 {/* LEFT SIDE (8 COLS): VIDEO PLAYER WINDOW */}
                 <div className="lg:col-span-8 space-y-4">
                   {activeRecording ? (
-                    <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl p-3.5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+                    <div className="bg-white/95 dark:bg-slate-900/95 rounded-3xl p-3.5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
                       {/* Video Player Window Container */}
                       <div className="relative aspect-[4/3] xs:aspect-[16/11] sm:aspect-video min-h-[250px] sm:min-h-0 w-full rounded-2xl overflow-hidden bg-slate-950 shadow-xl border border-slate-200/50 dark:border-slate-800 group">
                         {activeRecording.videoUrl ? (
@@ -2906,7 +2906,7 @@ export const StudentDashboard: React.FC = () => {
                       </div>
                     </div>
                   ) : (
-                    <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl p-12 border border-slate-200/80 dark:border-slate-800 shadow-sm text-center space-y-3">
+                    <div className="bg-white/95 dark:bg-slate-900/95 rounded-3xl p-12 border border-slate-200/80 dark:border-slate-800 shadow-sm text-center space-y-3">
                       <div className="w-14 h-14 rounded-2xl bg-brand-teal-50 dark:bg-brand-teal-950/60 text-brand-teal-700 dark:text-brand-teal-300 mx-auto flex items-center justify-center">
                         <PlayCircle className="w-8 h-8" />
                       </div>
@@ -2921,7 +2921,7 @@ export const StudentDashboard: React.FC = () => {
                 </div>
 
                 {/* RIGHT SIDE (4 COLS): CATEGORIZED LESSONS SIDEBAR */}
-                <div className="lg:col-span-4 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+                <div className="lg:col-span-4 bg-white/95 dark:bg-slate-900/95 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
                       <Layers className="w-4 h-4 text-brand-teal-700 dark:text-brand-teal-400" />
@@ -3689,7 +3689,7 @@ export const StudentDashboard: React.FC = () => {
             return (
               <div className="space-y-6 animate-fade-in">
                 {/* Header Banner & Period Switcher */}
-                <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-5">
+                <div className="bg-white/95 dark:bg-slate-900/95 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-5">
                   <div>
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/70 border border-amber-200 dark:border-amber-800 text-xs font-bold text-amber-800 dark:text-amber-300 mb-2">
                       <Award className="w-3.5 h-3.5 text-amber-500" />
@@ -4322,7 +4322,7 @@ export const StudentDashboard: React.FC = () => {
               </div>
 
               {/* Transactions History Card */}
-              <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl p-5 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5">
+              <div className="bg-white/95 dark:bg-slate-900/95 rounded-3xl p-5 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5">
                 {/* Filters and Search Bar */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   {/* Category Pills */}
@@ -4774,7 +4774,7 @@ export const StudentDashboard: React.FC = () => {
           onClick={() => setIsMobileMoreOpen(false)}
         >
           <div
-            className="w-full max-w-lg bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border-t border-x border-slate-200/90 dark:border-slate-800/90 rounded-t-3xl p-5 pb-32 space-y-4 shadow-2xl animate-in slide-in-from-bottom duration-300"
+            className="w-full max-w-lg bg-white/98 dark:bg-slate-900/98 backdrop-blur-md border-t border-x border-slate-200/90 dark:border-slate-800/90 rounded-t-3xl p-5 pb-32 space-y-4 shadow-2xl animate-in slide-in-from-bottom duration-300"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Grab Handle */}

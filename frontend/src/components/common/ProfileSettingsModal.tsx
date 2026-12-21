@@ -25,8 +25,12 @@ import {
 } from 'lucide-react';
 
 export const ProfileSettingsModal: React.FC = () => {
-  const { user, setUser, setLanguage, language, isProfileModalOpen, closeProfileModal } =
-    useAuthStore();
+  const user = useAuthStore((s) => s.user);
+  const setUser = useAuthStore((s) => s.setUser);
+  const setLanguage = useAuthStore((s) => s.setLanguage);
+  const language = useAuthStore((s) => s.language);
+  const isProfileModalOpen = useAuthStore((s) => s.isProfileModalOpen);
+  const closeProfileModal = useAuthStore((s) => s.closeProfileModal);
   const { t } = useTranslation();
   const isHe = language === 'he';
 

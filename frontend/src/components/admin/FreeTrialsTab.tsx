@@ -149,7 +149,8 @@ function toDatetimeLocalValue(dateInput?: string | Date): string {
 }
 
 export const FreeTrialsTab: React.FC = () => {
-  const { language, user } = useAuthStore();
+  const language = useAuthStore((s) => s.language);
+  const user = useAuthStore((s) => s.user);
   const { can } = usePermissions();
   const isRTL = language === 'ar' || language === 'he';
   const canCreateTrial = can('free_trials:create');

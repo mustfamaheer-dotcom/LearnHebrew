@@ -3,6 +3,7 @@ import { prisma } from '../../config/database';
 import { authenticate, requireRoles, AuthRequest } from '../../middleware/auth';
 import { Role } from '@prisma/client';
 import { getCachedOrFetch, cacheDel } from '../../lib/cache';
+import { setPublicCacheHeaders } from '../../utils/cacheHeaders';
 
 const router = Router();
 
@@ -56,7 +57,7 @@ router.get('/landing-page', async (req: Request, res: Response, next: NextFuncti
       return setting ? setting.valueJson : DEFAULT_LANDING_CONFIG;
     });
 
-    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
+    setPublicCacheHeaders(res);
     res.json({ config });
   } catch (error) {
     next(error);
@@ -107,7 +108,7 @@ router.get('/session-pricing', async (req: Request, res: Response, next: NextFun
       });
       return setting?.valueJson || DEFAULT_SESSION_PRICING;
     });
-    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
+    setPublicCacheHeaders(res);
     res.json({ pricing });
   } catch (error) {
     next(error);
@@ -155,7 +156,7 @@ router.get('/notification-config', async (req: Request, res: Response, next: Nex
         }
       );
     });
-    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
+    setPublicCacheHeaders(res);
     res.json({ config });
   } catch (error) {
     next(error);
@@ -202,7 +203,7 @@ router.get('/currency', async (req: Request, res: Response, next: NextFunction) 
         symbol: currency === 'ILS' ? '₪' : '$',
       };
     });
-    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
+    setPublicCacheHeaders(res);
     res.json(data);
   } catch (error) {
     next(error);
@@ -354,7 +355,7 @@ router.get('/teacher-videos', async (req: Request, res: Response, next: NextFunc
       return DEFAULT_TEACHER_VIDEOS;
     });
 
-    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
+    setPublicCacheHeaders(res);
     res.json({ videos });
   } catch (error) {
     next(error);

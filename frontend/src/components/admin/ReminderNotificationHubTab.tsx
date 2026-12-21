@@ -50,6 +50,7 @@ export const ReminderNotificationHubTab: React.FC<ReminderNotificationHubTabProp
       return res.data?.stats;
     },
     refetchInterval: 30 * 1000,
+    refetchIntervalInBackground: false,
   });
 
   // Config query

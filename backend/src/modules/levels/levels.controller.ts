@@ -1,9 +1,10 @@
 import { Request, Response } from 'express';
 import * as levelsService from './levels.service';
+import { setPublicCacheHeaders } from '../../utils/cacheHeaders';
 
 export async function listLevels(req: Request, res: Response) {
   const levels = await levelsService.listLevels();
-  res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
+  setPublicCacheHeaders(res);
   res.json(levels);
 }
 

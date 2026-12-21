@@ -25,8 +25,13 @@ export default defineConfig({
   },
   build: {
     target: 'es2020',
+    minify: 'esbuild',
+    cssMinify: 'esbuild',
     sourcemap: false,
     cssCodeSplit: true,
+    modulePreload: {
+      polyfill: false,
+    },
     rollupOptions: {
       output: {
         manualChunks: {

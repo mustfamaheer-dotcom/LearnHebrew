@@ -305,7 +305,6 @@ model User {
   createdFreeTrials      FreeTrial[]                 @relation("CreatedFreeTrials")
   notificationPreference UserNotificationPreference?
 
-  @@index([email])
   @@index([role])
   @@index([phone])
   @@index([parentId])
@@ -336,8 +335,8 @@ model RefreshToken {
   userAgent  String?
   createdAt  DateTime @default(now())
 
-  @@index([userId])
-  @@index([tokenHash])
+  @@index([userId, revoked, createdAt])
+  @@index([expiresAt])
 }
 
 // ----------------------------------------------------
@@ -383,7 +382,6 @@ model Student {
   freeTrials             FreeTrial[]
   learningTracks         StudentLearningTrack[]
 
-  @@index([userId])
   @@index([levelId])
   @@index([level])
 }
@@ -422,8 +420,6 @@ model Teacher {
   surveys          TeacherSurvey[]
   recordedSessions RecordedSession[]
   freeTrials       FreeTrial[]
-
-  @@index([userId])
 }
 
 // ----------------------------------------------------
@@ -485,7 +481,7 @@ model StudentPackage {
 
   lessons Lesson[]
 
-  @@index([studentId])
+  @@index([studentId, status, createdAt])
   @@index([status])
   @@index([endDate])
 }
@@ -545,7 +541,7 @@ model Payment {
   studentPackage StudentPackage?
 
   @@index([studentId])
-  @@index([status])
+  @@index([status, createdAt])
   @@index([createdById])
   @@index([createdAt])
 }
@@ -615,11 +611,9 @@ model Lesson {
   gameUnlocks      StudentGameUnlock[]
   recordedSessions RecordedSession[]
 
-  @@index([studentId])
-  @@index([teacherId])
   @@index([scheduledAt])
-  @@index([status])
   @@index([studentId, scheduledAt])
+  @@index([studentId, status, scheduledAt])
   @@index([teacherId, scheduledAt])
   @@index([status, scheduledAt])
 }
@@ -826,7 +820,7 @@ model PointsLedger {
   description String?
   createdAt   DateTime        @default(now())
 
-  @@index([studentId])
+  @@index([studentId, createdAt])
   @@index([eventType])
 }
 
@@ -892,7 +886,7 @@ model Homework {
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 
-  @@index([studentId])
+  @@index([studentId, createdAt])
   @@index([teacherId])
   @@index([templateId])
   @@index([status])
@@ -959,7 +953,6 @@ model Notification {
   metaJson  Json?
   createdAt DateTime             @default(now())
 
-  @@index([userId, isRead])
   @@index([userId, createdAt])
   @@index([userId, isRead, createdAt])
   @@index([category])
@@ -1019,8 +1012,6 @@ model SystemLog {
   metaJson   Json?
   createdAt  DateTime    @default(now())
 
-  @@index([level])
-  @@index([category])
   @@index([createdAt])
   @@index([userId])
   @@index([statusCode])
@@ -1356,7 +1347,7 @@ model FreeTrial {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
-  @@index([status])
+  @@index([status, scheduledAt])
   @@index([scheduledAt])
   @@index([teacherId])
   @@index([createdById])

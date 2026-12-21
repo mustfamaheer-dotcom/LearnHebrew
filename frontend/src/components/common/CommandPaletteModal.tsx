@@ -48,7 +48,9 @@ interface Props {
 
 export const CommandPaletteModal: React.FC<Props> = ({ isOpen, onClose, onNavigateTab }) => {
   const navigate = useNavigate();
-  const { user, logout, openProfileModal } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
+  const openProfileModal = useAuthStore((s) => s.openProfileModal);
   const { theme, toggleTheme } = useThemeStore();
   const { language, setLanguage } = useTranslation();
   const [query, setQuery] = useState('');

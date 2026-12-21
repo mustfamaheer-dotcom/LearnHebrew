@@ -9,7 +9,7 @@ import { api } from '../lib/api';
  * Automatically synchronizes with dynamic RBAC customizations made in Admin Matrix.
  */
 export function usePermissions() {
-  const { user } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
 
   const { data: myPermissionsData, isLoading } = useQuery({
     queryKey: ['myPermissions', user?.role, user?.id],

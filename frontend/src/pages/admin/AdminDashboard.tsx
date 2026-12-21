@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useTransition, Suspense } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
@@ -167,6 +167,7 @@ export const AdminDashboard: React.FC = () => {
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((state) => state.user);
   const { isCollapsed, isMobileOpen, setMobileOpen } = useSidebarStore();
+  const [, startTransition] = useTransition();
 
   // Active navigation tab
   const [activeTab, setActiveTab] = useState<
@@ -339,7 +340,6 @@ export const AdminDashboard: React.FC = () => {
   }, []);
 
   const handleTabChange = (tabId: string) => {
-    setActiveTab(tabId as any);
     setIsMobileMoreOpen(false);
     setMobileOpen(false);
     try {
@@ -349,6 +349,9 @@ export const AdminDashboard: React.FC = () => {
     } catch {
       // ignore
     }
+    startTransition(() => {
+      setActiveTab(tabId as any);
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -1147,54 +1150,83 @@ export const AdminDashboard: React.FC = () => {
     });
   };
 
-  const studentsList = usersData?.filter((u: any) => u.role === 'STUDENT') || [];
-  const teachersList = usersData?.filter((u: any) => u.role === 'TEACHER') || [];
+  const studentsList = useMemo(
+    () => (usersData || []).filter((u: any) => u.role === 'STUDENT'),
+    [usersData]
+  );
+  const teachersList = useMemo(
+    () => (usersData || []).filter((u: any) => u.role === 'TEACHER'),
+    [usersData]
+  );
 
-  const filteredUsers = (usersData || []).filter((u: any) => {
-    const matchesRole = userRoleFilter === 'ALL' || u.role === userRoleFilter;
-    const matchesStatus =
-      userStatusFilter === 'ALL' ||
-      (userStatusFilter === 'ACTIVE' && u.isActive !== false) ||
-      (userStatusFilter === 'INACTIVE' && u.isActive === false);
+  const filteredUsers = useMemo(() => {
     const term = userSearchTerm.trim().toLowerCase();
-    const matchesSearch =
-      !term ||
-      u.email?.toLowerCase().includes(term) ||
-      u.firstName?.toLowerCase().includes(term) ||
-      u.lastName?.toLowerCase().includes(term) ||
-      (u.phone && u.phone.toLowerCase().includes(term)) ||
-      (u.parent?.email && u.parent.email.toLowerCase().includes(term)) ||
-      (u.parent?.phone && u.parent.phone.toLowerCase().includes(term)) ||
-      (u.parent?.firstName && u.parent.firstName.toLowerCase().includes(term)) ||
-      (u.parent?.lastName && u.parent.lastName.toLowerCase().includes(term)) ||
-      (Array.isArray(u.children) &&
-        u.children.some(
-          (c: any) =>
-            (c.email && c.email.toLowerCase().includes(term)) ||
-            (c.phone && c.phone.toLowerCase().includes(term)) ||
-            (c.firstName && c.firstName.toLowerCase().includes(term)) ||
-            (c.lastName && c.lastName.toLowerCase().includes(term))
-        )) ||
-      (u.id && u.id.toLowerCase().includes(term));
-    return matchesRole && matchesStatus && matchesSearch;
-  });
-
-  const totalActivePackageSessions = (usersData || [])
-    .filter((u: any) => u.role === 'STUDENT' && u.studentProfile?.sessionBalances)
-    .reduce((sum: number, u: any) => {
-      const sbs = u.studentProfile?.sessionBalances || [];
-      return sum + sbs.reduce((bSum: number, sb: any) => bSum + Number(sb.balance || 0), 0);
-    }, 0);
-  const activeStudentsCount = (usersData || []).filter((u: any) => u.role === 'STUDENT' && u.isActive !== false).length;
-  const certifiedTeachersCount = (usersData || []).filter((u: any) => u.role === 'TEACHER').length;
-  const platformOwnersCount = (usersData || []).filter((u: any) => u.role === 'SUPER_ADMIN' || u.role === 'ADMIN').length;
-  const lowQuotaStudentsList = (usersData || [])
-    .filter((u: any) => {
-      if (u.role !== 'STUDENT' || !u.studentProfile) return false;
-      const sbs = u.studentProfile?.sessionBalances || [];
-      const totalSessions = sbs.reduce((bSum: number, sb: any) => bSum + Number(sb.balance || 0), 0);
-      return totalSessions <= 1;
+    return (usersData || []).filter((u: any) => {
+      const matchesRole = userRoleFilter === 'ALL' || u.role === userRoleFilter;
+      const matchesStatus =
+        userStatusFilter === 'ALL' ||
+        (userStatusFilter === 'ACTIVE' && u.isActive !== false) ||
+        (userStatusFilter === 'INACTIVE' && u.isActive === false);
+      if (!matchesRole || !matchesStatus) return false;
+      if (!term) return true;
+      return (
+        u.email?.toLowerCase().includes(term) ||
+        u.firstName?.toLowerCase().includes(term) ||
+        u.lastName?.toLowerCase().includes(term) ||
+        (u.phone && u.phone.toLowerCase().includes(term)) ||
+        (u.parent?.email && u.parent.email.toLowerCase().includes(term)) ||
+        (u.parent?.phone && u.parent.phone.toLowerCase().includes(term)) ||
+        (u.parent?.firstName && u.parent.firstName.toLowerCase().includes(term)) ||
+        (u.parent?.lastName && u.parent.lastName.toLowerCase().includes(term)) ||
+        (Array.isArray(u.children) &&
+          u.children.some(
+            (c: any) =>
+              (c.email && c.email.toLowerCase().includes(term)) ||
+              (c.phone && c.phone.toLowerCase().includes(term)) ||
+              (c.firstName && c.firstName.toLowerCase().includes(term)) ||
+              (c.lastName && c.lastName.toLowerCase().includes(term))
+          )) ||
+        (u.id && u.id.toLowerCase().includes(term))
+      );
     });
+  }, [usersData, userRoleFilter, userStatusFilter, userSearchTerm]);
+
+  const {
+    totalActivePackageSessions,
+    activeStudentsCount,
+    certifiedTeachersCount,
+    platformOwnersCount,
+    lowQuotaStudentsList,
+  } = useMemo(() => {
+    const list = usersData || [];
+    let activeSessions = 0;
+    let activeStudents = 0;
+    let teachers = 0;
+    let owners = 0;
+    const lowQuota: any[] = [];
+    for (const u of list) {
+      if (u.role === 'STUDENT') {
+        if (u.isActive !== false) activeStudents++;
+        if (u.studentProfile) {
+          const sbs = u.studentProfile.sessionBalances || [];
+          const totalSessions = sbs.reduce((bSum: number, sb: any) => bSum + Number(sb.balance || 0), 0);
+          activeSessions += totalSessions;
+          if (totalSessions <= 1) lowQuota.push(u);
+        }
+      } else if (u.role === 'TEACHER') {
+        teachers++;
+      } else if (u.role === 'SUPER_ADMIN' || u.role === 'ADMIN') {
+        owners++;
+      }
+    }
+    return {
+      totalActivePackageSessions: activeSessions,
+      activeStudentsCount: activeStudents,
+      certifiedTeachersCount: teachers,
+      platformOwnersCount: owners,
+      lowQuotaStudentsList: lowQuota,
+    };
+  }, [usersData]);
 
   const handleOpenAssignPackage = (student?: any) => {
     if (student?.studentProfile?.id) {
@@ -1205,24 +1237,48 @@ export const AdminDashboard: React.FC = () => {
     setIsAssigningPkg(true);
   };
 
-  const filteredLessons = (lessonsData || []).filter((l: any) => {
-    const matchesStatus = lessonStatusFilter === 'ALL' || l.status === lessonStatusFilter;
-    const dur = l.durationMinutes || 25;
-    const matchesDuration = lessonDurationFilter === 'ALL' || String(dur) === lessonDurationFilter;
+  const filteredLessons = useMemo(() => {
     const searchLower = lessonSearchTerm.toLowerCase();
-    const studentName = `${l.student?.user?.firstName || ''} ${l.student?.user?.lastName || ''} ${l.student?.user?.email || ''}`.toLowerCase();
-    const teacherName = `${l.teacher?.user?.firstName || ''} ${l.teacher?.user?.lastName || ''} ${l.teacher?.user?.email || ''}`.toLowerCase();
-    const matchesSearch = !lessonSearchTerm || studentName.includes(searchLower) || teacherName.includes(searchLower);
-    return matchesStatus && matchesDuration && matchesSearch;
-  });
+    return (lessonsData || []).filter((l: any) => {
+      const matchesStatus = lessonStatusFilter === 'ALL' || l.status === lessonStatusFilter;
+      if (!matchesStatus) return false;
+      const dur = l.durationMinutes || 25;
+      const matchesDuration = lessonDurationFilter === 'ALL' || String(dur) === lessonDurationFilter;
+      if (!matchesDuration) return false;
+      if (!searchLower) return true;
+      const studentName = `${l.student?.user?.firstName || ''} ${l.student?.user?.lastName || ''} ${l.student?.user?.email || ''}`.toLowerCase();
+      const teacherName = `${l.teacher?.user?.firstName || ''} ${l.teacher?.user?.lastName || ''} ${l.teacher?.user?.email || ''}`.toLowerCase();
+      return studentName.includes(searchLower) || teacherName.includes(searchLower);
+    });
+  }, [lessonsData, lessonStatusFilter, lessonDurationFilter, lessonSearchTerm]);
 
-  const totalLessonsCount = (lessonsData || []).length;
-  const scheduledLessonsCount = (lessonsData || []).filter((l: any) => l.status === 'SCHEDULED').length;
-  const completedLessonsCount = (lessonsData || []).filter((l: any) => l.status === 'COMPLETED').length;
-  const cancelledLessonsCount = (lessonsData || []).filter((l: any) => l.status === 'CANCELLED').length;
-  const totalMinutesDelivered = (lessonsData || [])
-    .filter((l: any) => l.status === 'COMPLETED')
-    .reduce((sum: number, l: any) => sum + (l.durationMinutes || 25), 0);
+  const {
+    totalLessonsCount,
+    scheduledLessonsCount,
+    completedLessonsCount,
+    cancelledLessonsCount,
+    totalMinutesDelivered,
+  } = useMemo(() => {
+    const list = lessonsData || [];
+    let scheduled = 0;
+    let completed = 0;
+    let cancelled = 0;
+    let minutes = 0;
+    for (const l of list) {
+      if (l.status === 'SCHEDULED') scheduled++;
+      else if (l.status === 'COMPLETED') {
+        completed++;
+        minutes += l.durationMinutes || 25;
+      } else if (l.status === 'CANCELLED') cancelled++;
+    }
+    return {
+      totalLessonsCount: list.length,
+      scheduledLessonsCount: scheduled,
+      completedLessonsCount: completed,
+      cancelledLessonsCount: cancelled,
+      totalMinutesDelivered: minutes,
+    };
+  }, [lessonsData]);
 
   const navItems = [
     {
@@ -1567,7 +1623,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
 
                   {/* 2. Interactive Administrator Quick Actions Command Center */}
-                  <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-xs">
+                  <div className="bg-white/95 dark:bg-slate-900/95 rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-xs">
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-2.5">
                         <div className="w-7 h-7 rounded-xl bg-brand-teal-50 dark:bg-brand-teal-950/70 text-brand-teal-700 dark:text-brand-teal-400 flex items-center justify-center font-bold">
@@ -6506,7 +6562,7 @@ export const AdminDashboard: React.FC = () => {
       onClick={() => setIsMobileMoreOpen(false)}
     >
       <div
-        className="w-full max-w-lg bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border-t border-x border-slate-200/90 dark:border-slate-800/90 rounded-t-3xl p-5 pb-32 space-y-4 shadow-2xl animate-in slide-in-from-bottom duration-300"
+        className="w-full max-w-lg bg-white/98 dark:bg-slate-900/98 backdrop-blur-md border-t border-x border-slate-200/90 dark:border-slate-800/90 rounded-t-3xl p-5 pb-32 space-y-4 shadow-2xl animate-in slide-in-from-bottom duration-300"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Grab Handle */}

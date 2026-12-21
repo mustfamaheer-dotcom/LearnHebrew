@@ -7,7 +7,8 @@ import { useTranslation } from '../../hooks/useTranslation';
 import { toast } from '../../store/toastStore';
 
 export const FamilyProfileSwitcher: React.FC = () => {
-  const { user, setAuth } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
+  const setAuth = useAuthStore((s) => s.setAuth);
   const { language } = useTranslation();
   const queryClient = useQueryClient();
   const isAr = language === 'ar';

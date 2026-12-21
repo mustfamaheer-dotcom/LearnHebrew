@@ -31,7 +31,10 @@ const LANGUAGES_LIST: { code: LanguagePref; label: string; nativeLabel: string; 
 ];
 
 export const Navbar: React.FC = () => {
-  const { user, accessToken, logout, openProfileModal } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
+  const accessToken = useAuthStore((s) => s.accessToken);
+  const logout = useAuthStore((s) => s.logout);
+  const openProfileModal = useAuthStore((s) => s.openProfileModal);
   const { theme, toggleTheme } = useThemeStore();
   const { t, language, setLanguage } = useTranslation();
   const navigate = useNavigate();
@@ -68,7 +71,7 @@ export const Navbar: React.FC = () => {
 
   return (
     <>
-      <header className="fixed top-0 inset-x-0 z-40 bg-white/90 dark:bg-slate-950/90 backdrop-blur-xl border-b border-slate-200/60 dark:border-slate-800/80 shadow-xs transition-colors duration-200">
+      <header className="fixed top-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200/60 dark:border-slate-800/80 shadow-xs transition-colors duration-200">
         <div className="w-full px-3 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 sm:h-20 gap-2">
           {/* Logo & Brand Name */}
@@ -86,7 +89,7 @@ export const Navbar: React.FC = () => {
                   <span className="text-base sm:text-2xl font-black tracking-tight text-brand-teal-900 dark:text-brand-teal-100 group-hover:text-brand-teal-700 dark:group-hover:text-brand-teal-300 transition-colors whitespace-nowrap">
                     Engrew
                   </span>
-                  <span className="w-1.5 sm:w-2 h-1.5 sm:h-2 rounded-full bg-brand-olive-500 animate-pulse shrink-0"></span>
+                  <span className="w-1.5 sm:w-2 h-1.5 sm:h-2 rounded-full bg-brand-olive-500 shrink-0"></span>
                 </div>
                 <span className="hidden sm:block text-[9px] sm:text-[11px] font-semibold text-brand-teal-700/80 dark:text-brand-teal-300/80 uppercase tracking-wider truncate">
                   {language === 'he' ? 'אקדמיה לעברית ואנגלית' : (language === 'ar' ? 'أكاديمية اللغة العبرية والإنجليزية' : 'Hebrew & English Academy')}

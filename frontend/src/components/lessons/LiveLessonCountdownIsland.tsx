@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Video, Calendar, Clock, ExternalLink, Download, Sparkles } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import { getGoogleCalendarUrl, downloadIcsFile } from '../../utils/calendarSync';
@@ -30,18 +30,37 @@ interface Props {
 
 export const LiveLessonCountdownIsland: React.FC<Props> = ({ lessons, userRole }) => {
   const { language } = useTranslation();
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
 
-  // Keep countdown updated every 10 seconds
+  // Check if there is any active/upcoming lesson before starting a timer
+  const upcomingLesson = useMemo(() => {
+    if (!lessons || lessons.length === 0) return undefined;
+    return [...lessons]
+      .filter((l) => new Date(l.scheduledAt).getTime() + (l.durationMinutes || 25) * 60 * 1000 > now)
+      .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())[0];
+  }, [lessons, now]);
+
+  const hasUpcoming = Boolean(upcomingLesson);
+
+  // Keep countdown updated every 10 seconds only while there is an upcoming lesson and tab is visible
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 10000);
-    return () => clearInterval(timer);
-  }, []);
-
-  // Find nearest upcoming lesson
-  const upcomingLesson = [...lessons]
-    .filter((l) => new Date(l.scheduledAt).getTime() + (l.durationMinutes || 25) * 60 * 1000 > now)
-    .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())[0];
+    if (!hasUpcoming) return;
+    const tick = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      setNow(Date.now());
+    };
+    const timer = setInterval(tick, 10000);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        setNow(Date.now());
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [hasUpcoming]);
 
   if (!upcomingLesson) return null;
 
@@ -118,13 +137,15 @@ export const LiveLessonCountdownIsland: React.FC<Props> = ({ lessons, userRole }
       className={`relative overflow-hidden rounded-3xl p-4 sm:p-5 transition-all duration-300 shadow-md ${
         isLiveNow || isImminent
           ? 'bg-gradient-to-r from-emerald-950 via-teal-900 to-slate-900 border-2 border-emerald-400/80 shadow-emerald-500/20'
-          : 'bg-white/90 dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-800 backdrop-blur-xl'
+          : 'bg-white/95 dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800'
       }`}
     >
-      {/* Specular Ambient Glow */}
+      {/* Subtle Ambient Tint (GPU-friendly radial gradient instead of heavy blur filter) */}
       <div
-        className={`absolute -top-10 -right-10 w-40 h-40 rounded-full blur-2xl pointer-events-none ${
-          isLiveNow || isImminent ? 'bg-emerald-400/20' : 'bg-brand-teal-500/10'
+        className={`absolute -top-10 -right-10 w-40 h-40 rounded-full pointer-events-none ${
+          isLiveNow || isImminent
+            ? 'bg-[radial-gradient(circle,rgba(52,211,153,0.22)_0%,transparent_70%)]'
+            : 'bg-[radial-gradient(circle,rgba(20,184,166,0.12)_0%,transparent_70%)]'
         }`}
       />
 

@@ -8,7 +8,8 @@ interface ProtectedRouteProps {
 }
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) => {
-  const { user, accessToken } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
+  const accessToken = useAuthStore((s) => s.accessToken);
   const storedToken = typeof window !== 'undefined' ? localStorage.getItem('learnhebrew_token') : null;
   const storedUserRaw = typeof window !== 'undefined' ? localStorage.getItem('learnhebrew_user') : null;
 

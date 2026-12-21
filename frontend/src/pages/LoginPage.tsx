@@ -152,20 +152,20 @@ export const LoginPage: React.FC = () => {
       dir={isRtl ? 'rtl' : 'ltr'}
       className="min-h-[calc(100dvh-4.5rem)] sm:min-h-[calc(100vh-5rem)] flex items-center justify-center px-4 py-8 sm:p-6 lg:p-10 relative overflow-hidden"
     >
-      {/* Background ambient lighting effects */}
-      <div className="absolute top-1/4 start-1/4 -translate-x-1/2 -translate-y-1/2 w-80 sm:w-[28rem] h-80 sm:h-[28rem] bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 end-1/4 translate-x-1/2 translate-y-1/2 w-80 sm:w-[28rem] h-80 sm:h-[28rem] bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+      {/* Background ambient lighting effects (GPU-friendly radial gradients) */}
+      <div className="absolute top-1/4 start-1/4 -translate-x-1/2 -translate-y-1/2 w-80 sm:w-[28rem] h-80 sm:h-[28rem] rounded-full bg-[radial-gradient(circle,rgba(20,184,166,0.12)_0%,transparent_70%)] pointer-events-none" />
+      <div className="absolute bottom-1/4 end-1/4 translate-x-1/2 translate-y-1/2 w-80 sm:w-[28rem] h-80 sm:h-[28rem] rounded-full bg-[radial-gradient(circle,rgba(16,185,129,0.12)_0%,transparent_70%)] pointer-events-none" />
 
       {/* Main Glassmorphic Card */}
-      <div className="w-full max-w-md lg:max-w-5xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-[0_20px_70px_-15px_rgba(15,80,100,0.18)] overflow-hidden lg:grid lg:grid-cols-12 relative z-10 transition-all">
+      <div className="w-full max-w-md lg:max-w-5xl bg-white/98 dark:bg-slate-900/98 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-[0_20px_70px_-15px_rgba(15,80,100,0.18)] overflow-hidden lg:grid lg:grid-cols-12 relative z-10 transition-all">
         
         {/* ========================================================================= */}
         {/* DESKTOP-ONLY LEFT PANEL: Engrew Branded Experience                         */}
         {/* ========================================================================= */}
         <div className="hidden lg:flex lg:col-span-5 bg-gradient-to-br from-brand-teal-950 via-teal-900 to-slate-950 text-white p-8 lg:p-10 flex-col justify-between relative overflow-hidden">
           {/* Subtle decorative glow overlay */}
-          <div className="absolute top-0 right-0 w-72 h-72 bg-emerald-400/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-72 h-72 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute top-0 right-0 w-72 h-72 rounded-full bg-[radial-gradient(circle,rgba(52,211,153,0.14)_0%,transparent_70%)] pointer-events-none" />
+          <div className="absolute bottom-0 left-0 w-72 h-72 rounded-full bg-[radial-gradient(circle,rgba(20,184,166,0.14)_0%,transparent_70%)] pointer-events-none" />
 
           {/* Top Brand & Academy Info */}
           <div className="space-y-6 relative z-10">

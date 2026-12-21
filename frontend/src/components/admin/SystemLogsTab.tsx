@@ -89,6 +89,7 @@ export const SystemLogsTab: React.FC = () => {
       return res.data;
     },
     refetchInterval: isLive ? 15000 : false,
+    refetchIntervalInBackground: false,
   });
 
   // 2. Logs Stream Query
@@ -107,6 +108,7 @@ export const SystemLogsTab: React.FC = () => {
       return res.data;
     },
     refetchInterval: isLive ? 15000 : false,
+    refetchIntervalInBackground: false,
   });
 
   // 3. Purge Mutation

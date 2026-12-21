@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Bell } from 'lucide-react';
 import { api, API_BASE_URL } from '../../lib/api';
 import { useAuthStore } from '../../store/authStore';
@@ -8,7 +8,8 @@ import { toast } from '../../store/toastStore';
 import { useTranslation } from '../../hooks/useTranslation';
 
 export const NotificationBell: React.FC = () => {
-  const { user, accessToken } = useAuthStore();
+  const userId = useAuthStore((s) => s.user?.id);
+  const accessToken = useAuthStore((s) => s.accessToken);
   const { language } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -18,6 +19,16 @@ export const NotificationBell: React.FC = () => {
   });
 
   const eventSourceRef = useRef<EventSource | null>(null);
+  const soundEnabledRef = useRef(soundEnabled);
+  const languageRef = useRef(language);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
 
   // Toggle sound setting
   const toggleSound = () => {
@@ -26,9 +37,10 @@ export const NotificationBell: React.FC = () => {
     localStorage.setItem('engrew_notification_sound', String(next));
   };
 
-  // Fetch initial notifications
-  const fetchNotifications = async () => {
-    if (!user || !accessToken) return;
+  // Fetch notifications (skips when unauthenticated or tab is hidden)
+  const fetchNotifications = useCallback(async (force = false) => {
+    if (!userId || !accessToken) return;
+    if (!force && typeof document !== 'undefined' && document.hidden) return;
     try {
       const res = await api.get('/notifications?limit=30');
       if (res.data?.notifications) {
@@ -38,16 +50,19 @@ export const NotificationBell: React.FC = () => {
     } catch {
       // Quiet fail if offline
     }
-  };
+  }, [userId, accessToken]);
 
-  // Establish SSE Stream
+  // Establish SSE Stream & visibility-aware polling
   useEffect(() => {
-    if (!user || !accessToken) return;
+    if (!userId || !accessToken) return;
 
-    fetchNotifications();
+    fetchNotifications(true);
 
-    // Background polling fallback every 60 seconds
-    const pollInterval = setInterval(fetchNotifications, 60 * 1000);
+    // Background polling fallback every 60 seconds (skips when tab is hidden)
+    const pollInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchNotifications();
+    }, 60 * 1000);
 
     // Setup SSE connection
     try {
@@ -66,13 +81,14 @@ export const NotificationBell: React.FC = () => {
           setUnreadCount((c) => c + 1);
 
           // Play Audio Chime
-          if (soundEnabled) {
+          if (soundEnabledRef.current) {
             playNotificationChime();
           }
 
           // Display in-app toast notification
-          const title = language === 'he' ? (newNotif.titleHe || newNotif.titleEn) : (newNotif.titleEn || newNotif.title);
-          const body = language === 'he' ? (newNotif.bodyHe || newNotif.bodyEn) : (newNotif.bodyEn || newNotif.body);
+          const lang = languageRef.current;
+          const title = lang === 'he' ? (newNotif.titleHe || newNotif.titleEn) : (newNotif.titleEn || newNotif.title);
+          const body = lang === 'he' ? (newNotif.bodyHe || newNotif.bodyEn) : (newNotif.bodyEn || newNotif.body);
           
           toast.info(`${title}: ${body || ''}`);
         } catch (err) {
@@ -98,7 +114,7 @@ export const NotificationBell: React.FC = () => {
         eventSourceRef.current = null;
       }
     };
-  }, [user?.id, accessToken, soundEnabled, language]);
+  }, [userId, accessToken, fetchNotifications]);
 
   const handleMarkAsRead = async (id: string) => {
     try {
@@ -144,7 +160,7 @@ export const NotificationBell: React.FC = () => {
     }
   };
 
-  if (!user) return null;
+  if (!userId) return null;
 
   return (
     <>

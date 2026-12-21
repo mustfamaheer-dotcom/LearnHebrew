@@ -1,9 +1,10 @@
 import { Request, Response } from 'express';
 import * as service from './languages.service';
+import { setPublicCacheHeaders } from '../../utils/cacheHeaders';
 
 export async function listLanguages(req: Request, res: Response) {
   const langs = await service.listLanguages();
-  res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
+  setPublicCacheHeaders(res);
   res.json(langs);
 }
 

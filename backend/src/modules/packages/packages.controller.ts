@@ -2,6 +2,7 @@ import { Response, NextFunction } from 'express';
 import { z } from 'zod';
 import * as packagesService from './packages.service';
 import { AuthRequest } from '../../middleware/auth';
+import { setPublicCacheHeaders } from '../../utils/cacheHeaders';
 
 const createPackageSchema = z
   .object({
@@ -114,7 +115,7 @@ const grantCreditsSchema = z.object({
 export async function listPackagesHandler(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const packages = await packagesService.listPackages();
-    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
+    setPublicCacheHeaders(res);
     res.json({ packages });
   } catch (error) {
     next(error);

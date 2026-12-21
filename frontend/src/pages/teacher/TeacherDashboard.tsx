@@ -2455,7 +2455,7 @@ export const TeacherDashboard: React.FC = () => {
 
           {/* TAB 3: MY STUDENTS */}
           {activeTab === 'students' && (
-            <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6 transition-colors">
+            <div className="bg-white/95 dark:bg-slate-900/95 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6 transition-colors">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -2649,7 +2649,7 @@ export const TeacherDashboard: React.FC = () => {
           {activeTab === 'homework' && (
             <div className="space-y-6">
               {/* Header with Navigation Pills */}
-              <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5 transition-colors">
+              <div className="bg-white/95 dark:bg-slate-900/95 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5 transition-colors">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <h2 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -3039,7 +3039,7 @@ export const TeacherDashboard: React.FC = () => {
 
           {/* TAB: RECORDED SESSIONS (TEACHER VIEW) */}
           {activeTab === 'recordings' && (
-            <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6 transition-colors">
+            <div className="bg-white/95 dark:bg-slate-900/95 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6 transition-colors">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -5451,7 +5451,7 @@ export const TeacherDashboard: React.FC = () => {
           onClick={() => setIsMobileMoreOpen(false)}
         >
           <div
-            className="w-full max-w-lg bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border-t border-x border-slate-200/90 dark:border-slate-800/90 rounded-t-3xl p-5 pb-32 space-y-4 shadow-2xl animate-in slide-in-from-bottom duration-300"
+            className="w-full max-w-lg bg-white/98 dark:bg-slate-900/98 backdrop-blur-md border-t border-x border-slate-200/90 dark:border-slate-800/90 rounded-t-3xl p-5 pb-32 space-y-4 shadow-2xl animate-in slide-in-from-bottom duration-300"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Grab Handle */}

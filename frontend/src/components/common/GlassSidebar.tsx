@@ -124,7 +124,7 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
 
       {/* Fixed Left Sidebar */}
       <aside
-        className={`fixed top-16 sm:top-20 start-0 bottom-0 z-30 h-[calc(100vh-4rem)] sm:h-[calc(100vh-5rem)] border-e border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl flex flex-col justify-between transition-all duration-300 ease-in-out ${
+        className={`fixed top-16 sm:top-20 start-0 bottom-0 z-30 h-[calc(100vh-4rem)] sm:h-[calc(100vh-5rem)] border-e border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md flex flex-col justify-between transition-all duration-300 ease-in-out ${
           isOpenMobile
             ? 'flex z-[70] !top-0 !h-screen w-80 max-w-[85vw] shadow-2xl rounded-e-3xl sm:rounded-e-none'
             : isCollapsed
@@ -132,9 +132,9 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
             : 'hidden lg:flex w-72 xl:w-80'
         } ${className || ''}`}
       >
-        {/* Subtle Ambient Apple Aurora */}
-        <div className="absolute top-0 start-0 w-48 h-48 bg-gradient-to-br from-brand-teal-400/10 to-emerald-400/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 end-0 w-48 h-48 bg-gradient-to-tl from-brand-olive-400/10 to-teal-400/10 rounded-full blur-3xl pointer-events-none" />
+        {/* Subtle Ambient Apple Aurora (zero blur-3xl GPU filter) */}
+        <div className="absolute top-0 start-0 w-48 h-48 rounded-full bg-[radial-gradient(circle,rgba(45,212,191,0.12)_0%,transparent_70%)] pointer-events-none" />
+        <div className="absolute bottom-0 end-0 w-48 h-48 rounded-full bg-[radial-gradient(circle,rgba(163,230,53,0.08)_0%,transparent_70%)] pointer-events-none" />
 
         {/* Mobile Close Button (only when opened as mobile overlay) */}
         {isOpenMobile && onCloseMobile && (
@@ -264,7 +264,7 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
 
                     {/* Floating Flyout Menu on Hover (for Mother with Children or Tooltip) */}
                     {hasChildren ? (
-                      <div className="hidden lg:group-hover:flex flex-col absolute start-[calc(100%+0.65rem)] top-0 p-2.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200 dark:border-slate-800 shadow-2xl z-50 min-w-[200px] space-y-1 animate-in fade-in slide-in-from-left-2 duration-150">
+                      <div className="hidden lg:group-hover:flex flex-col absolute start-[calc(100%+0.65rem)] top-0 p-2.5 rounded-2xl bg-white/98 dark:bg-slate-900/98 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-2xl z-50 min-w-[200px] space-y-1 animate-in fade-in slide-in-from-left-2 duration-150">
                         <div className="px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 mb-1">
                           {label}
                         </div>
@@ -431,7 +431,7 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
                         handleSelectTab(item.id);
                       }
                     }}
-                    className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold transition-all group relative overflow-hidden bg-gradient-to-r from-brand-teal-950/90 via-slate-900/85 to-brand-teal-900/90 text-white shadow-[0_10px_25px_-5px_rgba(10,40,48,0.4),inset_0_1px_1px_rgba(255,255,255,0.2)] border border-white/20 dark:border-white/15 backdrop-blur-2xl"
+                    className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold transition-all group relative overflow-hidden bg-gradient-to-r from-brand-teal-950/95 via-slate-900/92 to-brand-teal-900/95 text-white shadow-[0_10px_25px_-5px_rgba(10,40,48,0.4),inset_0_1px_1px_rgba(255,255,255,0.2)] border border-white/20 dark:border-white/15"
                   >
                     {/* Top Glass Sheen */}
                     <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none" />
@@ -450,7 +450,7 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
                     </div>
 
                     {item.badge !== null && item.badge !== undefined && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wider shrink-0 bg-white/15 dark:bg-black/35 backdrop-blur-md text-emerald-300 border border-emerald-400/40 shadow-[0_0_10px_rgba(52,211,153,0.25)]">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wider shrink-0 bg-white/15 dark:bg-black/35 text-emerald-300 border border-emerald-400/40 shadow-[0_0_10px_rgba(52,211,153,0.25)]">
                         {item.badge}
                       </span>
                     )}
@@ -471,7 +471,7 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
                       handleSelectTab(item.id);
                     }
                   }}
-                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/80 hover:backdrop-blur-xl hover:border-slate-200/80 dark:hover:border-slate-700/80 border border-transparent transition-all group relative"
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100/90 dark:hover:bg-slate-800/90 hover:border-slate-200/80 dark:hover:border-slate-700/80 border border-transparent transition-all group relative"
                 >
                   <div className="flex items-center gap-3 min-w-0 truncate ps-2">
                     <Icon className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110 text-slate-500 dark:text-slate-400 group-hover:text-brand-teal-700 dark:group-hover:text-brand-teal-300" />
@@ -563,7 +563,7 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="bg-white/90 dark:bg-slate-900/90 p-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs backdrop-blur-md flex items-center justify-between gap-2.5 transition-colors">
+              <div className="bg-white/95 dark:bg-slate-900/95 p-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs flex items-center justify-between gap-2.5 transition-colors">
                 <button
                   type="button"
                   onClick={openProfileModal}

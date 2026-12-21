@@ -52,7 +52,7 @@ export const EnterpriseTabsContainer: React.FC<EnterpriseTabsContainerProps> = (
   currentTab,
 }) => {
   const { can } = usePermissions();
-  const { language } = useAuthStore();
+  const language = useAuthStore((s) => s.language);
   const [internalTab, setInternalTab] = useState<EnterpriseSubTab>(currentTab || 'levels');
 
   useEffect(() => {

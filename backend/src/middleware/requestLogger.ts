@@ -50,8 +50,8 @@ export function requestLogger(req: Request, res: Response, next: NextFunction) {
     return next();
   }
 
-  // Only log API requests
-  if (!req.path.startsWith('/api')) {
+  // Only log API requests (skip CORS preflight OPTIONS completely)
+  if (!req.path.startsWith('/api') || req.method === 'OPTIONS') {
     return next();
   }
 
@@ -60,6 +60,18 @@ export function requestLogger(req: Request, res: Response, next: NextFunction) {
   res.on('finish', () => {
     const durationMs = Date.now() - startTime;
     const statusCode = res.statusCode;
+
+    // Avoid DB connection starvation: only persist errors, slow requests (>600ms), and mutations.
+    // Routine fast 2xx/3xx GET/HEAD/OPTIONS reads must never contend for serverless DB pool slots.
+    const shouldPersist =
+      statusCode >= 400 ||
+      durationMs > 600 ||
+      (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS');
+
+    if (!shouldPersist) {
+      return;
+    }
+
     const userId = (req as AuthRequest).user?.userId;
     const path = req.originalUrl || req.path;
 
@@ -77,9 +89,9 @@ export function requestLogger(req: Request, res: Response, next: NextFunction) {
     const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip || req.socket?.remoteAddress;
     const userAgent = req.headers['user-agent'] as string | undefined;
 
-    // Capture metadata for non-2xx responses or slow queries (>800ms)
+    // Capture metadata for non-2xx responses or slow requests (>600ms)
     let meta: Record<string, any> | undefined = undefined;
-    if (statusCode >= 400 || durationMs > 800) {
+    if (statusCode >= 400 || durationMs > 600) {
       meta = {
         query: req.query && Object.keys(req.query).length > 0 ? req.query : undefined,
         body: req.body && Object.keys(req.body).length > 0 ? redactSensitive(req.body) : undefined,

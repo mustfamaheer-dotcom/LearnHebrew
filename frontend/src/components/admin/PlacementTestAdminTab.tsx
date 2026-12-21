@@ -112,7 +112,7 @@ const getLangMeta = (code?: string) => {
 };
 
 export const PlacementTestAdminTab: React.FC = () => {
-  const { language } = useAuthStore();
+  const language = useAuthStore((s) => s.language);
 
   const [activeSubTab, setActiveSubTab] = useState<'submissions' | 'questions'>('submissions');
 

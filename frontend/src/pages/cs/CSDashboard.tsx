@@ -194,9 +194,9 @@ export const CSDashboard: React.FC = () => {
 
   return (
     <div className="min-h-screen w-full relative">
-      {/* Background ambient Apple-style glow */}
-      <div className="absolute top-0 start-64 w-96 h-96 bg-brand-teal-500/10 rounded-full blur-3xl pointer-events-none -z-10" />
-      <div className="absolute top-96 end-12 w-96 h-96 bg-brand-olive-500/10 rounded-full blur-3xl pointer-events-none -z-10" />
+      {/* Background ambient Apple-style glow (GPU-friendly radial gradients) */}
+      <div className="absolute top-0 start-64 w-96 h-96 rounded-full bg-[radial-gradient(circle,rgba(20,184,166,0.12)_0%,transparent_70%)] pointer-events-none -z-10" />
+      <div className="absolute top-96 end-12 w-96 h-96 rounded-full bg-[radial-gradient(circle,rgba(163,230,53,0.10)_0%,transparent_70%)] pointer-events-none -z-10" />
 
       <div className="w-full">
         {/* Apple-Style Glassy Left Sidebar */}
