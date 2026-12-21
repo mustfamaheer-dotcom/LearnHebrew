@@ -1,6 +1,12 @@
 {
   "version": 2,
   "regions": ["dub1"],
+  "crons": [
+    {
+      "path": "/api/v1/system-logs/cron-maintenance",
+      "schedule": "0 3 * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",

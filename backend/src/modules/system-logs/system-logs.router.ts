@@ -6,6 +6,80 @@ import { Role, LogLevel, LogCategory, Prisma } from '@prisma/client';
 
 const router = Router();
 
+/**
+ * Shared DB maintenance helper: prunes expired/old-revoked RefreshTokens and stale SystemLogs.
+ */
+async function runDatabaseMaintenance() {
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+  const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+
+  const [infoGetDeleted, oldInfoDeleted, oldWarnDeleted, oldErrorDeleted, staleTokensDeleted] =
+    await Promise.all([
+      prisma.systemLog.deleteMany({
+        where: {
+          level: LogLevel.INFO,
+          method: 'GET',
+          OR: [{ statusCode: null }, { statusCode: { lt: 400 } }],
+        },
+      }),
+      prisma.systemLog.deleteMany({
+        where: { level: LogLevel.INFO, createdAt: { lt: sevenDaysAgo } },
+      }),
+      prisma.systemLog.deleteMany({
+        where: { level: LogLevel.WARN, createdAt: { lt: thirtyDaysAgo } },
+      }),
+      prisma.systemLog.deleteMany({
+        where: {
+          level: { in: [LogLevel.ERROR, LogLevel.CRITICAL] },
+          createdAt: { lt: ninetyDaysAgo },
+        },
+      }),
+      prisma.refreshToken.deleteMany({
+        where: {
+          OR: [
+            { expiresAt: { lt: new Date() } },
+            { revoked: true, createdAt: { lt: twoDaysAgo } },
+          ],
+        },
+      }),
+    ]);
+
+  return {
+    deletedSystemLogs:
+      infoGetDeleted.count + oldInfoDeleted.count + oldWarnDeleted.count + oldErrorDeleted.count,
+    deletedRefreshTokens: staleTokensDeleted.count,
+    breakdown: {
+      infoGetReads: infoGetDeleted.count,
+      oldInfo7d: oldInfoDeleted.count,
+      oldWarn30d: oldWarnDeleted.count,
+      oldErrors90d: oldErrorDeleted.count,
+      staleRefreshTokens: staleTokensDeleted.count,
+    },
+  };
+}
+
+/**
+ * Automated daily Vercel Cron endpoint (0 3 * * *).
+ * Requires Authorization: Bearer <CRON_SECRET> when CRON_SECRET env var is set.
+ */
+router.get('/cron-maintenance', async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const cronSecret = process.env.CRON_SECRET;
+    if (cronSecret) {
+      const authHeader = req.headers.authorization;
+      if (authHeader !== `Bearer ${cronSecret}`) {
+        return res.status(401).json({ error: 'Unauthorized cron invocation' });
+      }
+    }
+    const result = await runDatabaseMaintenance();
+    res.json({ ok: true, timestamp: new Date().toISOString(), ...result });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Strictly locked to Platform Owner (SUPER_ADMIN) or authorized role with audit:view_logs permission
 router.use(authenticate, requireRoles(Role.SUPER_ADMIN, Role.ADMIN), requirePermission('audit:view_logs'));
 
@@ -305,24 +379,56 @@ router.get('/:id', async (req: AuthRequest, res: Response, next: NextFunction) =
 
 /**
  * 5. DELETE /api/v1/system-logs/purge
- * Safe retention cleanup (minimum 7 days)
+ * Safe retention cleanup (minimum 7 days) + stale RefreshToken cleanup
  */
 router.delete('/purge', async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const days = Math.max(7, parseInt(req.body.days, 10) || 30);
     const cutoffDate = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
 
-    const deleteResult = await prisma.systemLog.deleteMany({
-      where: {
-        createdAt: { lt: cutoffDate },
-      },
-    });
+    const [deleteResult, tokenResult] = await Promise.all([
+      prisma.systemLog.deleteMany({
+        where: {
+          OR: [
+            { createdAt: { lt: cutoffDate } },
+            {
+              level: LogLevel.INFO,
+              method: 'GET',
+              OR: [{ statusCode: null }, { statusCode: { lt: 400 } }],
+            },
+          ],
+        },
+      }),
+      prisma.refreshToken.deleteMany({
+        where: {
+          OR: [
+            { expiresAt: { lt: new Date() } },
+            { revoked: true, createdAt: { lt: twoDaysAgo } },
+          ],
+        },
+      }),
+    ]);
 
     res.json({
-      message: `Successfully purged system logs older than ${days} days`,
+      message: `Purged ${deleteResult.count} logs and ${tokenResult.count} expired/revoked tokens`,
       deletedCount: deleteResult.count,
+      deletedTokensCount: tokenResult.count,
       cutoffDate,
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * 6. POST /api/v1/system-logs/maintenance
+ * Manual trigger of full tiered SystemLog & RefreshToken maintenance
+ */
+router.post('/maintenance', async (_req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const result = await runDatabaseMaintenance();
+    res.json({ ok: true, ...result });
   } catch (error) {
     next(error);
   }

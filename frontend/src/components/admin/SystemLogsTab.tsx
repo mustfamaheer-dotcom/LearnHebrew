@@ -121,15 +121,38 @@ export const SystemLogsTab: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['systemLogs'] });
       queryClient.invalidateQueries({ queryKey: ['systemLogsStats'] });
       setIsPurgeModalOpen(false);
+      const tokenCount = data.deletedTokensCount || 0;
       toast.success(
         language === 'he'
-          ? `נמחקו ${data.deletedCount} יומנים ישנים בהצלחה`
-          : `Successfully purged ${data.deletedCount} historical logs`,
-        language === 'he' ? 'נוקה בהצלחה' : 'Purged'
+          ? `נמחקו ${data.deletedCount} יומנים ו-${tokenCount} אסימוני רענון ישנים בהצלחה`
+          : `Purged ${data.deletedCount} logs and ${tokenCount} expired/revoked refresh tokens`,
+        language === 'he' ? 'נוקה בהצלחה' : 'Cleanup Complete'
       );
     },
     onError: (err: any) => {
       toast.error(err.response?.data?.error || 'Failed to purge logs');
+    },
+  });
+
+  // 4. Smart Tiered Maintenance Mutation
+  const maintenanceMutation = useMutation({
+    mutationFn: async () => {
+      const res = await api.post('/system-logs/maintenance');
+      return res.data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['systemLogs'] });
+      queryClient.invalidateQueries({ queryKey: ['systemLogsStats'] });
+      setIsPurgeModalOpen(false);
+      toast.success(
+        language === 'he'
+          ? `תחזוקה הושלמה: נמחקו ${data.deletedSystemLogs} יומנים ו-${data.deletedRefreshTokens} אסימוני רענון`
+          : `Maintenance complete: removed ${data.deletedSystemLogs} logs and ${data.deletedRefreshTokens} stale tokens`,
+        language === 'he' ? 'תחזוקת DB הושלמה' : 'DB Maintenance Complete'
+      );
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.error || 'Failed to run database maintenance');
     },
   });
 
@@ -952,10 +975,37 @@ export const SystemLogsTab: React.FC = () => {
               </select>
             </div>
 
+            <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5" />
+                  <span>{language === 'he' ? 'תחזוקה חכמה (מומלץ)' : 'Smart Maintenance (Recommended)'}</span>
+                </div>
+                <button
+                  type="button"
+                  disabled={maintenanceMutation.isPending || purgeMutation.isPending}
+                  onClick={() => maintenanceMutation.mutate()}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-all disabled:opacity-50 flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  {maintenanceMutation.isPending ? (
+                    <RefreshCw className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Zap className="w-3 h-3" />
+                  )}
+                  <span>{language === 'he' ? 'הפעל עכשיו' : 'Run Now'}</span>
+                </button>
+              </div>
+              <p className="text-[11px] text-emerald-800/80 dark:text-emerald-200/80 leading-relaxed">
+                {language === 'he'
+                  ? 'מנקה INFO GET<400, יומני INFO מעל 7 ימים, WARN מעל 30, ERROR מעל 90 ואסימוני רענון שפג תוקפם (או בוטלו מעל 48 שעות). מתוזמן אוטומטית כל יום ב-03:00.'
+                  : 'Prunes noisy INFO GET<400 logs, INFO >7d, WARN >30d, ERROR/CRITICAL >90d, and expired/revoked refresh tokens (>48h). Runs automatically daily at 03:00 UTC.'}
+              </p>
+            </div>
+
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed bg-amber-500/10 p-3 rounded-xl border border-amber-500/20">
               ⚠️ {language === 'he'
-                ? 'פעולה זו תמחק לצמיתות את כל הרשומות הישנות מתאריך היעד. לא ניתן לבטל פעולה זו.'
-                : 'This action will permanently delete all telemetry logs older than the chosen period. This cannot be undone.'}
+                ? 'פעולה זו תמחק לצמיתות את היומנים הישנים, INFO GET<400 ואסימוני רענון ישנים. לא ניתן לבטל פעולה זו.'
+                : 'Purge permanently deletes logs older than the selected period plus INFO GET<400 entries and expired/old-revoked refresh tokens. This cannot be undone.'}
             </p>
 
             <div className="flex items-center justify-end gap-3 pt-2">
@@ -968,7 +1018,7 @@ export const SystemLogsTab: React.FC = () => {
               </button>
               <button
                 type="button"
-                disabled={purgeMutation.isPending}
+                disabled={purgeMutation.isPending || maintenanceMutation.isPending}
                 onClick={() => purgeMutation.mutate(purgeDays)}
                 className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-md shadow-rose-600/20 disabled:opacity-50 flex items-center gap-2"
               >
