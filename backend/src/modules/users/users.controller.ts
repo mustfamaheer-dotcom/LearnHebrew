@@ -177,3 +177,49 @@ export async function unlinkFamilyHandler(req: AuthRequest, res: Response, next:
     next(error);
   }
 }
+
+const updateProfileTracksSchema = z.object({
+  firstName: z.string().trim().min(1).max(100).optional(),
+  lastName: z.string().trim().min(1).max(100).optional(),
+  email: z.string().trim().email().max(150).optional(),
+  phone: z.string().trim().max(40).nullable().optional(),
+  nativeLanguageId: z.string().nullable().optional(),
+  learningTracks: z
+    .array(
+      z.object({
+        languageId: z.string().nullable().optional(),
+        languageCode: z.string().min(1).max(10),
+        levelId: z.string().nullable().optional(),
+        levelCode: z.string().min(1).max(20),
+      })
+    )
+    .optional(),
+  packageId: z.string().nullable().optional(),
+  notes: z.string().max(2000).nullable().optional(),
+});
+
+export async function updateStudentProfileHandler(req: AuthRequest, res: Response, next: NextFunction) {
+  try {
+    const data = updateProfileTracksSchema.parse(req.body);
+    const user = await usersService.updateStudentProfileAndTracks(req.params.id, data, req.user!.userId);
+    res.json({ success: true, user });
+  } catch (error) {
+    next(error);
+  }
+}
+
+const bonusLessonSchema = z.object({
+  sessionTypeId: z.string().min(1, 'Session type is required'),
+  quantity: z.coerce.number().int().min(1).max(50).default(1),
+  reason: z.string().trim().max(300).optional(),
+});
+
+export async function addBonusLessonHandler(req: AuthRequest, res: Response, next: NextFunction) {
+  try {
+    const data = bonusLessonSchema.parse(req.body);
+    const result = await usersService.addBonusLessonsToStudent(req.params.id, data, req.user!.userId);
+    res.status(201).json(result);
+  } catch (error) {
+    next(error);
+  }
+}

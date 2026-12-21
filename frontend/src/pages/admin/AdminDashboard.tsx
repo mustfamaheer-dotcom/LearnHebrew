@@ -25,6 +25,7 @@ const StudentCrmTable = React.lazy(() => import('../../components/admin/StudentC
 const PlatformSettingsNavModal = React.lazy(() => import('../../components/admin/PlatformSettingsNavModal').then((m) => ({ default: m.PlatformSettingsNavModal })));
 const FamilyManagementModal = React.lazy(() => import('../../components/admin/FamilyManagementModal').then((m) => ({ default: m.FamilyManagementModal })));
 const AddChildModal = React.lazy(() => import('../../components/admin/AddChildModal').then((m) => ({ default: m.AddChildModal })));
+const EditStudentProfileModal = React.lazy(() => import('../../components/admin/EditStudentProfileModal').then((m) => ({ default: m.EditStudentProfileModal })));
 const ShortsManagementTab = React.lazy(() => import('../../components/admin/ShortsManagementTab'));
 const HomeworkBankTab = React.lazy(() => import('../../components/admin/HomeworkBankTab'));
 
@@ -418,6 +419,7 @@ export const AdminDashboard: React.FC = () => {
   const [isFamilyModalOpen, setIsFamilyModalOpen] = useState(false);
   const [selectedFamilyUser, setSelectedFamilyUser] = useState<any | null>(null);
   const [isAddChildModalOpen, setIsAddChildModalOpen] = useState(false);
+  const [editingStudentUser, setEditingStudentUser] = useState<any | null>(null);
   const [addChildParent, setAddChildParent] = useState<any | null>(null);
   const [userTableViewMode, setUserTableViewMode] = useState<'CRM' | 'MATRIX'>('CRM');
 
@@ -3123,6 +3125,9 @@ export const AdminDashboard: React.FC = () => {
                       onOpenAddChildModal={(p) => {
                         setAddChildParent(p);
                         setIsAddChildModalOpen(true);
+                      }}
+                      onEditStudentProfile={(u) => {
+                        setEditingStudentUser(u);
                       }}
                       onToggleStatus={(userId, currentStatus) => {
                         updateUserMutation.mutate({
@@ -6950,6 +6955,25 @@ export const AdminDashboard: React.FC = () => {
             }}
             parentUser={addChildParent}
             levels={safeLevels}
+          />
+        </Suspense>
+      )}
+      {/* Edit Student Profile, Multi-Language Tags, +Gift Lesson & Package Modal */}
+      {editingStudentUser && (
+        <Suspense fallback={null}>
+          <EditStudentProfileModal
+            isOpen={!!editingStudentUser}
+            onClose={() => setEditingStudentUser(null)}
+            user={editingStudentUser}
+            languages={safeLanguages}
+            levels={safeLevels}
+            packages={packagesData || []}
+            sessionTypes={activeSessionTypes}
+            language={language as 'ar' | 'he' | 'en'}
+            onUpdated={() => {
+              queryClient.invalidateQueries({ queryKey: ['adminUsers'] });
+              queryClient.invalidateQueries({ queryKey: ['adminAnalytics'] });
+            }}
           />
         </Suspense>
       )}

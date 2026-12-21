@@ -9,6 +9,7 @@ const createGameSchema = z.object({
   titleHe: z.string().min(1),
   description: z.string().optional(),
   gameType: z.nativeEnum(GameType),
+  targetLanguage: z.enum(['he', 'en', 'ar']).optional().default('he'),
   level: z.nativeEnum(HebrewLevel),
   lessonId: z.string().uuid().optional().nullable(),
   configJson: z.any(),
@@ -20,6 +21,7 @@ const updateGameSchema = z.object({
   titleHe: z.string().min(1).optional(),
   description: z.string().optional(),
   gameType: z.nativeEnum(GameType).optional(),
+  targetLanguage: z.enum(['he', 'en', 'ar']).optional(),
   level: z.nativeEnum(HebrewLevel).optional(),
   lessonId: z.string().uuid().optional().nullable(),
   configJson: z.any().optional(),
@@ -36,9 +38,10 @@ export async function listGamesHandler(req: AuthRequest, res: Response, next: Ne
   try {
     const level = req.query.level as HebrewLevel | undefined;
     const gameType = req.query.gameType as GameType | undefined;
+    const targetLanguage = req.query.targetLanguage as string | undefined;
     const lessonId = req.query.lessonId as string | undefined;
     const createdById = req.query.createdById as string | undefined;
-    const games = await gamesService.listGames({ level, gameType, lessonId, createdById });
+    const games = await gamesService.listGames({ level, gameType, targetLanguage, lessonId, createdById });
     res.json({ games });
   } catch (error) {
     next(error);

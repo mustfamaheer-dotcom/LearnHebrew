@@ -5,6 +5,7 @@ import { logAuditEvent } from '../../utils/audit';
 import { generateAccessToken, generateRefreshToken } from '../../utils/jwt';
 import { invalidateRolePermissionCache } from '../../middleware/permission';
 import { invalidateUserAuthCache } from '../../middleware/auth';
+import { cacheInvalidatePrefix } from '../../lib/cache';
 import { assignPackageToStudent } from '../packages/packages.service';
 import { processAndSaveWebP } from '../../utils/imageProcessor';
 import crypto from 'crypto';
@@ -130,6 +131,13 @@ export async function listUsers(filters: {
           totalPoints: true,
           streakDays: true,
           lastLessonAt: true,
+          learningTracks: {
+            include: {
+              language: { select: { id: true, code: true, labelEn: true, labelNative: true, flagEmoji: true } },
+              level: { select: { id: true, code: true, labelEn: true, labelHe: true, color: true } },
+            },
+            orderBy: { createdAt: 'asc' },
+          },
           packages: {
             include: { package: true },
             orderBy: { createdAt: 'desc' },
@@ -796,5 +804,307 @@ export async function switchFamilyProfile(currentUserId: string, targetUserId: s
 
   const { passwordHash: _, ...safeUser } = targetUser;
   return { token, user: safeUser };
+}
+
+/**
+ * Admin: Edit student profile, multi-language learning tracks (with independent levels),
+ * and optionally change/assign a package.
+ */
+export async function updateStudentProfileAndTracks(
+  userId: string,
+  data: {
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    phone?: string | null;
+    nativeLanguageId?: string | null;
+    learningTracks?: Array<{
+      languageId?: string | null;
+      languageCode: string;
+      levelId?: string | null;
+      levelCode: string;
+    }>;
+    packageId?: string | null;
+    notes?: string | null;
+  },
+  actorId: string
+) {
+  const existing = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { studentProfile: true },
+  });
+  if (!existing) {
+    throw { status: 404, message: 'User not found' };
+  }
+
+  let studentProfile = existing.studentProfile;
+  if (!studentProfile && existing.role === Role.STUDENT) {
+    studentProfile = await prisma.student.create({
+      data: { userId: existing.id, level: 'BEGINNER' },
+    });
+  }
+
+  const updateUserData: any = {};
+  if (data.firstName !== undefined) updateUserData.firstName = data.firstName.trim();
+  if (data.lastName !== undefined) updateUserData.lastName = data.lastName.trim();
+  if (data.phone !== undefined) updateUserData.phone = data.phone?.trim() || null;
+  if (data.nativeLanguageId !== undefined) updateUserData.nativeLanguageId = data.nativeLanguageId || null;
+
+  if (data.email !== undefined && data.email.trim().toLowerCase() !== existing.email) {
+    const nextEmail = data.email.trim().toLowerCase();
+    const collision = await prisma.user.findUnique({ where: { email: nextEmail } });
+    if (collision) {
+      throw { status: 409, message: `Email "${nextEmail}" is already in use.` };
+    }
+    updateUserData.email = nextEmail;
+  }
+
+  // Handle multi-language learning tracks
+  if (studentProfile && Array.isArray(data.learningTracks)) {
+    const validTracks = data.learningTracks
+      .map((t) => ({
+        languageCode: (t.languageCode || '').trim().toLowerCase(),
+        languageId: t.languageId || null,
+        levelId: t.levelId || null,
+        levelCode: (t.levelCode || 'A1').trim().toUpperCase(),
+      }))
+      .filter((t) => t.languageCode);
+
+    // Resolve missing languageId/levelId from DB
+    const [allLanguages, allLevels] = await Promise.all([
+      prisma.language.findMany({ select: { id: true, code: true } }),
+      prisma.level.findMany({ select: { id: true, code: true } }),
+    ]);
+    const langByCode = new Map(allLanguages.map((l) => [l.code.toLowerCase(), l.id]));
+    const levelByCode = new Map(allLevels.map((l) => [l.code.toUpperCase(), l.id]));
+
+    await prisma.$transaction(async (tx) => {
+      await tx.studentLearningTrack.deleteMany({
+        where: { studentId: studentProfile!.id },
+      });
+
+      if (validTracks.length > 0) {
+        await tx.studentLearningTrack.createMany({
+          data: validTracks.map((t) => ({
+            studentId: studentProfile!.id,
+            languageCode: t.languageCode,
+            languageId: t.languageId || langByCode.get(t.languageCode) || null,
+            levelCode: t.levelCode,
+            levelId: t.levelId || levelByCode.get(t.levelCode) || null,
+          })),
+        });
+      }
+    });
+
+    // Keep legacy single-language fields in sync with the primary track
+    if (validTracks.length > 0) {
+      const primary = validTracks[0];
+      updateUserData.learningLanguageId = primary.languageId || langByCode.get(primary.languageCode) || null;
+      const levelEnumMap: Record<string, HebrewLevel> = {
+        A1: 'BEGINNER',
+        A2: 'ELEMENTARY',
+        B1: 'INTERMEDIATE',
+        B2: 'UPPER_INTERMEDIATE',
+        C1: 'ADVANCED',
+        C2: 'FLUENT',
+        NATIVE: 'FLUENT',
+      };
+      await prisma.student.update({
+        where: { id: studentProfile.id },
+        data: {
+          levelId: primary.levelId || levelByCode.get(primary.levelCode) || null,
+          level: levelEnumMap[primary.levelCode] || 'BEGINNER',
+          ...(data.notes !== undefined ? { notes: data.notes } : {}),
+        },
+      });
+    } else if (data.notes !== undefined) {
+      await prisma.student.update({
+        where: { id: studentProfile.id },
+        data: { notes: data.notes },
+      });
+    }
+  } else if (studentProfile && data.notes !== undefined) {
+    await prisma.student.update({
+      where: { id: studentProfile.id },
+      data: { notes: data.notes },
+    });
+  }
+
+  if (Object.keys(updateUserData).length > 0) {
+    await prisma.user.update({
+      where: { id: userId },
+      data: updateUserData,
+    });
+  }
+
+  // Optionally assign/change package immediately
+  if (studentProfile && data.packageId) {
+    await assignPackageToStudent({
+      packageId: data.packageId,
+      studentId: studentProfile.id,
+      assignedById: actorId,
+      startDate: new Date(),
+    });
+  }
+
+  await invalidateUserAuthCache(userId);
+  await Promise.all([
+    cacheInvalidatePrefix('student:'),
+    cacheInvalidatePrefix('teachers:students:'),
+    cacheInvalidatePrefix('analytics:'),
+  ]);
+
+  await logAuditEvent({
+    userId: actorId,
+    action: 'STUDENT_PROFILE_UPDATED',
+    entityType: 'User',
+    entityId: userId,
+    metaJson: {
+      tracks: data.learningTracks?.map((t) => `${t.languageCode}:${t.levelCode}`),
+      packageId: data.packageId || undefined,
+    },
+  });
+
+  const updated = await prisma.user.findUnique({
+    where: { id: userId },
+    include: {
+      nativeLanguage: true,
+      learningLanguage: true,
+      roleDefinition: true,
+      studentProfile: {
+        include: {
+          levelModel: true,
+          learningTracks: {
+            include: {
+              language: true,
+              level: true,
+            },
+            orderBy: { createdAt: 'asc' },
+          },
+          sessionBalances: { include: { sessionType: true } },
+          packages: { include: { package: true }, orderBy: { createdAt: 'desc' }, take: 5 },
+        },
+      },
+    },
+  });
+
+  if (updated) {
+    const { passwordHash: _, ...safe } = updated;
+    return safe;
+  }
+  return null;
+}
+
+/**
+ * Admin: Grant 1 or more gift / bonus lessons directly to a student's session balance.
+ */
+export async function addBonusLessonsToStudent(
+  userId: string,
+  data: {
+    sessionTypeId: string;
+    quantity?: number;
+    reason?: string;
+  },
+  actorId: string
+) {
+  const qty = Math.max(1, Math.min(50, Math.round(Number(data.quantity) || 1)));
+  const reason = (data.reason || 'Gift / Bonus Lesson').trim();
+
+  const [user, sessionType] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      include: { studentProfile: true },
+    }),
+    prisma.sessionType.findUnique({ where: { id: data.sessionTypeId } }),
+  ]);
+
+  if (!user) throw { status: 404, message: 'User not found' };
+  if (!sessionType) throw { status: 404, message: 'Session type not found' };
+
+  let student = user.studentProfile;
+  if (!student) {
+    student = await prisma.student.create({
+      data: { userId: user.id, level: 'BEGINNER' },
+    });
+  }
+
+  const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+
+  const updatedBalance = await prisma.$transaction(async (tx) => {
+    const bal = await tx.studentSessionBalance.upsert({
+      where: {
+        studentId_sessionTypeId: {
+          studentId: student!.id,
+          sessionTypeId: sessionType.id,
+        },
+      },
+      update: {
+        balance: { increment: qty },
+        expiresAt,
+      },
+      create: {
+        studentId: student!.id,
+        sessionTypeId: sessionType.id,
+        balance: qty,
+        expiresAt,
+      },
+      include: { sessionType: true },
+    });
+
+    await tx.sessionBalanceLedger.create({
+      data: {
+        studentId: student!.id,
+        sessionTypeId: sessionType.id,
+        delta: qty,
+        balanceAfter: bal.balance,
+        reason: `GIFT_BONUS: ${reason}`,
+        createdById: actorId,
+      },
+    });
+
+    return bal;
+  });
+
+  // Notify student in-app
+  try {
+    await prisma.notification.create({
+      data: {
+        userId: user.id,
+        title: qty === 1 ? '🎁 You received a Gift Lesson!' : `🎁 You received ${qty} Gift Lessons!`,
+        body: `An admin added ${qty} × ${sessionType.durationMinutes}-min bonus lesson(s) to your balance. Note: ${reason}`,
+        type: 'BONUS_LESSON',
+        category: 'SYSTEM',
+        priority: 'HIGH',
+      },
+    });
+  } catch {
+    // Non-fatal
+  }
+
+  await logAuditEvent({
+    userId: actorId,
+    action: 'BONUS_LESSON_GRANTED',
+    entityType: 'Student',
+    entityId: student.id,
+    metaJson: {
+      quantity: qty,
+      sessionType: sessionType.name,
+      balanceAfter: updatedBalance.balance,
+      reason,
+    },
+  });
+
+  await Promise.all([
+    cacheInvalidatePrefix('student:'),
+    cacheInvalidatePrefix('teachers:students:'),
+    cacheInvalidatePrefix('analytics:'),
+  ]);
+
+  return {
+    success: true,
+    balance: updatedBalance,
+    addedQuantity: qty,
+    sessionType,
+  };
 }
 

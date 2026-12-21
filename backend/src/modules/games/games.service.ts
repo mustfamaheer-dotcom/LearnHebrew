@@ -6,13 +6,26 @@ import { awardCoinsForPoints } from '../store/store.service';
 export async function listGames(filters: {
   level?: HebrewLevel;
   gameType?: GameType;
+  targetLanguage?: string;
   lessonId?: string;
   createdById?: string;
 }) {
-  const cacheKey = `games:list:${filters.level || 'all'}:${filters.gameType || 'all'}:${filters.lessonId || 'all'}:${filters.createdById || 'all'}`;
+  const normalizedTarget = filters.targetLanguage?.trim().toLowerCase() || '';
+  const cacheKey = `games:list:${filters.level || 'all'}:${filters.gameType || 'all'}:${normalizedTarget || 'all'}:${filters.lessonId || 'all'}:${filters.createdById || 'all'}`;
 
   return getCachedOrFetch(cacheKey, 60, async () => {
     const where: any = { isActive: true };
+    if (normalizedTarget && normalizedTarget !== 'all') {
+      const codes = normalizedTarget
+        .split(',')
+        .map((c) => c.trim().toLowerCase())
+        .filter(Boolean);
+      if (codes.length === 1) {
+        where.targetLanguage = codes[0];
+      } else if (codes.length > 1) {
+        where.targetLanguage = { in: codes };
+      }
+    }
     if (filters.level) {
       where.OR = [
         { level: filters.level as any },

@@ -656,11 +656,41 @@ export const StudentDashboard: React.FC = () => {
     staleTime: 3 * 60 * 1000,
   });
 
-  // 3. Fetch Games (Lazy activation on games tab)
+  // Derive student's multi-language learning tracks (e.g. EN: B1 + HE: A2)
+  const studentLearningTracks: Array<{ languageCode: string; levelCode: string }> = useMemo(() => {
+    const rawTracks: any[] = dashboard?.student?.learningTracks || [];
+    if (rawTracks.length > 0) {
+      return rawTracks.map((tr) => ({
+        languageCode: String(tr.languageCode || tr.language?.code || 'he').toLowerCase(),
+        levelCode: String(tr.levelCode || tr.level?.code || 'A1').toUpperCase(),
+      }));
+    }
+    const fallbackLang = String(
+      dashboard?.student?.user?.learningLanguage?.code ||
+        (user as any)?.learningLanguage?.code ||
+        'he'
+    ).toLowerCase();
+    const fallbackLvl = String(dashboard?.student?.levelModel?.code || 'A1').toUpperCase();
+    return [{ languageCode: fallbackLang, levelCode: fallbackLvl }];
+  }, [dashboard?.student, user]);
+
+  const studentLearningCodesParam = useMemo(
+    () => studentLearningTracks.map((t) => t.languageCode).join(','),
+    [studentLearningTracks]
+  );
+
+  const [gameLangFilter, setGameLangFilter] = useState<string>('ALL');
+
+  const activeGameTargetLanguage =
+    gameLangFilter !== 'ALL' ? gameLangFilter : studentLearningCodesParam;
+
+  // 3. Fetch Games filtered strictly by the student's learning language(s)
   const { data: gamesData } = useQuery({
-    queryKey: ['games'],
+    queryKey: ['games', activeGameTargetLanguage],
     queryFn: async () => {
-      const res = await api.get('/games');
+      const res = await api.get('/games', {
+        params: activeGameTargetLanguage ? { targetLanguage: activeGameTargetLanguage } : undefined,
+      });
       return res.data.games;
     },
     enabled: activeTab === 'games',
@@ -3256,17 +3286,70 @@ export const StudentDashboard: React.FC = () => {
             <div className="space-y-6">
               <PageHeaderBanner
                 badgeIcon={Gamepad2}
-                badgeText={isAr ? 'ألعاب تعليمية واختبارات تفاعلية' : isHe ? 'משחקי לימוד וחידונים' : 'Interactive Hebrew Learning Games'}
+                badgeText={
+                  studentLearningCodesParam === 'en'
+                    ? (isAr ? 'ألعاب تعليمية للغة الإنجليزية' : isHe ? 'משחקי לימוד באנגלית' : 'Interactive English Learning Games')
+                    : studentLearningCodesParam === 'he'
+                    ? (isAr ? 'ألعاب تعليمية للغة العبرية' : isHe ? 'משחקי לימוד בעברית' : 'Interactive Hebrew Learning Games')
+                    : (isAr ? 'ألعاب تعليمية وتدريبات تفاعلية' : isHe ? 'משחקי לימוד וחידונים' : 'Interactive Language Learning Games')
+                }
                 statusText={isAr ? 'نشط' : isHe ? 'פעיל' : 'Active'}
                 title={t('games.title')}
                 description={t('games.subtitle')}
                 action={
-                  <span className="text-xs font-bold px-3.5 py-1.5 bg-white/15 backdrop-blur-md text-white rounded-full border border-white/20">
-                    {isAr ? 'مخصص لمستواك التعليمي:' : isHe ? 'מותאם לרמתך:' : 'Filtered for your level:'}{' '}
-                    {isAr ? (LEVEL_AR_MAP[student?.level || 'BEGINNER'] || t(`levels.${student?.level || 'BEGINNER'}`)) : t(`levels.${student?.level || 'BEGINNER'}`)}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {studentLearningTracks.map((tr) => (
+                      <span
+                        key={tr.languageCode}
+                        className="text-xs font-bold px-3 py-1.5 bg-white/15 backdrop-blur-md text-white rounded-full border border-white/20 inline-flex items-center gap-1.5"
+                      >
+                        <span>{tr.languageCode === 'en' ? '🇺🇸' : tr.languageCode === 'he' ? '🇮🇱' : '🌐'}</span>
+                        <span className="uppercase">{tr.languageCode}</span>
+                        <span>• {tr.levelCode}</span>
+                      </span>
+                    ))}
+                  </div>
                 }
               />
+
+              {/* Multi-Language Game Filter Pills (shown when student learns 2+ languages) */}
+              {studentLearningTracks.length > 1 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setGameLangFilter('ALL')}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      gameLangFilter === 'ALL'
+                        ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
+                        : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    {isAr ? 'الكل' : isHe ? 'הכל' : 'All Languages'}
+                  </button>
+                  {studentLearningTracks.map((tr) => (
+                    <button
+                      key={tr.languageCode}
+                      type="button"
+                      onClick={() => setGameLangFilter(tr.languageCode)}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition inline-flex items-center gap-1.5 cursor-pointer ${
+                        gameLangFilter === tr.languageCode
+                          ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
+                          : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      <span>{tr.languageCode === 'en' ? '🇺🇸' : tr.languageCode === 'he' ? '🇮🇱' : '🌐'}</span>
+                      <span>
+                        {tr.languageCode === 'en'
+                          ? 'English Games'
+                          : tr.languageCode === 'he'
+                          ? 'Hebrew Games'
+                          : tr.languageCode.toUpperCase()}
+                      </span>
+                      <span className="opacity-75">({tr.levelCode})</span>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-xs transition-colors">
 

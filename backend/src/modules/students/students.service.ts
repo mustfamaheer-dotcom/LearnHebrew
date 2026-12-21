@@ -48,6 +48,13 @@ export async function getStudentById(id: string) {
       packages: {
         include: { package: true },
       },
+      learningTracks: {
+        include: {
+          language: { select: { id: true, code: true, labelEn: true, labelNative: true, flagEmoji: true } },
+          level: { select: { id: true, code: true, labelEn: true, labelHe: true, color: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+      },
       levelModel: true,
       equippedAvatarFrame: true,
       equippedNickname: true,
