@@ -62,32 +62,84 @@ const LEVEL_TO_CEFR: Record<string, string> = {
   FLUENT: 'C2',
 };
 
+export interface StudentTrackSpec {
+  languageCode: string;
+  levelCode: string;
+  track: string;
+}
+
 interface StudentShortsFeedProps {
   studentLevel?: string;
   studentTrack?: string;
+  studentTracks?: StudentTrackSpec[];
 }
 
-export const StudentShortsFeed: React.FC<StudentShortsFeedProps> = ({ studentLevel, studentTrack }) => {
+const getTrackLabel = (track: string, langCode: string | undefined, isAr: boolean, isHe: boolean) => {
+  const code = (langCode || '').toLowerCase();
+  if (code === 'en' || track.endsWith('_EN')) {
+    return {
+      flag: '🇺🇸',
+      short: isAr ? 'الإنجليزية' : isHe ? 'אנגלית' : 'English',
+      tag: 'EN',
+    };
+  }
+  if (code === 'he' || track.endsWith('_HE')) {
+    return {
+      flag: '🇮🇱',
+      short: isAr ? 'العبرية' : isHe ? 'עברית' : 'Hebrew',
+      tag: 'HE',
+    };
+  }
+  return {
+    flag: '🌐',
+    short: isAr ? 'عام' : isHe ? 'כללי' : 'All',
+    tag: 'ALL',
+  };
+};
+
+export const StudentShortsFeed: React.FC<StudentShortsFeedProps> = ({
+  studentLevel,
+  studentTrack,
+  studentTracks,
+}) => {
   const { language } = useTranslation();
   const queryClient = useQueryClient();
   const isAr = language === 'ar';
   const isHe = language === 'he';
 
-  // Normalize student level (e.g. BEGINNER -> A1)
-  const normalizedLevel = useMemo(() => {
-    if (!studentLevel) return 'A1';
-    const upper = String(studentLevel).trim().toUpperCase();
-    return LEVEL_TO_CEFR[upper] || upper;
-  }, [studentLevel]);
+  // Build normalized track list (supports multi-language students e.g. EN: A2 + HE: B1)
+  const effectiveTracks = useMemo<StudentTrackSpec[]>(() => {
+    if (studentTracks && studentTracks.length > 0) {
+      return studentTracks.map((tr) => {
+        const upper = String(tr.levelCode || 'A1').trim().toUpperCase();
+        return {
+          languageCode: String(tr.languageCode || '').toLowerCase(),
+          levelCode: LEVEL_TO_CEFR[upper] || upper,
+          track: String(tr.track || 'ALL').toUpperCase(),
+        };
+      });
+    }
+    const upper = String(studentLevel || 'A1').trim().toUpperCase();
+    const mappedLevel = LEVEL_TO_CEFR[upper] || upper;
+    const track = String(studentTrack || 'ALL').toUpperCase();
+    const langCode = track.endsWith('_EN') ? 'en' : track.endsWith('_HE') ? 'he' : '';
+    return [{ languageCode: langCode, levelCode: mappedLevel, track }];
+  }, [studentTracks, studentLevel, studentTrack]);
 
-  // Track filter state (defaults to student's native track, but allows browsing other tracks)
-  const [selectedTrack, setSelectedTrack] = useState<string>(studentTrack || 'ALL');
+  // Normalize primary fallback level (for empty state text)
+  const normalizedLevel = effectiveTracks[0]?.levelCode || 'A1';
+  const tracksParam = useMemo(
+    () => effectiveTracks.map((t) => `${t.track}:${t.levelCode}`).join(','),
+    [effectiveTracks]
+  );
+
+  // Filter state: 'MY_TRACKS' (all assigned tracks), a specific track string (e.g. 'AR_EN'), or 'ALL'
+  const [selectedTrack, setSelectedTrack] = useState<string>('MY_TRACKS');
 
   useEffect(() => {
-    if (studentTrack) {
-      setSelectedTrack(studentTrack);
-    }
-  }, [studentTrack]);
+    setSelectedTrack('MY_TRACKS');
+    setCurrentIndex(0);
+  }, [tracksParam]);
 
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [isMuted, setIsMuted] = useState<boolean>(false);
@@ -97,19 +149,42 @@ export const StudentShortsFeed: React.FC<StudentShortsFeedProps> = ({ studentLev
 
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Fetch shorts for student's level and selected track
+  const activeTrackSpec = effectiveTracks.find((t) => t.track === selectedTrack);
+
+  // Fetch shorts strictly for the student's assigned language track(s) and level(s)
   const { data: shorts = [], isLoading } = useQuery<PracticeShortItem[]>({
-    queryKey: ['studentPracticeShorts', normalizedLevel, selectedTrack],
+    queryKey: ['studentPracticeShorts', tracksParam, selectedTrack],
     queryFn: async () => {
-      const res = await api.get('/shorts', {
-        params: {
-          levelCode: normalizedLevel,
-          languageTrack: selectedTrack && selectedTrack !== 'ALL' ? selectedTrack : undefined,
-        },
-      });
+      let params: Record<string, string | undefined>;
+      if (selectedTrack === 'ALL') {
+        params = { levelCode: 'ALL' };
+      } else if (selectedTrack === 'MY_TRACKS') {
+        params =
+          effectiveTracks.length > 1
+            ? { tracks: tracksParam }
+            : {
+                levelCode: effectiveTracks[0]?.levelCode,
+                languageTrack:
+                  effectiveTracks[0]?.track && effectiveTracks[0].track !== 'ALL'
+                    ? effectiveTracks[0].track
+                    : undefined,
+              };
+      } else {
+        params = {
+          levelCode: activeTrackSpec?.levelCode || normalizedLevel,
+          languageTrack: selectedTrack,
+        };
+      }
+      const res = await api.get('/shorts', { params });
       return res.data?.shorts || [];
     },
   });
+
+  useEffect(() => {
+    if (currentIndex >= shorts.length && shorts.length > 0) {
+      setCurrentIndex(0);
+    }
+  }, [shorts.length, currentIndex]);
 
   const currentShort: PracticeShortItem | undefined = shorts[currentIndex];
 
@@ -234,7 +309,7 @@ export const StudentShortsFeed: React.FC<StudentShortsFeedProps> = ({ studentLev
   }
 
   return (
-    <div className="space-y-4 max-w-6xl mx-auto">
+    <div className="space-y-4 w-full">
       {/* Top Header & Automatic Level Indicator */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200/80 dark:border-slate-800">
         <div className="flex items-center gap-2.5">
@@ -260,49 +335,59 @@ export const StudentShortsFeed: React.FC<StudentShortsFeedProps> = ({ studentLev
           </div>
         </div>
 
-        {/* Automatic Student Level & Track Badge + Interactive Switcher */}
+        {/* Automatic Student Learning Tracks & Interactive Switcher */}
         <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
-          {studentTrack && studentTrack !== 'ALL' && (
+          {effectiveTracks.length > 1 && (
             <button
               type="button"
               onClick={() => {
                 haptics.tap();
-                setSelectedTrack(studentTrack);
+                setSelectedTrack('MY_TRACKS');
                 setCurrentIndex(0);
               }}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
-                selectedTrack === studentTrack
+                selectedTrack === 'MY_TRACKS'
                   ? 'bg-brand-teal-800 text-white border-brand-teal-800 shadow-xs'
                   : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
               }`}
             >
-              <span className="w-2 h-2 rounded-full bg-brand-teal-500 animate-pulse" />
-              <span>
-                {studentTrack === 'AR_HE'
-                  ? isAr ? 'مساري: عربي ← عبري' : isHe ? 'המסלול שלי: ערבית לעברית' : 'My Track: AR ➔ HE'
-                  : studentTrack === 'HE_EN'
-                  ? isAr ? 'مساري: عبري ← إنجليزي' : isHe ? 'המסלול שלי: עברית לאנגלית' : 'My Track: HE ➔ EN'
-                  : isAr ? 'مساري: عربي ← إنجليزي' : isHe ? 'המסלול שלי: ערבית לאנגלית' : 'My Track: AR ➔ EN'}
-              </span>
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              <span>{isAr ? 'جميع لغاتي' : isHe ? 'כל השפות שלי' : 'All My Tracks'}</span>
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => {
-              haptics.tap();
-              setSelectedTrack('ALL');
-              setCurrentIndex(0);
-            }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
-              selectedTrack === 'ALL'
-                ? 'bg-brand-teal-800 text-white border-brand-teal-800 shadow-xs'
-                : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            <span>🌐</span>
-            <span>{isAr ? 'جميع المقاطع' : isHe ? 'כל הסרטונים' : 'All Tracks'}</span>
-          </button>
+          {effectiveTracks.map((tr) => {
+            const meta = getTrackLabel(tr.track, tr.languageCode, isAr, isHe);
+            const isActive =
+              selectedTrack === tr.track ||
+              (effectiveTracks.length === 1 && selectedTrack === 'MY_TRACKS');
+            return (
+              <button
+                key={`${tr.track}-${tr.levelCode}`}
+                type="button"
+                onClick={() => {
+                  haptics.tap();
+                  setSelectedTrack(effectiveTracks.length === 1 ? 'MY_TRACKS' : tr.track);
+                  setCurrentIndex(0);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
+                  isActive
+                    ? 'bg-brand-teal-800 text-white border-brand-teal-800 shadow-xs'
+                    : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                <span>{meta.flag}</span>
+                <span>
+                  {isAr
+                    ? `مقاطع ${meta.short}`
+                    : isHe
+                    ? `סרטוני ${meta.short}`
+                    : `${meta.short} Reels`}
+                </span>
+                <span className="opacity-75">({tr.levelCode})</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -373,6 +458,12 @@ export const StudentShortsFeed: React.FC<StudentShortsFeedProps> = ({ studentLev
                   {/* Top Bar inside Player */}
                   <div className="absolute top-3.5 inset-x-3.5 flex items-center justify-between z-20 pointer-events-auto">
                     <div className="flex items-center gap-1.5">
+                      {currentShort.languageTrack && currentShort.languageTrack !== 'ALL' && (
+                        <span className="px-2 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white font-black text-[10px] shadow-sm inline-flex items-center gap-1">
+                          <span>{getTrackLabel(currentShort.languageTrack, undefined, isAr, isHe).flag}</span>
+                          <span>{getTrackLabel(currentShort.languageTrack, undefined, isAr, isHe).tag}</span>
+                        </span>
+                      )}
                       <span className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white font-black text-[11px] shadow-sm">
                         {currentShort.levelCode || 'ALL'}
                       </span>
@@ -581,7 +672,13 @@ export const StudentShortsFeed: React.FC<StudentShortsFeedProps> = ({ studentLev
 
                     {/* Metadata */}
                     <div className="flex-1 min-w-0 space-y-1">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {item.languageTrack && item.languageTrack !== 'ALL' && (
+                          <span className="px-1.5 py-0.2 rounded-md bg-teal-50 dark:bg-teal-950/60 border border-teal-200/70 dark:border-teal-800 text-[9px] font-black text-teal-700 dark:text-teal-300 inline-flex items-center gap-0.5">
+                            <span>{getTrackLabel(item.languageTrack, undefined, isAr, isHe).flag}</span>
+                            <span>{getTrackLabel(item.languageTrack, undefined, isAr, isHe).tag}</span>
+                          </span>
+                        )}
                         <span className="px-1.5 py-0.2 rounded-md bg-slate-100 dark:bg-slate-800 text-[9px] font-black font-mono text-slate-600 dark:text-slate-300">
                           {item.levelCode || 'ALL'}
                         </span>

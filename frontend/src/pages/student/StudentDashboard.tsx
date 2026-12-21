@@ -679,6 +679,26 @@ export const StudentDashboard: React.FC = () => {
     [studentLearningTracks]
   );
 
+  // Map student learning tracks to Shorts track keys (AR_HE, AR_EN, HE_EN)
+  const studentShortTracks = useMemo(() => {
+    const native = String(
+      dashboard?.student?.user?.nativeLanguage?.code ||
+        (user as any)?.nativeLanguage?.code ||
+        'ar'
+    ).toLowerCase();
+    return studentLearningTracks.map((tr) => {
+      const lang = tr.languageCode.toLowerCase();
+      let track = 'ALL';
+      if (lang === 'en') track = native === 'he' ? 'HE_EN' : 'AR_EN';
+      else if (lang === 'he') track = 'AR_HE';
+      return {
+        languageCode: lang,
+        levelCode: tr.levelCode,
+        track,
+      };
+    });
+  }, [studentLearningTracks, dashboard?.student?.user?.nativeLanguage?.code, user]);
+
   const [gameLangFilter, setGameLangFilter] = useState<string>('ALL');
 
   const activeGameTargetLanguage =
@@ -1184,9 +1204,24 @@ export const StudentDashboard: React.FC = () => {
     },
     {
       id: 'games',
-      label: 'Hebrew Games',
-      labelHe: 'משחקי עברית',
-      labelAr: 'الألعاب التعليمية',
+      label:
+        studentLearningCodesParam === 'en'
+          ? 'English Games'
+          : studentLearningCodesParam === 'he'
+          ? 'Hebrew Games'
+          : 'Language Games',
+      labelHe:
+        studentLearningCodesParam === 'en'
+          ? 'משחקי אנגלית'
+          : studentLearningCodesParam === 'he'
+          ? 'משחקי עברית'
+          : 'משחקי שפות',
+      labelAr:
+        studentLearningCodesParam === 'en'
+          ? 'ألعاب الإنجليزية'
+          : studentLearningCodesParam === 'he'
+          ? 'ألعاب العبرية'
+          : 'الألعاب التعليمية',
       icon: Gamepad2,
       badge: gamesData?.length ? `${gamesData.length}` : null,
     },
@@ -3340,9 +3375,9 @@ export const StudentDashboard: React.FC = () => {
                       <span>{tr.languageCode === 'en' ? '🇺🇸' : tr.languageCode === 'he' ? '🇮🇱' : '🌐'}</span>
                       <span>
                         {tr.languageCode === 'en'
-                          ? 'English Games'
+                          ? isAr ? 'ألعاب الإنجليزية' : isHe ? 'משחקי אנגלית' : 'English Games'
                           : tr.languageCode === 'he'
-                          ? 'Hebrew Games'
+                          ? isAr ? 'ألعاب العبرية' : isHe ? 'משחקי עברית' : 'Hebrew Games'
                           : tr.languageCode.toUpperCase()}
                       </span>
                       <span className="opacity-75">({tr.levelCode})</span>
@@ -3615,7 +3650,13 @@ export const StudentDashboard: React.FC = () => {
                         >
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {game.targetLanguage && (
+                                  <span className="text-[10px] font-black uppercase px-2 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-md border border-slate-200 dark:border-slate-600 inline-flex items-center gap-1">
+                                    <span>{game.targetLanguage === 'en' ? '🇺🇸' : game.targetLanguage === 'he' ? '🇮🇱' : '🌐'}</span>
+                                    <span>{String(game.targetLanguage).toUpperCase()}</span>
+                                  </span>
+                                )}
                                 <span className="text-[11px] font-extrabold uppercase px-2.5 py-0.5 bg-brand-teal-50 dark:bg-brand-teal-950/70 text-brand-teal-800 dark:text-brand-teal-300 rounded-md border border-brand-teal-100 dark:border-brand-teal-800">
                                   {gameTypeLabel}
                                 </span>
@@ -4624,21 +4665,8 @@ export const StudentDashboard: React.FC = () => {
                   (user as any)?.level ||
                   'A1'
                 }
-                studentTrack={(() => {
-                  const native =
-                    dashboard?.student?.user?.nativeLanguage?.code ||
-                    (user as any)?.nativeLanguage?.code ||
-                    '';
-                  const learning =
-                    dashboard?.student?.user?.learningLanguage?.code ||
-                    (user as any)?.learningLanguage?.code ||
-                    '';
-                  if (native === 'ar' && learning === 'he') return 'AR_HE';
-                  if (native === 'he' && learning === 'en') return 'HE_EN';
-                  if (native === 'ar' && learning === 'en') return 'AR_EN';
-                  if (learning === 'en') return 'HE_EN';
-                  return 'AR_HE';
-                })()}
+                studentTrack={studentShortTracks[0]?.track}
+                studentTracks={studentShortTracks}
               />
             </React.Suspense>
           )}

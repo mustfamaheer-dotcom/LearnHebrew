@@ -28,8 +28,9 @@ export async function listShorts(req: AuthRequest, res: Response) {
   try {
     const levelCode = req.query.levelCode as string | undefined;
     const languageTrack = req.query.languageTrack as string | undefined;
+    const tracks = req.query.tracks as string | undefined;
     const userId = req.user?.userId;
-    const shorts = await service.listActiveShorts({ levelCode, languageTrack, userId });
+    const shorts = await service.listActiveShorts({ levelCode, languageTrack, tracks, userId });
     return res.json({ success: true, shorts });
   } catch (error: any) {
     return res.status(500).json({ error: error.message || 'Failed to list practice shorts' });

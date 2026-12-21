@@ -19,35 +19,87 @@ const LEVEL_TO_CEFR: Record<string, string> = {
   FLUENT: 'C2',
 };
 
-export async function listActiveShorts(params: { levelCode?: string; languageTrack?: string; userId?: string }) {
+export async function listActiveShorts(params: {
+  levelCode?: string;
+  languageTrack?: string;
+  tracks?: string;
+  userId?: string;
+}) {
   const where: any = { isActive: true };
 
   const conditions: any[] = [];
 
-  // Filter by Level (supporting multi-level array levelCodes and levelCode)
-  if (params.levelCode && params.levelCode.toUpperCase() !== 'ALL') {
-    const raw = params.levelCode.toUpperCase();
-    const mapped = LEVEL_TO_CEFR[raw] || raw;
-    conditions.push({
-      OR: [
-        { levelCode: mapped },
-        { levelCode: raw },
-        { levelCode: 'ALL' },
-        { levelCodes: { hasSome: [mapped, raw, 'ALL'] } },
-        { levelCodes: { isEmpty: true } },
-      ],
-    });
-  }
+  // Multi-track mode (e.g. tracks="AR_EN:A2,AR_HE:B1") for students learning 2+ languages
+  if (params.tracks && params.tracks.trim().length > 0) {
+    const trackSpecs = params.tracks
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+      .map((entry) => {
+        const [rawTrack, rawLevel] = entry.split(':');
+        const track = (rawTrack || '').trim().toUpperCase();
+        const rawLvl = (rawLevel || '').trim().toUpperCase();
+        const mappedLvl = LEVEL_TO_CEFR[rawLvl] || rawLvl;
+        return { track, rawLvl, mappedLvl };
+      })
+      .filter((spec) => spec.track.length > 0);
 
-  // Filter by Language Track (AR_HE, HE_EN, AR_EN, ALL)
-  if (params.languageTrack && params.languageTrack.toUpperCase() !== 'ALL') {
-    const track = params.languageTrack.toUpperCase();
-    conditions.push({
-      OR: [
-        { languageTrack: track },
-        { languageTrack: 'ALL' },
-      ],
-    });
+    if (trackSpecs.length > 0) {
+      const orBranches: any[] = trackSpecs.map((spec) => {
+        const trackMatch =
+          spec.track === 'ALL'
+            ? {}
+            : {
+                OR: [{ languageTrack: spec.track }, { languageTrack: 'ALL' }],
+              };
+
+        if (!spec.rawLvl || spec.rawLvl === 'ALL') {
+          return trackMatch;
+        }
+
+        const levelMatch = {
+          OR: [
+            { levelCode: spec.mappedLvl },
+            { levelCode: spec.rawLvl },
+            { levelCode: 'ALL' },
+            { levelCodes: { hasSome: [spec.mappedLvl, spec.rawLvl, 'ALL'] } },
+            { levelCodes: { isEmpty: true } },
+          ],
+        };
+
+        return Object.keys(trackMatch).length > 0
+          ? { AND: [trackMatch, levelMatch] }
+          : levelMatch;
+      });
+
+      conditions.push({ OR: orBranches });
+    }
+  } else {
+    // Filter by single Level (supporting multi-level array levelCodes and levelCode)
+    if (params.levelCode && params.levelCode.toUpperCase() !== 'ALL') {
+      const raw = params.levelCode.toUpperCase();
+      const mapped = LEVEL_TO_CEFR[raw] || raw;
+      conditions.push({
+        OR: [
+          { levelCode: mapped },
+          { levelCode: raw },
+          { levelCode: 'ALL' },
+          { levelCodes: { hasSome: [mapped, raw, 'ALL'] } },
+          { levelCodes: { isEmpty: true } },
+        ],
+      });
+    }
+
+    // Filter by single Language Track (AR_HE, HE_EN, AR_EN, ALL)
+    if (params.languageTrack && params.languageTrack.toUpperCase() !== 'ALL') {
+      const track = params.languageTrack.toUpperCase();
+      conditions.push({
+        OR: [
+          { languageTrack: track },
+          { languageTrack: 'ALL' },
+        ],
+      });
+    }
   }
 
   if (conditions.length > 0) {
