@@ -4,6 +4,8 @@ import { RefreshCw, Home, AlertTriangle } from 'lucide-react';
 interface ErrorBoundaryState {
   hasError: boolean;
   errorMessage: string;
+  isChunkError: boolean;
+  copied: boolean;
 }
 
 const CHUNK_RELOAD_KEY = 'engrew_chunk_reload_at';
@@ -24,13 +26,15 @@ export class ErrorBoundary extends React.Component<
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, errorMessage: '' };
+    this.state = { hasError: false, errorMessage: '', isChunkError: false, copied: false };
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return {
       hasError: true,
       errorMessage: error?.message || 'Unexpected rendering error',
+      isChunkError: isChunkLoadError(error),
+      copied: false,
     };
   }
 
@@ -55,8 +59,19 @@ export class ErrorBoundary extends React.Component<
     window.location.href = '/';
   };
 
+  handleCopyError = async () => {
+    try {
+      await navigator.clipboard.writeText(this.state.errorMessage);
+      this.setState({ copied: true });
+      setTimeout(() => this.setState({ copied: false }), 2000);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
+
   render() {
     if (this.state.hasError) {
+      const { isChunkError, errorMessage, copied } = this.state;
       return (
         <div className="min-h-[70vh] w-full flex items-center justify-center p-6">
           <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 text-center shadow-lg space-y-5">
@@ -65,13 +80,20 @@ export class ErrorBoundary extends React.Component<
             </div>
             <div className="space-y-2">
               <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                Page Update Available
+                {isChunkError ? 'Page Update Available' : 'Something Went Wrong'}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                A new version was deployed or a temporary connection issue occurred. Refresh to load the latest version cleanly.
+                {isChunkError
+                  ? 'A new version was deployed or a temporary connection issue occurred. Refresh to load the latest version cleanly.'
+                  : 'An unexpected error occurred while rendering this page. Reloading usually resolves it.'}
               </p>
+              {!isChunkError && errorMessage && (
+                <div className="mt-3 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-[11px] font-mono text-slate-600 dark:text-slate-300 text-left break-words max-h-24 overflow-y-auto">
+                  {errorMessage}
+                </div>
+              )}
             </div>
-            <div className="flex items-center justify-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={this.handleGoHome}
@@ -80,6 +102,15 @@ export class ErrorBoundary extends React.Component<
                 <Home className="w-4 h-4" />
                 <span>Home</span>
               </button>
+              {!isChunkError && errorMessage && (
+                <button
+                  type="button"
+                  onClick={this.handleCopyError}
+                  className="px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
+                >
+                  {copied ? 'Copied!' : 'Copy Error'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={this.handleReload}

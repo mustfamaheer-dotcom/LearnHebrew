@@ -1161,10 +1161,6 @@ export const TeacherDashboard: React.FC = () => {
     });
   };
 
-  if (isLoading) {
-    return <DashboardSkeleton />;
-  }
-
   const lessons = calendarData?.lessons || [];
   const slots = calendarData?.slots || [];
 
@@ -1276,6 +1272,10 @@ export const TeacherDashboard: React.FC = () => {
     const item = navItems.find((n: any) => n.id === activeTab);
     return !item?.permission || can(item.permission);
   }, [activeTab, navItems, can]);
+
+  if (isLoading) {
+    return <DashboardSkeleton />;
+  }
 
   return (
     <div className="min-h-screen w-full relative">
