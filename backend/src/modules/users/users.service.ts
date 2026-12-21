@@ -365,12 +365,12 @@ export async function createUser(data: {
   if (data.packageId && user.studentProfile) {
     try {
       let finalScreenshotUrl = data.paymentScreenshotUrl;
-      // If paymentScreenshotUrl was provided as a base64 data URL, process it into a WebP file
-      if (finalScreenshotUrl && finalScreenshotUrl.startsWith('data:image/')) {
+      // If paymentScreenshotUrl was provided as a non-webp base64 data URL, compress it into WebP
+      if (finalScreenshotUrl && finalScreenshotUrl.startsWith('data:image/') && !finalScreenshotUrl.startsWith('data:image/webp;base64,')) {
         try {
-          const base64Data = finalScreenshotUrl.replace(/^data:image\/\w+;base64,/, '');
+          const base64Data = finalScreenshotUrl.replace(/^data:image\/[^;]+;base64,/, '');
           const buffer = Buffer.from(base64Data, 'base64');
-          const { relativePath } = await processAndSaveWebP(buffer, 'payments', 85);
+          const { relativePath } = await processAndSaveWebP(buffer, 'payments', 80);
           finalScreenshotUrl = relativePath;
         } catch (imgErr) {
           console.error('Failed to process payment screenshot base64:', imgErr);

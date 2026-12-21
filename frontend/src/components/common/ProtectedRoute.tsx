@@ -12,17 +12,28 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) 
   const storedToken = typeof window !== 'undefined' ? localStorage.getItem('learnhebrew_token') : null;
   const storedUserRaw = typeof window !== 'undefined' ? localStorage.getItem('learnhebrew_user') : null;
 
+  let parsedStoredUser: any = null;
+  if (storedUserRaw) {
+    try {
+      parsedStoredUser = JSON.parse(storedUserRaw);
+    } catch {
+      try {
+        localStorage.removeItem('learnhebrew_user');
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }
+
   const effectiveToken = accessToken || storedToken;
-  const effectiveUser = user || (storedUserRaw ? JSON.parse(storedUserRaw) : null);
+  const effectiveUser = user || parsedStoredUser;
 
   if (!effectiveToken || !effectiveUser) {
     return <Navigate to="/login" replace />;
   }
 
   if (allowedRoles && allowedRoles.length > 0) {
-    // SUPER_ADMIN and ADMIN have access to admin-level sections
     if (effectiveUser.role !== 'SUPER_ADMIN' && !allowedRoles.includes(effectiveUser.role)) {
-      // Redirect to user's appropriate home
       if (effectiveUser.role === 'ADMIN') return <Navigate to="/admin" replace />;
       if (effectiveUser.role === 'TEACHER') return <Navigate to="/teacher" replace />;
       if (effectiveUser.role === 'STUDENT') return <Navigate to="/student" replace />;
@@ -34,4 +45,3 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) 
 
   return <Outlet />;
 };
-

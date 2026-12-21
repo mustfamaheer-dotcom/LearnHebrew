@@ -6,6 +6,7 @@ import { ToastContainer } from './components/common/ToastContainer';
 import { ConfirmDialogContainer } from './components/common/ConfirmDialogContainer';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { PageLoader } from './components/common/PageLoader';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { EnterpriseQuickAccessFloatingBar } from './components/common/EnterpriseQuickAccessFloatingBar';
 import { useAuthStore } from './store/authStore';
 import { useThemeStore } from './store/themeStore';
@@ -139,6 +140,7 @@ export const App: React.FC = () => {
         <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
           <Navbar />
           <main className="flex-1 w-full max-w-full overflow-x-clip">
+            <ErrorBoundary>
             <Suspense fallback={<PageLoader />}>
               <Routes>
                 {/* Public Routes */}
@@ -181,6 +183,7 @@ export const App: React.FC = () => {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>
+            </ErrorBoundary>
           </main>
           <EnterpriseQuickAccessFloatingBar />
           {isCommandPaletteOpen && (
