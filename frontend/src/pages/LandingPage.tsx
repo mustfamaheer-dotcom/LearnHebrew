@@ -172,10 +172,10 @@ export const LandingPage: React.FC = () => {
     : config.ctaLoginEn || 'Start Learning Today';
 
   const announcement = isAr
-    ? config.announcementAr || 'عرض خاص: احصل على 50 نقطة إضافية وتسجيل فيديو كامل مع أول حصة دراسية لك!'
+    ? config.announcementAr || 'عرض خاص: يحصل كل طالب جديد على 50 نقطة مكافأة عند حجز أول حصة!'
     : isHe
-    ? config.announcementHe || 'מבצע מיוחד: 50 נקודות בונוס XP והקלטת וידאו לכל שיעור ראשון'
-    : config.announcementEn || 'Special Offer: 50 Bonus XP points and full video recording included with your first lesson';
+    ? config.announcementHe || 'מבצע מיוחד: כל תלמיד חדש מקבל 50 נקודות בונוס עם קביעת השיעור הראשון!'
+    : config.announcementEn || 'Special Offer: All new students receive 50 bonus gamification points upon first booking!';
 
   // Stats Counters
   const stats = config.stats && config.stats.length > 0 ? config.stats : [

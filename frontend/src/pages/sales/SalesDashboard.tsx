@@ -57,7 +57,13 @@ export const SalesDashboard: React.FC = () => {
   const { can } = usePermissions();
 
   // Active navigation tab
-  const [activeTab, setActiveTab] = useState<'overview' | 'students' | 'free_trials' | 'payments' | 'packages'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'students' | 'free_trials' | 'payments' | 'packages'>(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab && ['overview', 'students', 'free_trials', 'payments', 'packages'].includes(tab)) {
+      return tab as any;
+    }
+    return 'overview';
+  });
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');

@@ -202,6 +202,10 @@ export const AdminDashboard: React.FC = () => {
     | 'system_logs'
   >(() => {
     const searchTab = new URLSearchParams(window.location.search).get('tab');
+    const path = window.location.pathname;
+    if (!searchTab && path === '/admin/free-trials') return 'free_trials';
+    if (!searchTab && path === '/admin/users') return 'users';
+    if (!searchTab && path === '/admin/packages') return 'packages';
     if (
       searchTab &&
       [
@@ -1557,7 +1561,7 @@ export const AdminDashboard: React.FC = () => {
     return true;
   }, [activeTab, navItems, can, isSuperAdmin]);
 
-  if (analyticsLoading) {
+  if (analyticsLoading && activeTab === 'overview') {
     return <DashboardSkeleton />;
   }
 

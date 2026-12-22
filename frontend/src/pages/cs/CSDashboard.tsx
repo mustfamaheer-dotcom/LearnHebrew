@@ -53,7 +53,13 @@ export const CSDashboard: React.FC = () => {
   const { can } = usePermissions();
 
   // Active navigation tab
-  const [activeTab, setActiveTab] = useState<'overview' | 'students' | 'bookings' | 'free_trials' | 'attendance' | 'surveys'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'students' | 'bookings' | 'free_trials' | 'attendance' | 'surveys'>(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab && ['overview', 'students', 'bookings', 'free_trials', 'attendance', 'surveys'].includes(tab)) {
+      return tab as any;
+    }
+    return 'overview';
+  });
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 

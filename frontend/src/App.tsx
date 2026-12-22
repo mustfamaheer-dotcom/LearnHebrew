@@ -217,6 +217,7 @@ export const App: React.FC = () => {
                   <Route path="/admin" element={<AdminDashboard />} />
                   <Route path="/admin/users" element={<AdminDashboard />} />
                   <Route path="/admin/packages" element={<AdminDashboard />} />
+                  <Route path="/admin/free-trials" element={<AdminDashboard />} />
                 </Route>
 
                 {/* Catch all 404 */}

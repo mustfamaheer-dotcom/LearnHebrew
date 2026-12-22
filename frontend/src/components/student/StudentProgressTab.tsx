@@ -224,7 +224,9 @@ export const StudentProgressTab: React.FC<StudentProgressTabProps> = ({ studentI
               {loc(
                 'متابعة أسبوعية لمعدل الحضور، نقاط الخبرة XP، دقة الألعاب ومسار مستويات اللغة العبرية.',
                 'מעקב שבועי אחר אחוזי נוכחות, צבירת נקודות XP, דיוק במשחקים ומסלול הדרגות בעברית.',
-                'Visual tracking of your weekly attendance rate, points earned, practice accuracy, and Hebrew level milestones.'
+                isEnglishTrack
+                  ? 'Visual tracking of your weekly attendance rate, points earned, practice accuracy, and English level milestones.'
+                  : 'Visual tracking of your weekly attendance rate, points earned, practice accuracy, and Hebrew level milestones.'
               )}
             </p>
           </div>

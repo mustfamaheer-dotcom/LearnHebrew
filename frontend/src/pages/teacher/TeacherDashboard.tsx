@@ -465,14 +465,14 @@ export const TeacherDashboard: React.FC = () => {
     }
   }, [calendarData?.defaultZoomLink]);
 
-  // 2. Fetch Teacher Students (only students assigned to/studying with this teacher)
+  // 2. Fetch Teacher Students (always enabled so sidebar count is accurate on initial load)
   const { data: studentsData } = useQuery({
     queryKey: ['teacherStudents', user?.id],
     queryFn: async () => {
       const res = await api.get(`/teachers/${user?.id}/students`);
       return res.data.students;
     },
-    enabled: !!user?.id && (activeTab === 'students' || activeTab === 'homework' || activeTab === 'recordings' || activeTab === 'games'),
+    enabled: !!user?.id,
     staleTime: 3 * 60 * 1000,
   });
 
@@ -492,14 +492,14 @@ export const TeacherDashboard: React.FC = () => {
       ? assignableStudentsData
       : studentsData || [];
 
-  // 3. Fetch Homework for this Teacher
+  // 3. Fetch Homework for this Teacher (always enabled so sidebar count is accurate on initial load)
   const { data: homeworkData } = useQuery({
     queryKey: ['teacherHomework', user?.id],
     queryFn: async () => {
       const res = await api.get('/homework');
       return res.data.homework;
     },
-    enabled: !!user?.id && activeTab === 'homework',
+    enabled: !!user?.id,
     staleTime: 2 * 60 * 1000,
   });
 
@@ -2501,7 +2501,10 @@ export const TeacherDashboard: React.FC = () => {
                   const completedLessons = stats.completedLessons || 0;
                   const remainingLessons = stats.packageRemainingLessons || 0;
                   const totalLessons = stats.packageTotalLessons || (completedLessons + remainingLessons);
-                  const progressPct = totalLessons > 0 ? Math.min(100, Math.round((completedLessons / totalLessons) * 100)) : 0;
+                  const usedLessons = totalLessons > 0
+                    ? Math.min(totalLessons, Math.max(completedLessons, totalLessons - remainingLessons))
+                    : completedLessons;
+                  const progressPct = totalLessons > 0 ? Math.min(100, Math.round((usedLessons / totalLessons) * 100)) : 0;
                   const pendingHw = stats.pendingHomework || 0;
                   const studentName = `${studentUser?.firstName || 'Student'} ${studentUser?.lastName || ''}`.trim();
                   const studentEmail = studentUser?.email || '';
@@ -2562,7 +2565,7 @@ export const TeacherDashboard: React.FC = () => {
                           <div className="flex justify-between items-center text-xs text-slate-600 dark:text-slate-400">
                             <span className="font-medium">{language === 'he' ? 'התקדמות חבילה' : 'Package Progress'}</span>
                             <span className="font-bold text-slate-900 dark:text-white">
-                              {completedLessons} / {totalLessons} {language === 'he' ? 'שיעורים' : 'lessons'} ({progressPct}%)
+                              {usedLessons} / {totalLessons} {language === 'he' ? 'שיעורים' : 'lessons'} ({progressPct}%)
                             </span>
                           </div>
                           <div className="w-full bg-slate-100 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden">
