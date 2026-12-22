@@ -95,7 +95,7 @@ export const translations = {
       recentHomework: 'Assigned Homework',
       noHomework: 'All caught up! No pending homework.',
       submitWork: 'Submit Answer',
-      playGames: 'Play Hebrew Games',
+      playGames: 'Play Language Games',
       gamesDesc: 'Practice vocabulary and earn points towards the leaderboard.',
     },
     admin: {
@@ -111,7 +111,7 @@ export const translations = {
       createPackageBtn: '+ Create Package',
     },
     games: {
-      title: 'Hebrew Games & Practice',
+      title: 'Language Games & Practice',
       subtitle: 'Sharpen your vocabulary, earn points, and build fluency through play.',
       flipCard: 'Click to flip card',
       nextCard: 'Next Word',

@@ -186,7 +186,7 @@ export const PlacementTestPage: React.FC = () => {
   const examIsRTL = examTargetLang === 'he' || examTargetLang === 'ar';
   const durationMinutes = selectedAssessment?.durationMinutes || 20;
   const maxMistakes = selectedAssessment?.maxMistakes || 4;
-  const totalQuestionCount = questions.length || selectedAssessment?.questionCount || 36;
+  const totalQuestionCount = questions.length || selectedAssessment?.questionCount || 0;
 
   // Timer & Answers Refs
   const timerRef = useRef<any>(null);
@@ -1247,7 +1247,13 @@ export const PlacementTestPage: React.FC = () => {
                   </div>
                 )}
                 <h2 className="text-2xl lg:text-3xl font-extrabold text-slate-900 dark:text-white">
-                  {t.result.congrats}, {firstName}!
+                  {examResult.stoppedEarly
+                    ? lang === 'he'
+                      ? `המבחן נעצר — נקבעה רמתך, ${firstName}`
+                      : lang === 'ar'
+                      ? `توقف الاختبار — تم تقدير مستواك، ${firstName}`
+                      : `Test Stopped — Level Estimated, ${firstName}`
+                    : `${t.result.congrats}, ${firstName}!`}
                 </h2>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
                   {t.result.evaluatedLevel}
@@ -1269,22 +1275,27 @@ export const PlacementTestPage: React.FC = () => {
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-around text-center">
                 <div>
                   <span className="block text-2xl font-extrabold text-slate-900 dark:text-white">
-                    {examResult.score} / {examResult.totalQuestions}
+                    {examResult.score} / {examResult.answeredCount ?? answers.length ?? examResult.totalQuestions}
                   </span>
                   <span className="text-xs text-slate-500 dark:text-slate-400">
-                    {t.result.correctAnswers}
+                    {lang === 'he'
+                      ? `תשובות נכונות מתוך ${examResult.answeredCount ?? answers.length ?? examResult.totalQuestions} שנענו`
+                      : lang === 'ar'
+                      ? `إجابات صحيحة من أصل ${examResult.answeredCount ?? answers.length ?? examResult.totalQuestions} سؤالاً تمت الإجابة عليه`
+                      : `correct out of ${examResult.answeredCount ?? answers.length ?? examResult.totalQuestions} answered`}
                   </span>
                 </div>
                 <div className="h-8 w-px bg-slate-200 dark:bg-slate-700" />
                 <div>
                   <span className="block text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
-                    {examResult.totalQuestions > 0
-                      ? Math.round((examResult.score / examResult.totalQuestions) * 100)
-                      : 0}
+                    {(() => {
+                      const answered = examResult.answeredCount ?? answers.length ?? examResult.totalQuestions;
+                      return answered > 0 ? Math.round((examResult.score / answered) * 100) : 0;
+                    })()}
                     %
                   </span>
                   <span className="text-xs text-slate-500 dark:text-slate-400">
-                    Accuracy Rate
+                    {lang === 'he' ? 'דיוק (מהשאלות שנענו)' : lang === 'ar' ? 'نسبة الدقة (من الأسئلة المجابة)' : 'Accuracy (Answered)'}
                   </span>
                 </div>
               </div>

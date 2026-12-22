@@ -268,7 +268,7 @@ export const CommandPaletteModal: React.FC<Props> = ({ isOpen, onClose, onNaviga
         id: 'games',
         category: 'Navigation',
         categoryHe: 'ניווט',
-        title: 'Vocabulary & Hebrew Games',
+        title: 'Vocabulary & Language Games',
         titleHe: 'משחקי לימוד ואוצר מילים',
         icon: Gamepad2,
         action: () => handleNavigate('games'),

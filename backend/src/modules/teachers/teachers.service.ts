@@ -395,6 +395,12 @@ export async function getTeacherStudents(teacherIdOrUserId: string) {
         sessionBalances: {
           include: { sessionType: true },
         },
+        packages: {
+          where: { status: 'ACTIVE' },
+          include: { package: true },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
         lessons: {
           where: { teacherId: teacher.id },
           include: { sessionType: true },
@@ -428,6 +434,22 @@ export async function getTeacherStudents(teacherIdOrUserId: string) {
       );
       const nextLesson = scheduledLessons[0] || null;
 
+      // Compute accurate package totals from active package and session balances
+      const activePkg = (s as any).packages?.[0];
+      const balanceRemaining = (s.sessionBalances || []).reduce(
+        (sum: number, sb: any) => sum + Number(sb.balance || 0),
+        0
+      );
+      const pkgRemainingFromRecord = activePkg
+        ? Math.max(0, Number(activePkg.lessonsTotal || 0) - Number(activePkg.lessonsUsed || 0))
+        : 0;
+      const packageRemainingLessons =
+        balanceRemaining > 0 ? balanceRemaining : pkgRemainingFromRecord;
+      const packageTotalLessons = Math.max(
+        Number(activePkg?.lessonsTotal || 0),
+        completedLessons.length + packageRemainingLessons
+      );
+
       return {
         ...s,
         student: s,
@@ -435,6 +457,8 @@ export async function getTeacherStudents(teacherIdOrUserId: string) {
           totalLessons: teacherLessons.length,
           completedLessons: completedLessons.length,
           scheduledLessons: scheduledLessons.length,
+          packageRemainingLessons,
+          packageTotalLessons,
           nextLesson,
           lastLessonDate: completedLessons[0]?.scheduledAt || null,
           nextLessonDate: nextLesson?.scheduledAt || null,

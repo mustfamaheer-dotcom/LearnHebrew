@@ -329,19 +329,8 @@ export const StudentBookingFlow: React.FC<StudentBookingFlowProps> = ({
     });
 
     if (!currentTeacherIsAvailable) {
-      // Find the first available teacher for this slot and pre-select them for ease of use
-      for (const t of teachersData) {
-        const has = (t.timeSlots || []).some((s: any) => s.dayOfWeek === dayOfWeek && s.startTime === time && s.isAvailable !== false);
-        if (has) {
-          const ok = bookingMode === 'onetime'
-            ? !isTeacherConflictOnDate(t, bookingDate, time, selectedDuration)
-            : !checkTeacherRegularConflict(t, regularActiveDay, time, selectedDuration).hasConflict;
-          if (ok) {
-            setSelectedTeacherId(t.id);
-            break;
-          }
-        }
-      }
+      // Never auto-assign a teacher — the student must explicitly choose their teacher
+      setSelectedTeacherId('');
     }
   };
 

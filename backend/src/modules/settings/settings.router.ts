@@ -96,7 +96,7 @@ const DEFAULT_SESSION_PRICING = {
   '25': 25,
   '40': 40,
   '55': 55,
-  currency: 'USD',
+  currency: 'ILS',
 };
 
 // GET Session Pricing by Duration (25m, 40m, 55m)
@@ -197,7 +197,7 @@ router.get('/currency', async (req: Request, res: Response, next: NextFunction) 
       const setting = await prisma.systemSetting.findUnique({
         where: { key: 'platform_currency' },
       });
-      const currency = (setting?.valueJson as any)?.currency || 'USD';
+      const currency = (setting?.valueJson as any)?.currency || 'ILS';
       return {
         currency,
         symbol: currency === 'ILS' ? '₪' : '$',

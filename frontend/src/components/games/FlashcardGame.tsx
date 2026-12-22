@@ -22,6 +22,7 @@ interface FlashcardGameProps {
   titleHe: string;
   titleAr?: string;
   contentLanguage?: string;
+  targetLanguage?: string;
   cards: FlashcardItem[];
   pointsReward: number;
   onFinish?: () => void;
@@ -33,6 +34,7 @@ export const FlashcardGame: React.FC<FlashcardGameProps> = ({
   titleHe,
   titleAr,
   contentLanguage,
+  targetLanguage,
   cards,
   pointsReward,
   onFinish,
@@ -43,6 +45,7 @@ export const FlashcardGame: React.FC<FlashcardGameProps> = ({
   const isHe = language === 'he';
   const isContentAr = effectiveLang === 'ar';
   const isContentHe = effectiveLang === 'he';
+  const isTargetEn = (targetLanguage || '').toLowerCase() === 'en';
   const loc = (ar: string, he: string, en: string) => (isAr ? ar : isHe ? he : en);
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -63,13 +66,13 @@ export const FlashcardGame: React.FC<FlashcardGameProps> = ({
     ? currentCard.exampleHe || currentCard.example
     : currentCard.example;
 
-  const playHebrewAudio = (e: React.MouseEvent, text: string) => {
+  const playCardAudio = (e: React.MouseEvent, text: string) => {
     e.stopPropagation();
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'he-IL';
-      utterance.rate = 0.85; // slightly slower for language learners
+      utterance.lang = isTargetEn ? 'en-US' : 'he-IL';
+      utterance.rate = 0.85;
       window.speechSynthesis.speak(utterance);
     }
   };
@@ -182,51 +185,76 @@ export const FlashcardGame: React.FC<FlashcardGameProps> = ({
       </div>
 
       {/* 3D Flashcard container */}
-      <div
-        onClick={() => setIsFlipped(!isFlipped)}
-        className="w-full h-80 cursor-pointer perspective-1000 mb-6 group"
+      <button
+        type="button"
+        onClick={() => setIsFlipped((prev) => !prev)}
+        className="w-full h-80 cursor-pointer perspective-1000 mb-6 group block text-start focus:outline-none focus:ring-2 focus:ring-brand-teal-500/40 rounded-3xl"
+        aria-label={loc('اقلب البطاقة', 'הפוך כרטיסייה', 'Click to flip card')}
       >
         <div
-          className={`relative w-full h-full transition-transform duration-500 transform-style-3d ${
-            isFlipped ? 'rotate-y-180' : ''
-          }`}
+          className="relative w-full h-full transition-transform duration-500"
+          style={{
+            transformStyle: 'preserve-3d',
+            transform: isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
+          }}
         >
-          {/* Front (Hebrew with audio button) */}
-          <div className="absolute inset-0 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 group-hover:border-brand-teal-400 dark:group-hover:border-brand-teal-400 rounded-3xl shadow-sm p-6 flex flex-col justify-between items-center backface-hidden transition-colors">
+          {/* Front (Target language word with audio button) */}
+          <div
+            className="absolute inset-0 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 group-hover:border-brand-teal-400 dark:group-hover:border-brand-teal-400 rounded-3xl shadow-sm p-6 flex flex-col justify-between items-center transition-colors"
+            style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
+          >
             <div className="w-full flex items-center justify-between">
               <span className="text-[11px] text-slate-400 dark:text-slate-500 uppercase tracking-widest font-bold">
-                {loc('العبرية (עברית)', 'עברית', 'Hebrew (עברית)')}
+                {isTargetEn ? loc('الإنجليزية', 'אנגלית', 'English') : loc('العبرية (עברית)', 'עברית', 'Hebrew (עברית)')}
               </span>
-              <button
-                onClick={(e) => playHebrewAudio(e, currentCard.front)}
+              <span
+                role="button"
+                tabIndex={0}
+                onClick={(e) => playCardAudio(e, currentCard.front)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    playCardAudio(e as any, currentCard.front);
+                  }
+                }}
                 className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-brand-teal-100 dark:hover:bg-brand-teal-950/70 text-brand-teal-800 dark:text-brand-teal-300 transition-colors"
                 title={loc('استمع للنطق', 'האזן להגייה', 'Listen to pronunciation')}
               >
                 <Volume2 className="w-4 h-4" />
-              </button>
+              </span>
             </div>
 
             <div className="text-center my-auto">
-              <span dir="rtl" className="text-5xl sm:text-6xl font-black text-brand-teal-950 dark:text-brand-teal-100 font-hebrew block mb-3 drop-shadow-2xs">
+              <span
+                dir={isTargetEn ? 'ltr' : 'rtl'}
+                className={`text-4xl sm:text-5xl font-black text-brand-teal-950 dark:text-brand-teal-100 block mb-3 drop-shadow-2xs ${isTargetEn ? 'font-sans' : 'font-hebrew'}`}
+              >
                 {currentCard.front}
               </span>
-              {cardExample && (
-                <p dir={isAr ? 'rtl' : 'auto'} className="text-sm text-slate-600 dark:text-slate-300 font-hebrew bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 px-3 py-1.5 rounded-xl inline-block">
-                  {cardExample}
+              {currentCard.phonetic && (
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  {currentCard.phonetic}
                 </p>
               )}
             </div>
 
             <div className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500 font-semibold">
               <RotateCw className="w-3.5 h-3.5" />
-              <span>{t('games.flipCard')}</span>
+              <span>{t('games.flipCard') || loc('اضغط لقلب البطاقة', 'לחץ להיפוך הכרטיס', 'Click to flip')}</span>
             </div>
           </div>
 
           {/* Back (Meaning) */}
-          <div className="absolute inset-0 bg-gradient-to-br from-brand-teal-900 to-brand-teal-950 text-white rounded-3xl shadow-md p-6 flex flex-col justify-between items-center backface-hidden rotate-y-180">
+          <div
+            className="absolute inset-0 bg-gradient-to-br from-brand-teal-900 to-brand-teal-950 text-white rounded-3xl shadow-md p-6 flex flex-col justify-between items-center"
+            style={{
+              backfaceVisibility: 'hidden',
+              WebkitBackfaceVisibility: 'hidden',
+              transform: 'rotateY(180deg)',
+            }}
+          >
             <span className="text-[11px] text-brand-teal-200 uppercase tracking-widest font-bold">
-              {isContentAr ? 'المعنى بالعربية' : isContentHe ? 'משמעות והסבר' : 'English Translation'}
+              {isContentAr ? 'المعنى بالعربية' : isContentHe ? 'משמעות והסבר' : 'Meaning & Example'}
             </span>
 
             <div className="text-center my-auto" dir={isContentAr || isContentHe ? 'rtl' : 'ltr'}>
@@ -244,7 +272,7 @@ export const FlashcardGame: React.FC<FlashcardGameProps> = ({
             </div>
           </div>
         </div>
-      </div>
+      </button>
 
       {/* Action Buttons */}
       <div className="grid grid-cols-2 gap-3">

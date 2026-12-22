@@ -36,7 +36,20 @@ interface SpeedRoundGameProps {
   titleHe: string;
   titleAr?: string;
   contentLanguage?: string;
-  rounds: SpeedRoundItem[];
+  targetLanguage?: string;
+  rounds?: SpeedRoundItem[];
+  questions?: Array<{
+    question: string;
+    questionAr?: string;
+    questionHe?: string;
+    options: string[];
+    optionsAr?: string[];
+    optionsHe?: string[];
+    correctIndex?: number;
+    answer?: string;
+    answerAr?: string;
+    answerHe?: string;
+  }>;
   pointsReward: number;
   onFinish?: () => void;
   durationSeconds?: number;
@@ -48,7 +61,9 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
   titleHe,
   titleAr,
   contentLanguage,
+  targetLanguage,
   rounds = [],
+  questions = [],
   pointsReward,
   onFinish,
   durationSeconds = 45,
@@ -59,6 +74,7 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
   const isHe = language === 'he';
   const isContentAr = effectiveLang === 'ar';
   const isContentHe = effectiveLang === 'he';
+  const isTargetEn = (targetLanguage || '').toLowerCase() === 'en';
   const loc = (ar: string, he: string, en: string) => (isAr ? ar : isHe ? he : en);
 
   const [isPlaying, setIsPlaying] = useState(false);
@@ -71,7 +87,32 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
   const [awardedPoints, setAwardedPoints] = useState(0);
   const [lastFeedback, setLastFeedback] = useState<'correct' | 'wrong' | null>(null);
 
-  const safeRounds = Array.isArray(rounds) && rounds.length > 0 ? rounds : [];
+  // Support both `rounds` ({ prompt, options, answer }) and `questions` ({ question, options, correctIndex })
+  const normalizedFromQuestions: SpeedRoundItem[] = Array.isArray(questions)
+    ? questions
+        .filter((q) => q && (q.question || q.questionAr || q.questionHe) && Array.isArray(q.options) && q.options.length > 0)
+        .map((q) => {
+          const idx = typeof q.correctIndex === 'number' ? q.correctIndex : 0;
+          return {
+            prompt: q.question,
+            promptAr: q.questionAr,
+            promptHe: q.questionHe,
+            options: q.options,
+            optionsAr: q.optionsAr,
+            optionsHe: q.optionsHe,
+            answer: q.answer || q.options[idx] || q.options[0] || '',
+            answerAr: q.answerAr || (q.optionsAr ? q.optionsAr[idx] : undefined),
+            answerHe: q.answerHe || (q.optionsHe ? q.optionsHe[idx] : undefined),
+          };
+        })
+    : [];
+
+  const safeRounds =
+    Array.isArray(rounds) && rounds.length > 0
+      ? rounds.filter((r) => r && (r.prompt || r.promptAr || r.promptHe) && Array.isArray(r.options) && r.options.length > 0)
+      : normalizedFromQuestions;
+
+  const hasValidQuestions = safeRounds.length > 0;
   const currentRound = safeRounds[currentIndex % Math.max(1, safeRounds.length)] || {
     prompt: '',
     options: [],
@@ -95,10 +136,10 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
       ? currentRound.answerHe
       : currentRound.answer || '';
 
-  // Timer countdown
+  // Timer countdown — never start before a valid question is loaded
   useEffect(() => {
     let timer: any = null;
-    if (isPlaying && timeLeft > 0 && !isCompleted) {
+    if (isPlaying && hasValidQuestions && Boolean(roundPrompt) && timeLeft > 0 && !isCompleted) {
       timer = setInterval(() => {
         setTimeLeft((prev) => {
           if (prev <= 1) {
@@ -111,9 +152,10 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
       }, 1000);
     }
     return () => clearInterval(timer);
-  }, [isPlaying, timeLeft, isCompleted]);
+  }, [isPlaying, hasValidQuestions, roundPrompt, timeLeft, isCompleted]);
 
   const handleStart = () => {
+    if (!hasValidQuestions) return;
     haptics.tap();
     setIsPlaying(true);
     setTimeLeft(durationSeconds);
@@ -193,13 +235,25 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
             {loc('سباق السرعة الفائق!', 'ספרינט מהיר נגד השעון!', 'Rapid Speed Sprint!')}
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
-            {loc(
-              `لديك ${durationSeconds} ثانية للإجابة على أكبر عدد ممكن من الأسئلة العبرية السريعة. حقق إجابات متتالية لمضاعفة النقاط 2x و 3x!`,
-              `יש לך ${durationSeconds} שניות לענות על כמה שיותר שאלות במהירות. צבור רצף תשובות נכונות להכפלת הניקוד פי 2 ופי 3!`,
-              `You have ${durationSeconds} seconds to answer as many rapid-fire Hebrew questions as possible. Build combos for 2x & 3x score multipliers!`
-            )}
+            {isTargetEn
+              ? loc(
+                  `لديك ${durationSeconds} ثانية للإجابة على أكبر عدد ممكن من الأسئلة الإنجليزية السريعة. حقق إجابات متتالية لمضاعفة النقاط 2x و 3x!`,
+                  `יש לך ${durationSeconds} שניות לענות על כמה שיותר שאלות באנגלית במהירות. צבור רצף תשובות נכונות להכפלת הניקוד פי 2 ופי 3!`,
+                  `You have ${durationSeconds} seconds to answer as many rapid-fire English questions as possible. Build combos for 2x & 3x score multipliers!`
+                )
+              : loc(
+                  `لديك ${durationSeconds} ثانية للإجابة على أكبر عدد ممكن من الأسئلة العبرية السريعة. حقق إجابات متتالية لمضاعفة النقاط 2x و 3x!`,
+                  `יש לך ${durationSeconds} שניות לענות על כמה שיותר שאלות במהירות. צבור רצף תשובות נכונות להכפלת הניקוד פי 2 ופי 3!`,
+                  `You have ${durationSeconds} seconds to answer as many rapid-fire Hebrew questions as possible. Build combos for 2x & 3x score multipliers!`
+                )}
           </p>
         </div>
+
+        {!hasValidQuestions && (
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs font-bold text-amber-800 dark:text-amber-300">
+            {loc('لا توجد أسئلة متاحة لهذه اللعبة حالياً.', 'אין שאלות זמינות למשחק זה כרגע.', 'No questions are available for this game yet.')}
+          </div>
+        )}
 
         <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-850 border border-slate-200/60 dark:border-slate-800 flex items-center justify-around text-xs font-bold text-slate-600 dark:text-slate-300">
           <div className="flex items-center gap-1.5">
@@ -219,7 +273,8 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
         <button
           type="button"
           onClick={handleStart}
-          className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-black text-base shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+          disabled={!hasValidQuestions}
+          className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 font-black text-base shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Play className="w-5 h-5 fill-slate-950" />
           <span>{loc('ابدأ التحدي', 'התחל ספרינט', 'Start Sprint')}</span>
@@ -336,7 +391,10 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
         <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1 block">
           {loc(`السؤال #${currentIndex + 1}`, `שאלה #${currentIndex + 1}`, `Question #${currentIndex + 1}`)}
         </span>
-        <h4 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-relaxed font-hebrew" dir="rtl">
+        <h4
+          className={`text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-relaxed ${isTargetEn ? 'font-sans' : 'font-hebrew'}`}
+          dir={isTargetEn ? 'ltr' : 'rtl'}
+        >
           {roundPrompt}
         </h4>
       </div>
@@ -348,8 +406,8 @@ export const SpeedRoundGame: React.FC<SpeedRoundGameProps> = ({
             key={idx}
             type="button"
             onClick={() => handleAnswer(option)}
-            className="p-4 rounded-2xl bg-white dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 border border-slate-200 dark:border-slate-700 hover:border-amber-400 text-slate-900 dark:text-white font-bold text-base transition-all hover:scale-105 active:scale-95 text-center shadow-xs cursor-pointer font-hebrew"
-            dir="rtl"
+            className={`p-4 rounded-2xl bg-white dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 border border-slate-200 dark:border-slate-700 hover:border-amber-400 text-slate-900 dark:text-white font-bold text-base transition-all hover:scale-105 active:scale-95 text-center shadow-xs cursor-pointer ${isTargetEn ? 'font-sans' : 'font-hebrew'}`}
+            dir={isTargetEn ? 'ltr' : 'rtl'}
           >
             {option}
           </button>

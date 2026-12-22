@@ -2545,7 +2545,9 @@ export const TeacherDashboard: React.FC = () => {
                         <div className="h-10 flex items-center justify-between gap-2 text-xs px-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/80">
                           <span className="inline-flex items-center gap-1.5 font-bold text-brand-olive-800 dark:text-brand-olive-300 text-xs shrink-0">
                             <span className="w-2 h-2 rounded-full bg-brand-olive-500 shrink-0" />
-                            {t(`levels.${student.level || 'BEGINNER'}`)}
+                            {student.levelModel
+                              ? (language === 'he' ? student.levelModel.labelHe : student.levelModel.labelEn) || student.levelModel.code
+                              : t(`levels.${student.level || 'BEGINNER'}`)}
                           </span>
                           <div className="flex items-center gap-2.5 font-bold shrink-0">
                             <span className="flex items-center gap-1 text-brand-teal-800 dark:text-brand-teal-300">

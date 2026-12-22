@@ -1217,7 +1217,7 @@ export const StudentDashboard: React.FC = () => {
         studentLearningCodesParam === 'en'
           ? 'English Games'
           : studentLearningCodesParam === 'he'
-          ? 'Hebrew Games'
+          ? 'Language Games'
           : 'Language Games',
       labelHe:
         studentLearningCodesParam === 'en'
@@ -3443,7 +3443,7 @@ export const StudentDashboard: React.FC = () => {
                         {tr.languageCode === 'en'
                           ? isAr ? 'ألعاب الإنجليزية' : isHe ? 'משחקי אנגלית' : 'English Games'
                           : tr.languageCode === 'he'
-                          ? isAr ? 'ألعاب العبرية' : isHe ? 'משחקי עברית' : 'Hebrew Games'
+                          ? isAr ? 'ألعاب اللغة' : isHe ? 'משחקי שפה' : 'Language Games'
                           : tr.languageCode.toUpperCase()}
                       </span>
                       <span className="opacity-75">({tr.levelCode})</span>
@@ -3514,6 +3514,7 @@ export const StudentDashboard: React.FC = () => {
                       titleHe={activeGame.titleHe}
                       titleAr={GAME_AR_MAP[activeGame.title]?.title || activeGame.configJson?.titleAr || activeGame.titleAr}
                       contentLanguage={effectiveGameContentLang}
+                      targetLanguage={activeGame.targetLanguage}
                       cards={activeGame.configJson?.cards || []}
                       pointsReward={activeGame.pointsReward}
                       onFinish={() => {
@@ -3594,7 +3595,9 @@ export const StudentDashboard: React.FC = () => {
                       titleHe={activeGame.titleHe}
                       titleAr={GAME_AR_MAP[activeGame.title]?.title || activeGame.configJson?.titleAr || activeGame.titleAr}
                       contentLanguage={effectiveGameContentLang}
+                      targetLanguage={activeGame.targetLanguage}
                       rounds={activeGame.configJson?.rounds || []}
+                      questions={activeGame.configJson?.questions || []}
                       pointsReward={activeGame.pointsReward}
                       onFinish={() => {
                         queryClient.invalidateQueries({ queryKey: ['studentDashboard'] });
