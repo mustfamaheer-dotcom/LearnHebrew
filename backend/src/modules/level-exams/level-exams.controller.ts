@@ -39,3 +39,12 @@ export async function adminReset(req: AuthRequest, res: Response) {
   const result = await service.adminResetExam(req.params.id);
   res.json(result);
 }
+
+export async function deleteExam(req: AuthRequest, res: Response) {
+  try {
+    await service.deleteExam(req.params.id);
+    res.json({ success: true, message: 'Exam deleted successfully' });
+  } catch (err: any) {
+    res.status(err.status || 500).json({ error: err.message || 'Failed to delete exam' });
+  }
+}

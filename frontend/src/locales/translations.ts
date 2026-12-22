@@ -42,7 +42,7 @@ export const translations = {
       error: 'Error',
     },
     levels: {
-      BEGINNER: 'Beginner (Alef)',
+      BEGINNER: 'Beginner (A1)',
       ELEMENTARY: 'Elementary (Bet)',
       INTERMEDIATE: 'Intermediate (Gimel)',
       UPPER_INTERMEDIATE: 'Upper Intermediate (Dalet)',
@@ -79,7 +79,7 @@ export const translations = {
       getStarted: 'Select Package',
     },
     dashboard: {
-      welcome: 'Shalom, {{name}}!',
+      welcome: 'Welcome, {{name}}!',
       myLevel: 'Current Level',
       pointsEarned: 'Total Points',
       dayStreak: 'Day Streak',

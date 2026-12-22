@@ -28,6 +28,7 @@ const AddChildModal = React.lazy(() => import('../../components/admin/AddChildMo
 const EditStudentProfileModal = React.lazy(() => import('../../components/admin/EditStudentProfileModal').then((m) => ({ default: m.EditStudentProfileModal })));
 const ShortsManagementTab = React.lazy(() => import('../../components/admin/ShortsManagementTab'));
 const HomeworkBankTab = React.lazy(() => import('../../components/admin/HomeworkBankTab'));
+const GamesManagementTab = React.lazy(() => import('../../components/admin/GamesManagementTab'));
 
 // Instant hover prefetch map — preloads tab JS chunks before user clicks (0ms perceived latency)
 const ADMIN_TAB_PREFETCHERS: Record<string, () => Promise<any>> = {
@@ -36,6 +37,7 @@ const ADMIN_TAB_PREFETCHERS: Record<string, () => Promise<any>> = {
   teacher_videos: () => import('../../components/admin/TeacherVideosTab'),
   shorts_management: () => import('../../components/admin/ShortsManagementTab'),
   homework_bank: () => import('../../components/admin/HomeworkBankTab'),
+  games_bank: () => import('../../components/admin/GamesManagementTab'),
   surveys: () => import('../../components/admin/ReviewsAndFeedbackTab'),
   free_trials: () => import('../../components/admin/FreeTrialsTab'),
   placement_test: () => import('../../components/admin/PlacementTestAdminTab'),
@@ -184,6 +186,7 @@ export const AdminDashboard: React.FC = () => {
     | 'store_management'
     | 'shorts_management'
     | 'homework_bank'
+    | 'games_bank'
     | 'languages'
     | 'reminders_hub'
     | 'placement_test'
@@ -214,6 +217,7 @@ export const AdminDashboard: React.FC = () => {
         'store_management',
         'shorts_management',
         'homework_bank',
+        'games_bank',
         'languages',
         'reminders_hub',
         'placement_test',
@@ -251,6 +255,7 @@ export const AdminDashboard: React.FC = () => {
           'store_management',
           'shorts_management',
           'homework_bank',
+          'games_bank',
           'languages',
           'reminders_hub',
           'users',
@@ -287,6 +292,7 @@ export const AdminDashboard: React.FC = () => {
         'store_management',
         'shorts_management',
         'homework_bank',
+        'games_bank',
         'languages',
         'reminders_hub',
         'users',
@@ -1346,6 +1352,15 @@ export const AdminDashboard: React.FC = () => {
       badge: 'New',
       badgeColor: 'bg-teal-500 text-white',
       permission: 'homework:view_bank',
+    },
+    {
+      id: 'games_bank',
+      label: 'Games Bank',
+      labelHe: 'בנק המשחקים',
+      labelAr: 'بنك الألعاب',
+      icon: Sparkles,
+      badge: 'New',
+      badgeColor: 'bg-indigo-500 text-white',
     },
     {
       id: 'teachers_calendar',
@@ -3723,6 +3738,19 @@ export const AdminDashboard: React.FC = () => {
                   }
                 >
                   <HomeworkBankTab />
+                </Suspense>
+              )}
+
+              {/* TAB: GAMES BANK (ADMIN CREATE/EDIT/DELETE) */}
+              {activeTab === 'games_bank' && (
+                <Suspense
+                  fallback={
+                    <div className="p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-sm font-semibold text-slate-500 dark:text-slate-400">
+                      Loading Games Bank...
+                    </div>
+                  }
+                >
+                  <GamesManagementTab />
                 </Suspense>
               )}
 

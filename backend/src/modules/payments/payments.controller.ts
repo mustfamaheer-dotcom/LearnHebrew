@@ -50,6 +50,34 @@ export async function createPayment(req: AuthRequest, res: Response, next: NextF
   }
 }
 
+export async function createMyPaymentSubmission(req: AuthRequest, res: Response, next: NextFunction) {
+  try {
+    const file = req.file;
+    if (!file) {
+      return res.status(400).json({ error: 'Payment confirmation screenshot is required' });
+    }
+    const { packageId, notes } = req.body;
+    if (!packageId) {
+      return res.status(400).json({ error: 'Please select a package' });
+    }
+
+    const { relativePath } = await processAndSaveWebP(file.buffer, 'payments', 80);
+
+    const payment = await service.createPaymentWithScreenshot({
+      studentId: req.user!.userId,
+      packageId,
+      notes,
+      createdById: req.user!.userId,
+      screenshotUrl: relativePath,
+      screenshotOriginalName: file.originalname,
+    });
+
+    res.status(201).json(payment);
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function uploadScreenshotOnly(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const file = req.file;

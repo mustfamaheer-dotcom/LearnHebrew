@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { formatLocalDateISO } from '../../lib/timeUtils';
 import { api } from '../../lib/api';
 import { useTranslation } from '../../hooks/useTranslation';
 import { toast } from '../../store/toastStore';
@@ -55,7 +56,7 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
   const [rescheduleDate, setRescheduleDate] = useState<string>(() => {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
-    return tomorrow.toISOString().split('T')[0];
+    return formatLocalDateISO(tomorrow);
   });
   const [selectedSlot, setSelectedSlot] = useState<any | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -215,7 +216,7 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
           </label>
           <input
             type="date"
-            min={new Date().toISOString().split('T')[0]}
+            min={formatLocalDateISO(new Date())}
             value={rescheduleDate}
             onChange={(e) => {
               setRescheduleDate(e.target.value);

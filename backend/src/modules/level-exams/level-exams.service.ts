@@ -218,3 +218,13 @@ export async function adminResetExam(attemptId: string) {
     },
   });
 }
+
+export async function deleteExam(examId: string) {
+  const existing = await prisma.levelExam.findUnique({ where: { id: examId } });
+  if (!existing) throw { status: 404, message: 'Exam not found' };
+
+  return prisma.$transaction(async (tx) => {
+    await tx.studentLevelExam.deleteMany({ where: { examId } });
+    return tx.levelExam.delete({ where: { id: examId } });
+  });
+}

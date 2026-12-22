@@ -142,6 +142,9 @@ export const levelExamsApi = {
     const res = await api.post(`/level-exams/${attemptId}/reset`);
     return res.data;
   },
+  delete: async (examId: string): Promise<void> => {
+    await api.delete(`/level-exams/${examId}`);
+  },
 };
 
 export const reviewLinksApi = {

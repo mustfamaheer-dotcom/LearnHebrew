@@ -8,6 +8,8 @@ import {
   calculateSlotEndTime,
   ISRAEL_TZ_LABEL,
   formatTo12Hour,
+  formatLocalDateISO,
+  formatIsraelDateISO,
 } from '../../lib/timeUtils';
 import {
   Clock,
@@ -82,7 +84,7 @@ export const StudentBookingFlow: React.FC<StudentBookingFlowProps> = ({
   const tomorrowStr = useMemo(() => {
     const d = new Date();
     d.setDate(d.getDate() + 1);
-    return d.toISOString().split('T')[0];
+    return formatLocalDateISO(d);
   }, []);
 
   const [bookingDate, setBookingDate] = useState<string>(tomorrowStr);
@@ -124,7 +126,7 @@ export const StudentBookingFlow: React.FC<StudentBookingFlowProps> = ({
 
     return (teacher.lessons || []).some((l: any) => {
       if (l.status === 'CANCELLED') return false;
-      const lDateStr = new Date(l.scheduledAt).toISOString().split('T')[0];
+      const lDateStr = formatIsraelDateISO(l.scheduledAt);
       if (lDateStr !== dateStr || l.status !== 'SCHEDULED') return false;
       const lDate = new Date(l.scheduledAt);
       const lH = lDate.getHours();
@@ -489,7 +491,7 @@ export const StudentBookingFlow: React.FC<StudentBookingFlowProps> = ({
     for (let i = 0; i < 14; i++) {
       const d = new Date(now);
       d.setDate(now.getDate() + i);
-      const dateStr = d.toISOString().split('T')[0];
+      const dateStr = formatLocalDateISO(d);
       const dayOfWeek = d.getDay();
       list.push({
         dateStr,
@@ -722,7 +724,7 @@ export const StudentBookingFlow: React.FC<StudentBookingFlowProps> = ({
               </span>
               <input
                 type="date"
-                min={new Date().toISOString().split('T')[0]}
+                min={formatLocalDateISO(new Date())}
                 value={bookingDate}
                 onChange={(e) => {
                   setBookingDate(e.target.value);

@@ -79,6 +79,7 @@ import {
   Filter,
   Search,
   Wallet,
+  CreditCard,
   Maximize2,
   Sliders,
   ArrowDownLeft,
@@ -336,6 +337,7 @@ export const StudentDashboard: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [isExamsAndPackagesModalOpen, setIsExamsAndPackagesModalOpen] = useState(false);
+  const [examsModalInitialTab, setExamsModalInitialTab] = useState<'packages' | 'exams'>('packages');
 
   const handleTabChange = useCallback((tabId: any) => {
     if (typeof window !== 'undefined') {
@@ -1005,11 +1007,18 @@ export const StudentDashboard: React.FC = () => {
   const recentLessons = dashboard?.recentLessons || [];
 
   const remainingLessons = activePackage
-    ? activePackage.lessonsTotal - activePackage.lessonsUsed
+    ? Math.max(0, activePackage.lessonsTotal - activePackage.lessonsUsed)
     : 0;
-  const percentUsed = activePackage
-    ? Math.round((activePackage.lessonsUsed / activePackage.lessonsTotal) * 100)
-    : 0;
+  const completedLessonsCount = recentLessons.filter(
+    (l: any) => l.status === 'COMPLETED'
+  ).length;
+  const scheduledUpcomingCount = upcomingLessons.filter(
+    (l: any) => l.status === 'SCHEDULED'
+  ).length;
+  const percentUsed =
+    activePackage && activePackage.lessonsTotal > 0
+      ? Math.min(100, Math.round((completedLessonsCount / activePackage.lessonsTotal) * 100))
+      : 0;
 
   const sessionBalances = dashboard?.sessionBalances || [];
   const totalAvailableSessions = sessionBalances.reduce(
@@ -1399,7 +1408,11 @@ export const StudentDashboard: React.FC = () => {
             : 'lg:ps-[calc(18rem+1.75rem)] xl:ps-[calc(20rem+2.25rem)]'
         } p-4 sm:p-6 lg:pe-7 xl:pe-9 lg:pt-8 xl:pt-8 min-h-[calc(100vh-4rem)] sm:min-h-[calc(100vh-5rem)] space-y-8 pb-36 sm:pb-40 lg:pb-12`}>
           {/* Live Imminent Lesson Countdown Island */}
-          <LiveLessonCountdownIsland lessons={upcomingLessons} userRole="STUDENT" />
+          <LiveLessonCountdownIsland
+            lessons={upcomingLessons}
+            userRole="STUDENT"
+            learningLanguage={studentLearningCodesParam === 'he' ? 'he' : studentLearningCodesParam === 'en' ? 'en' : undefined}
+          />
 
           {/* Unified Family Profile Switcher (When account has linked parent/child profiles) */}
           <FamilyProfileSwitcher />
@@ -1422,7 +1435,12 @@ export const StudentDashboard: React.FC = () => {
                       />
                       <div className="min-w-0">
                         <span className="inline-block px-2.5 py-0.5 bg-white/10 text-brand-olive-300 text-[11px] sm:text-xs font-semibold rounded-full mb-1 backdrop-blur-md border border-white/15">
-                          {t(`levels.${student?.level || 'BEGINNER'}`)}
+                          {studentLearningTracks.map((tr) => (
+                            <span key={tr.languageCode} className="inline-flex items-center gap-1 me-1.5 last:me-0">
+                              <span>{tr.languageCode === 'en' ? '🇺🇸 EN' : tr.languageCode === 'he' ? '🇮🇱 HE' : tr.languageCode.toUpperCase()}</span>
+                              <span>• {tr.levelCode}</span>
+                            </span>
+                          ))}
                         </span>
                         <h1 className="text-xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight flex flex-wrap items-center gap-2">
                           <span>{t('dashboard.welcome', { name: '' }).replace(/\s*!\s*$/, '')}</span>
@@ -1434,11 +1452,31 @@ export const StudentDashboard: React.FC = () => {
                       </div>
                     </div>
                     <p className="text-brand-teal-100 text-xs sm:text-sm max-w-xl leading-relaxed">
-                      {isAr
-                        ? 'واصل تقدمك نحو إتقان اللغة العبرية مع حصص فردية تفاعلية مدتها 25 دقيقة، وألعاب تعليمية ممتعة، وملاحظات مباشرة من معلمك المعتمد.'
-                        : isHe
-                        ? 'המשך להתקדם לעבר שטף בדיבור בעברית עם שיעורים ממוקדים של 25 דקות, משחקים חווייתיים ומשוב אישי מהמורה.'
-                        : 'Keep progressing towards Hebrew fluency with high-retention 25-minute live lessons, interactive games, and teacher feedback.'}
+                      {(() => {
+                        const targetLabelAr =
+                          studentLearningCodesParam === 'en'
+                            ? 'اللغة الإنجليزية'
+                            : studentLearningCodesParam === 'he'
+                            ? 'اللغة العبرية'
+                            : 'اللغتين الإنجليزية والعبرية';
+                        const targetLabelHe =
+                          studentLearningCodesParam === 'en'
+                            ? 'באנגלית'
+                            : studentLearningCodesParam === 'he'
+                            ? 'בעברית'
+                            : 'באנגלית ובעברית';
+                        const targetLabelEn =
+                          studentLearningCodesParam === 'en'
+                            ? 'English'
+                            : studentLearningCodesParam === 'he'
+                            ? 'Hebrew'
+                            : 'English & Hebrew';
+                        return isAr
+                          ? `واصل تقدمك نحو إتقان ${targetLabelAr} مع حصص فردية تفاعلية، وألعاب تعليمية ممتعة، وملاحظات مباشرة من معلمك المعتمد.`
+                          : isHe
+                          ? `המשך להתקדם לעבר שטף בדיבור ${targetLabelHe} עם שיעורים ממוקדים, משחקים חווייתיים ומשוב אישי מהמורה.`
+                          : `Keep progressing towards ${targetLabelEn} fluency with high-retention 1-on-1 live lessons, interactive games, and teacher feedback.`;
+                      })()}
                     </p>
                   </div>
 
@@ -1562,11 +1600,16 @@ export const StudentDashboard: React.FC = () => {
                         </div>
                         <div className="flex justify-between text-[11px] text-slate-400 dark:text-slate-500 font-medium">
                           <span>
-                            {activePackage.lessonsUsed}{' '}
+                            {completedLessonsCount}{' '}
                             {isAr ? 'حصص مكتملة' : isHe ? 'שיעורים הושלמו' : 'lessons completed'}
+                            {scheduledUpcomingCount > 0 && (
+                              <span className="ms-1.5 text-brand-teal-600 dark:text-brand-teal-400">
+                                ({scheduledUpcomingCount} {isAr ? 'مجدولة' : isHe ? 'מתוזמנים' : 'scheduled'})
+                              </span>
+                            )}
                           </span>
                           <span>
-                            {percentUsed}% {isAr ? 'مستخدمة' : isHe ? 'נוצל' : 'used'}
+                            {percentUsed}% {isAr ? 'مكتملة' : isHe ? 'הושלמו' : 'completed'}
                           </span>
                         </div>
 
@@ -1581,8 +1624,31 @@ export const StudentDashboard: React.FC = () => {
                           </div>
                         )}
 
-                        <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800/60">
-                          <span>{isAr ? 'الصلاحية:' : isHe ? 'תוקף:' : 'Validity:'} <strong className="text-slate-700 dark:text-slate-300 font-bold">{isAr ? 'صالحة حتى استهلاك الحصص' : isHe ? 'בתוקף עד סיום השיעורים' : 'Valid until sessions used'}</strong></span>
+                        <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800/60">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExamsModalInitialTab('exams');
+                                setIsExamsAndPackagesModalOpen(true);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900 text-amber-800 dark:text-amber-300 text-[10px] font-black flex items-center gap-1 border border-amber-200 dark:border-amber-800 transition-colors cursor-pointer"
+                            >
+                              <Award className="w-3 h-3" />
+                              <span>{isAr ? 'امتحاناتي' : isHe ? 'המבחנים שלי' : 'Level Exams'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExamsModalInitialTab('packages');
+                                setIsExamsAndPackagesModalOpen(true);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-300 text-[10px] font-black flex items-center gap-1 border border-emerald-200 dark:border-emerald-800 transition-colors cursor-pointer"
+                            >
+                              <CreditCard className="w-3 h-3" />
+                              <span>{isAr ? 'رفع إثبات الدفع' : isHe ? 'העלאת תשלום' : 'Pay / Upload Proof'}</span>
+                            </button>
+                          </div>
                           <button
                             type="button"
                             onClick={handleOpenPackageReceipt}
@@ -4721,6 +4787,7 @@ export const StudentDashboard: React.FC = () => {
         <Suspense fallback={null}>
           <StudentExamsAndWalletModal
             isOpen={isExamsAndPackagesModalOpen}
+            initialTab={examsModalInitialTab}
             onClose={() => setIsExamsAndPackagesModalOpen(false)}
           />
         </Suspense>

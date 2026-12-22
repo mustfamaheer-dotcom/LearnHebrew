@@ -129,20 +129,20 @@ export const LandingPage: React.FC = () => {
     : config.badgeEn || 'Premier Modern Hebrew & English Academy';
 
   const heroTitle = isAr
-    ? config.heroTitleAr || t('landing.heroTitle') || 'تحدث العبرية المعاصرة بطلاقة وثقة تامة'
+    ? config.heroTitleAr || t('landing.heroTitle') || 'الإنجليزية أو العبرية، فردياً مع خطة مبنية مسبقاً'
     : isHe
-    ? config.heroTitleHe || 'לדבר עברית מודרנית בביטחון ובטבעיות'
-    : config.heroTitleEn || 'Speak Real Modern Hebrew with Confident Fluency';
+    ? config.heroTitleHe || 'אנגלית או עברית, אחד על אחד, עם תוכנית שבנויה מראש.'
+    : config.heroTitleEn || 'English or Hebrew, 1-on-1, With a Structured Plan.';
 
   const heroSubtitle = isAr
     ? config.heroSubtitleAr ||
       t('landing.heroSubtitle') ||
-      'حصص فردية مباشرة مركزة مدتها 25 دقيقة مع معلمين ناطقين أصليين، ألعاب تفاعلية، تسجيلات فيديو لكل درس، ومتابعة دقيقة مخصصة لسرعة تقدمك.'
+      'معلم واحد لكل طالب، منهج مبني مسبقاً واختبار في نهاية كل مرحلة. الدفع حسب باقة الدروس بدون اشتراك شهري إلزامي.'
     : isHe
     ? config.heroSubtitleHe ||
-      'שיעורים פרטיים ממוקדים של 25 דקות עם מורים מוסמכים מישראל, משחקים חווייתיים, הקלטות וידאו לכל שיעור וליווי אישי מותאם לקצב שלך.'
+      'מורה אחד לכל תלמיד, תוכנית לימודים בנויה מראש ומבחן בסוף כל שלב. משלמים לפי חבילת שיעורים, בלי חיוב חודשי ובלי הוראת קבע.'
     : config.heroSubtitleEn ||
-      'Live 1-on-1 private video lessons (25-minute focused sessions) with certified native tutors in Israel, interactive gamification, and permanent cloud recordings.';
+      'One dedicated teacher per student, a pre-built curriculum, and an exam at the end of every level. Pay per lesson package — no monthly subscription.';
 
   const ctaStudent = isAr
     ? config.ctaStudentAr || (user ? getDashboardButtonLabel(user.role, 'ar') : t('landing.ctaStudent') || 'الانتقال إلى لوحة التحكم')
@@ -1130,6 +1130,159 @@ export const LandingPage: React.FC = () => {
               </div>
             </div>
 
+          </div>
+        </div>
+      </section>
+
+      {/* TWO-TRACK VALUE STRIP & SHOWCASE (English & Hebrew) */}
+      <section id="tracks" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full min-w-0 space-y-10 sm:space-y-12">
+        {/* 4-Pillar Dark Strip */}
+        <div className="bg-gradient-to-r from-[#062934] via-brand-teal-950 to-[#062934] rounded-2xl sm:rounded-3xl px-5 sm:px-8 py-5 sm:py-6 text-white shadow-xl border border-brand-teal-800/40">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            {[
+              { icon: Users, label: loc('معلم واحد لكل طالب', 'מורה אחד לכל תלמיד', 'One teacher per student') },
+              { icon: BookOpen, label: loc('خطة دراسية مبنية مسبقاً', 'תוכנית לימודים בנויה מראש', 'Pre-built curriculum') },
+              { icon: CheckCircle2, label: loc('اختبار في نهاية كل مرحلة', 'מבחן בסוף כל שלב', 'Exam at end of each level') },
+              { icon: ShieldCheck, label: loc('الدفع حسب الباقة بدون التزام شهري', 'משלמים לפי חבילת שיעורים, בלי הוראת קבע', 'Pay per package, no subscription') },
+            ].map((item, idx) => {
+              const Icon = item.icon;
+              return (
+                <div key={idx} className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                    <Icon className="w-5 h-5 text-brand-olive-300" />
+                  </div>
+                  <span className="text-xs sm:text-sm font-bold text-white/95 leading-snug">{item.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Heading */}
+        <div className="text-center max-w-2xl mx-auto space-y-2">
+          <span className="text-xs font-extrabold text-brand-olive-700 dark:text-brand-olive-400 uppercase tracking-wider">
+            {loc('المسارات', 'המסלולים', 'Tracks')}
+          </span>
+          <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
+            {loc('مساران، نفس المنهجية', 'שני מסלולים, אותה שיטה', 'Two Tracks, One Method')}
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+            {loc(
+              'اختر اللغة، ومن هناك الطريق واضح: اختبار تحديد مستوى، معلم واحد، خطة مبنية مسبقاً واختبار في نهاية كل مرحلة.',
+              'בוחרים שפה, ומשם הדרך זהה: מבחן מיקום, מורה אחד, תוכנית בנויה מראש ומבחן בסוף כל שלב.',
+              'Pick your language and follow the same clear path: placement test, dedicated teacher, structured roadmap, and level exam.'
+            )}
+          </p>
+        </div>
+
+        {/* Side-by-side Track Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* English Track */}
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border-t-4 border-t-brand-teal-800 border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 shadow-md hover:shadow-xl transition-all flex flex-col justify-between gap-6">
+            <div className="space-y-4">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-teal-50 dark:bg-brand-teal-950/70 text-brand-teal-800 dark:text-brand-teal-300 text-xs font-extrabold border border-brand-teal-200/60 dark:border-brand-teal-800/60">
+                🇺🇸 {loc('مسار الإنجليزية', 'מסלול אנגלית', 'English Track')}
+              </span>
+              <h3 className="text-2xl font-black text-slate-900 dark:text-white">
+                {loc('الإنجليزية', 'אנגלית', 'English')}{' '}
+                <span className="text-base font-semibold text-slate-500 dark:text-slate-400">
+                  {loc('للناطقين بالعبرية والعربية', 'לדוברי עברית', 'for Hebrew & Arabic speakers')}
+                </span>
+              </h3>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-slate-400 me-1">
+                  {loc('المستويات', 'רמות', 'Levels')}
+                </span>
+                {['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((lvl) => (
+                  <span
+                    key={lvl}
+                    className="px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold border border-slate-200 dark:border-slate-700"
+                  >
+                    {lvl}
+                  </span>
+                ))}
+              </div>
+              <ul className="space-y-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 pt-1">
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-brand-teal-700 dark:text-brand-teal-400 shrink-0 mt-0.5" />
+                  <span>{loc('درس فردي مع معلم واحد، وليس مجموعة.', 'שיעור פרטי עם מורה אחד, לא כיתה.', '1-on-1 private lesson, never a crowded class.')}</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-brand-teal-700 dark:text-brand-teal-400 shrink-0 mt-0.5" />
+                  <span>{loc('خطة دراسية مبنية مسبقاً خطوة بخطوة.', 'תוכנית לימודים בנויה מראש, שלב אחרי שלב.', 'Step-by-step curriculum built in advance.')}</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-brand-teal-700 dark:text-brand-teal-400 shrink-0 mt-0.5" />
+                  <span>{loc('اختبار في نهاية كل مرحلة لمعرفة تقدمك بدقة.', 'מבחן בסוף כל שלב, כדי לדעת בדיוק איפה אתם עומדים.', 'Level exam at every stage to measure real progress.')}</span>
+                </li>
+              </ul>
+            </div>
+            <div className="space-y-2">
+              <Link
+                to="/placement-test"
+                className="w-full py-3 rounded-2xl bg-[#062934] hover:bg-brand-teal-900 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition shadow-md"
+              >
+                <span>{loc('ابدأ تعلم الإنجليزية', 'ללמוד אנגלית', 'Learn English')}</span>
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
+              </Link>
+              <p className="text-[11px] text-center text-slate-400">
+                {loc('يشمل المسار مواد للمستويات A1 حتى C2', 'המסלול כולל חומר לרמות A1 עד C2', 'Covers CEFR levels A1 through C2')}
+              </p>
+            </div>
+          </div>
+
+          {/* Hebrew Track */}
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border-t-4 border-t-brand-olive-600 border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 shadow-md hover:shadow-xl transition-all flex flex-col justify-between gap-6">
+            <div className="space-y-4">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-olive-50 dark:bg-brand-olive-950/60 text-brand-olive-800 dark:text-brand-olive-300 text-xs font-extrabold border border-brand-olive-200/70 dark:border-brand-olive-800/60">
+                🇮🇱 {loc('مسار العبرية', 'מסלול עברית', 'Hebrew Track')}
+              </span>
+              <h3 className="text-2xl font-black text-slate-900 dark:text-white">
+                {loc('العبرية', 'עברית', 'Hebrew')}{' '}
+                <span className="text-base font-semibold text-slate-500 dark:text-slate-400">
+                  {loc('للناطقين بالعربية', 'לדוברי ערבית', 'for Arabic speakers')}
+                </span>
+              </h3>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-slate-400 me-1">
+                  {loc('المستويات', 'רמות', 'Levels')}
+                </span>
+                {['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((lvl) => (
+                  <span
+                    key={lvl}
+                    className="px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold border border-slate-200 dark:border-slate-700"
+                  >
+                    {lvl}
+                  </span>
+                ))}
+              </div>
+              <ul className="space-y-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 pt-1">
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-brand-olive-700 dark:text-brand-olive-400 shrink-0 mt-0.5" />
+                  <span>{loc('درس فردي مع معلم واحد، وليس مجموعة.', 'שיעור פרטי עם מורה אחד, לא כיתה.', '1-on-1 private lesson, never a crowded class.')}</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-brand-olive-700 dark:text-brand-olive-400 shrink-0 mt-0.5" />
+                  <span>{loc('خطة دراسية مبنية مسبقاً خطوة بخطوة.', 'תוכנית לימודים בנויה מראש, שלב אחרי שלב.', 'Step-by-step curriculum built in advance.')}</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-brand-olive-700 dark:text-brand-olive-400 shrink-0 mt-0.5" />
+                  <span>{loc('اختبار في نهاية كل مرحلة لمعرفة تقدمك بدقة.', 'מבחן בסוף כל שלב, כדי לדעת בדיוק איפה אתם עומדים.', 'Level exam at every stage to measure real progress.')}</span>
+                </li>
+              </ul>
+            </div>
+            <div className="space-y-2">
+              <Link
+                to="/placement-test"
+                className="w-full py-3 rounded-2xl bg-[#062934] hover:bg-brand-teal-900 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition shadow-md"
+              >
+                <span>{loc('ابدأ تعلم العبرية', 'ללמוד עברית', 'Learn Hebrew')}</span>
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
+              </Link>
+              <p className="text-[11px] text-center text-slate-400">
+                {loc('يشمل المسار مواد للمستويات A1 حتى B2', 'המסלול כולל חומר לרמות A1 עד B2', 'Includes full materials for A1 through B2')}
+              </p>
+            </div>
           </div>
         </div>
       </section>

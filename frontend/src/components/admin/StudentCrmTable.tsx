@@ -656,24 +656,32 @@ export const StudentCrmTable: React.FC<StudentCrmTableProps> = ({
                         {hasSubscription ? (
                           <div className="space-y-1 min-w-[170px]">
                             <div className="font-bold text-[11px] text-slate-800 dark:text-slate-200">
-                              {activePkg.package?.name?.split(' ')[0] || 'Quarterly'}
+                              {activePkg.package?.name || 'Package'}
                             </div>
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                                {activePkg.lessonsUsed || 0}/{activePkg.lessonsTotal || 16} lessons total
+                                {activePkg.lessonsUsed || 0}/{activePkg.lessonsTotal || 0} lessons used
                               </span>
                             </div>
                             <div>
                               <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-300 inline-block">
-                                {Math.max(0, (activePkg.lessonsTotal || 16) - (activePkg.lessonsUsed || 0))} lessons unused
+                                {Math.max(0, (activePkg.lessonsTotal || 0) - (activePkg.lessonsUsed || 0))} lessons remaining
                               </span>
                             </div>
-                            <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
-                              subscribed for the past 2 months
-                            </div>
+                            {activePkg.startDate && (
+                              <div className="text-[10px] text-slate-400 font-medium">
+                                Started: {new Date(activePkg.startDate).toLocaleDateString()}
+                              </div>
+                            )}
                             <div>
-                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
-                                Active
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                  activePkg.status === 'ACTIVE'
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                                }`}
+                              >
+                                {activePkg.status || 'ACTIVE'}
                               </span>
                             </div>
                           </div>
@@ -685,31 +693,68 @@ export const StudentCrmTable: React.FC<StudentCrmTableProps> = ({
                         )}
                       </td>
 
-                      {/* Column 5: Payment */}
+                      {/* Column 5: Payment (Strictly per-student real DB record) */}
                       <td className="py-3.5 px-4 align-top">
-                        {hasPayment ? (
-                          <div className="space-y-1 min-w-[150px]">
-                            <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                              Last Pay Date: <span className="font-mono">{regDate.date}</span>
+                        {(() => {
+                          const realAmount = latestPayment
+                            ? Number(latestPayment.amount ?? latestPayment.amountIls ?? 0)
+                            : activePkg?.package?.priceIls != null
+                            ? Number(activePkg.package.priceIls)
+                            : null;
+                          const realDate = latestPayment?.createdAt || activePkg?.startDate || activePkg?.createdAt;
+                          const realStatus = latestPayment?.status || (hasSubscription ? 'ASSIGNED' : null);
+                          const realCurrency = latestPayment?.currency || 'ILS';
+                          const currencySymbol = realCurrency === 'USD' ? '$' : '₪';
+
+                          if (!latestPayment && !hasSubscription) {
+                            return (
+                              <div className="flex items-center gap-1 text-slate-400 dark:text-slate-500 pt-1 min-w-[130px]">
+                                <CreditCard className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                                <span className="text-[11px]">No payment info</span>
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <div className="space-y-1 min-w-[155px]">
+                              {realDate && (
+                                <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                                  {latestPayment ? 'Paid:' : 'Assigned:'}{' '}
+                                  <span className="font-mono">
+                                    {new Date(realDate).toLocaleDateString()}
+                                  </span>
+                                </div>
+                              )}
+                              {activePkg?.endDate && (
+                                <div className="text-[10px] text-slate-400">
+                                  Valid until:{' '}
+                                  <span className="font-mono">
+                                    {new Date(activePkg.endDate).toLocaleDateString()}
+                                  </span>
+                                </div>
+                              )}
+                              <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                    realStatus === 'APPROVED' || realStatus === 'PAID' || realStatus === 'ASSIGNED'
+                                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                      : realStatus === 'PENDING'
+                                      ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+                                      : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
+                                  }`}
+                                >
+                                  {realStatus ? String(realStatus).toLowerCase() : 'paid'}
+                                  {realAmount !== null ? ` (${currencySymbol}${realAmount})` : ''}
+                                </span>
+                                {latestPayment?.paymentMethod && (
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">
+                                    {latestPayment.paymentMethod}
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                            <div className="text-[10px] text-slate-400">
-                              Renews: <span className="font-mono">12/14/27</span>
-                            </div>
-                            <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                                paid (₪1000)
-                              </span>
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">
-                                last 4 digits: 3790
-                              </span>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1 text-slate-400 dark:text-slate-500 pt-1 min-w-[130px]">
-                            <CreditCard className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-                            <span className="text-[11px]">No payment info</span>
-                          </div>
-                        )}
+                          );
+                        })()}
                       </td>
 
                       {/* Column 6: Regular Schedule */}

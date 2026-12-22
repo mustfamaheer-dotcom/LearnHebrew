@@ -17,10 +17,42 @@ import {
 import { authenticate, requireRoles } from '../../middleware/auth';
 import { requirePermission } from '../../middleware/permission';
 import { Role } from '@prisma/client';
+import { prisma } from '../../config/database';
 
 const router = Router();
 
 router.use(authenticate);
+
+// Lightweight student list for homework assignment (includes brand-new students with 0 lessons)
+router.get(
+  '/assignable-students',
+  requireRoles(Role.SUPER_ADMIN, Role.ADMIN, Role.TEACHER),
+  requirePermission('homework:assign'),
+  async (_req, res, next) => {
+    try {
+      const students = await prisma.student.findMany({
+        where: { user: { isActive: true } },
+        select: {
+          id: true,
+          level: true,
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+            },
+          },
+          levelModel: { select: { code: true, labelEn: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+      res.json({ students });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
 // 1. Admin Template Bank Management (RBAC Matrix Enforced)
 router.get('/templates', requireRoles(Role.SUPER_ADMIN, Role.ADMIN), requirePermission('homework:view_bank'), listTemplatesHandler);

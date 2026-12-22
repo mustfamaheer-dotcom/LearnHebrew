@@ -96,3 +96,28 @@ export function formatIsraelDateTime(
   return includeTzLabel ? `${formatted} (${ISRAEL_TZ_LABEL})` : formatted;
 }
 
+/**
+ * Formats a Date into local YYYY-MM-DD without UTC shifting.
+ * Fixes off-by-one day bugs in UTC+2/+3 timezones (e.g. Asia/Jerusalem).
+ */
+export function formatLocalDateISO(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Formats a Date or ISO timestamp into YYYY-MM-DD in Israel Time (Asia/Jerusalem).
+ */
+export function formatIsraelDateISO(dateInput: string | Date): string {
+  const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
+  if (isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: ISRAEL_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+

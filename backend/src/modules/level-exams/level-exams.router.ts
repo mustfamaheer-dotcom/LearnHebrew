@@ -16,5 +16,6 @@ router.post(
 router.get('/my-exams', authenticate, controller.getMyExams);
 router.post('/:id/submit', authenticate, controller.submitExam);
 router.post('/:id/reset', authenticate, requireRoles(Role.SUPER_ADMIN, Role.ADMIN), controller.adminReset);
+router.delete('/:id', authenticate, requireRoles(Role.SUPER_ADMIN, Role.ADMIN), controller.deleteExam);
 
 export default router;

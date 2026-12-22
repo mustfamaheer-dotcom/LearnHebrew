@@ -191,12 +191,14 @@ export class NotificationService {
   }) {
     const studentUser = lesson.student.user;
     const teacherUser = lesson.teacher.user;
-    const dateFormatted = new Date(lesson.scheduledAt).toLocaleDateString('en-US', {
+    const dateFormatted = new Date(lesson.scheduledAt).toLocaleString('en-US', {
+      timeZone: 'Asia/Jerusalem',
       weekday: 'short',
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
+      hour12: true,
     });
 
     // 1. Notify Student
@@ -381,12 +383,14 @@ export class NotificationService {
     const recipientUserId = isStudentCanceller ? lesson.teacher.user.id : lesson.student.user.id;
     const targetUrl = isStudentCanceller ? '/teacher' : '/student';
 
-    const dateFormatted = new Date(lesson.scheduledAt).toLocaleDateString('en-US', {
+    const dateFormatted = new Date(lesson.scheduledAt).toLocaleString('en-US', {
+      timeZone: 'Asia/Jerusalem',
       weekday: 'short',
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
+      hour12: true,
     });
 
     await this.createNotification({

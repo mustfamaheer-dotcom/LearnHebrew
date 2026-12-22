@@ -1,22 +1,77 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { levelExamsApi } from '../../lib/enterpriseApi';
 import { api } from '../../lib/api';
 import { useTranslation } from '../../hooks/useTranslation';
 import { toast } from '../../store/toastStore';
-import { Award, Layers, Clock, CheckCircle, AlertCircle, X } from 'lucide-react';
+import { Award, Layers, Clock, CheckCircle, AlertCircle, X, Upload, RefreshCw } from 'lucide-react';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
+  initialTab?: 'packages' | 'exams';
 }
 
-export const StudentExamsAndWalletModal: React.FC<Props> = ({ isOpen, onClose }) => {
+export const StudentExamsAndWalletModal: React.FC<Props> = ({ isOpen, onClose, initialTab = 'packages' }) => {
   const queryClient = useQueryClient();
   const { language } = useTranslation();
-  const [activeTab, setActiveTab] = useState<'packages' | 'exams'>('packages');
+  const isAr = language === 'ar';
+  const isHe = language === 'he';
+  const [activeTab, setActiveTab] = useState<'packages' | 'exams'>(initialTab);
   const [activeAttempt, setActiveAttempt] = useState<any | null>(null);
   const [examAnswers, setExamAnswers] = useState<Record<string, string>>({});
+
+  // Student Payment Proof Upload State
+  const [selectedPkgId, setSelectedPkgId] = useState<string>('');
+  const [paymentFile, setPaymentFile] = useState<File | null>(null);
+  const [paymentNotes, setPaymentNotes] = useState<string>('');
+
+  useEffect(() => {
+    if (isOpen && initialTab) {
+      setActiveTab(initialTab);
+      setActiveAttempt(null);
+    }
+  }, [isOpen, initialTab]);
+
+  const { data: availablePackages = [] } = useQuery({
+    queryKey: ['publicPackagesForStudent'],
+    queryFn: async () => {
+      const res = await api.get('/packages');
+      return res.data?.packages || (Array.isArray(res.data) ? res.data : []);
+    },
+    enabled: isOpen && activeTab === 'packages',
+  });
+
+  const submitPaymentProofMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedPkgId) throw new Error(isAr ? 'اختر باقة أولاً' : isHe ? 'בחר חבילה תחילה' : 'Select a package first');
+      if (!paymentFile) throw new Error(isAr ? 'أرفق صورة إثبات الدفع' : isHe ? 'צרף צילום מסך של התשלום' : 'Attach a payment screenshot');
+      const fd = new FormData();
+      fd.append('packageId', selectedPkgId);
+      fd.append('screenshot', paymentFile);
+      if (paymentNotes.trim()) fd.append('notes', paymentNotes.trim());
+      const res = await api.post('/payments/my-submission', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      return res.data;
+    },
+    onSuccess: () => {
+      setPaymentFile(null);
+      setPaymentNotes('');
+      setSelectedPkgId('');
+      queryClient.invalidateQueries({ queryKey: ['student-dashboard-wallet'] });
+      toast.success(
+        isAr
+          ? 'تم إرسال إثبات الدفع للمراجعة بنجاح!'
+          : isHe
+          ? 'אישור התשלום נשלח לאישור מנהל!'
+          : 'Payment proof submitted for admin review!'
+      );
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.error || err?.message || 'Failed to upload payment proof');
+    },
+  });
 
   const { data: dashboardData } = useQuery({
     queryKey: ['student-dashboard-wallet'],
@@ -147,10 +202,79 @@ export const StudentExamsAndWalletModal: React.FC<Props> = ({ isOpen, onClose })
               {sessionBalances.length === 0 && (
                 <div className="col-span-2 p-8 text-center text-slate-400 border border-dashed rounded-2xl">
                   {language === 'he'
-                    ? 'אין כרגע חבילות שיעורים פעילות. פנה למנהל המכירות שלך כדי להצטרף לחבילה.'
-                    : 'No active session packages. Contact your sales advisor to enroll in a package.'}
+                    ? 'אין כרגע חבילות שיעורים פעילות. העלה אישור תשלום למטה לרכישת חבילה.'
+                    : isAr
+                    ? 'لا توجد باقات نشطة حالياً. يمكنك رفع إثبات الدفع أدناه لتفعيل باقة.'
+                    : 'No active session packages yet. Upload payment proof below to activate a package.'}
                 </div>
               )}
+            </div>
+
+            {/* Student Self-Service Payment Proof Upload */}
+            <div className="p-4 sm:p-5 rounded-2xl border border-brand-teal-200/70 dark:border-brand-teal-800/60 bg-brand-teal-50/40 dark:bg-slate-800/50 space-y-3.5">
+              <div className="flex items-center gap-2">
+                <Upload className="w-4 h-4 text-brand-teal-700 dark:text-brand-teal-400" />
+                <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+                  {isAr ? 'رفع إثبات الدفع لتفعيل باقة' : isHe ? 'העלאת אישור תשלום להפעלת חבילה' : 'Upload Payment Proof'}
+                </h4>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {isAr
+                  ? 'اختر الباقة وأرفق لقطة شاشة للتحويل البنكي أو Bit ليتم تفعيل الحصص بعد مراجعة الإدارة.'
+                  : isHe
+                  ? 'בחר חבילה וצרף צילום מסך של התשלום (העברה / Bit). המכסה תופעל מיד לאחר אישור המנהל.'
+                  : 'Select your package and attach a transfer/Bit confirmation screenshot. Sessions activate once approved by Admin.'}
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <select
+                  value={selectedPkgId}
+                  onChange={(e) => setSelectedPkgId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-100"
+                >
+                  <option value="">{isAr ? 'اختر الباقة...' : isHe ? 'בחר חבילה...' : 'Select package...'}</option>
+                  {availablePackages.map((pkg: any) => (
+                    <option key={pkg.id} value={pkg.id}>
+                      {pkg.name} ({pkg.totalLessons || pkg.lessonsCount || 0} {isAr ? 'حصص' : isHe ? 'שיעורים' : 'lessons'} — ₪{pkg.priceIls})
+                    </option>
+                  ))}
+                </select>
+
+                <label className="w-full px-3 py-2 rounded-xl border border-dashed border-brand-teal-400 dark:border-brand-teal-600 bg-white dark:bg-slate-900 text-xs font-bold text-brand-teal-700 dark:text-brand-teal-300 flex items-center justify-center gap-2 cursor-pointer hover:bg-brand-teal-50 dark:hover:bg-slate-800 transition truncate">
+                  <Upload className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {paymentFile ? paymentFile.name : isAr ? 'اختر صورة الإيصال' : isHe ? 'בחר צילום מסך' : 'Choose Screenshot'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    className="hidden"
+                    onChange={(e) => setPaymentFile(e.target.files?.[0] || null)}
+                  />
+                </label>
+              </div>
+
+              <input
+                type="text"
+                value={paymentNotes}
+                onChange={(e) => setPaymentNotes(e.target.value)}
+                placeholder={isAr ? 'ملاحظات اختيارية (رقم مرجعي، Bit، تحويل بنكي...)' : isHe ? 'הערות אופציונליות (מספר אסמכתא / Bit...)' : 'Optional notes (Bit, bank transfer reference...)'}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+              />
+
+              <button
+                type="button"
+                disabled={!selectedPkgId || !paymentFile || submitPaymentProofMutation.isPending}
+                onClick={() => submitPaymentProofMutation.mutate()}
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-brand-teal-800 hover:bg-brand-teal-900 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50 transition cursor-pointer"
+              >
+                {submitPaymentProofMutation.isPending ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5" />
+                )}
+                <span>{isAr ? 'إرسال إثبات الدفع' : isHe ? 'שלח אישור תשלום' : 'Submit Payment Proof'}</span>
+              </button>
             </div>
           </div>
         )}

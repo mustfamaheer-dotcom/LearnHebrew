@@ -4,6 +4,7 @@ import { useTranslation } from '../../hooks/useTranslation';
 import { levelExamsApi, levelsApi } from '../../lib/enterpriseApi';
 import { LevelExamModel } from '../../types';
 import { toast } from '../../store/toastStore';
+import { confirmDialog } from '../../store/confirmDialogStore';
 import {
   Award,
   Plus,
@@ -95,6 +96,32 @@ export const LevelExamsTab: React.FC = () => {
     onError: (err: any) =>
       toast.error(err.response?.data?.message || (language === 'he' ? 'שגיאה ביצירת מבחן' : 'Failed to create exam')),
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: (examId: string) => levelExamsApi.delete(examId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['level-exams'] });
+      toast.success(language === 'he' ? 'המבחן נמחק בהצלחה' : 'Exam deleted successfully');
+    },
+    onError: (err: any) =>
+      toast.error(err.response?.data?.error || err.response?.data?.message || 'Failed to delete exam'),
+  });
+
+  const handleDeleteExam = async (ex: LevelExamModel) => {
+    const confirmed = await confirmDialog({
+      title: language === 'he' ? 'מחיקת מבחן רמה' : 'Delete Level Exam',
+      message:
+        language === 'he'
+          ? `האם למחוק לצמיתות את "${ex.titleHe || ex.title}"? פעולה זו תמחק גם את כל הניסיונות הקשורים.`
+          : `Permanently delete "${ex.title}"? This will also remove any associated student attempts.`,
+      confirmText: language === 'he' ? 'מחק מבחן' : 'Delete',
+      cancelText: language === 'he' ? 'ביטול' : 'Cancel',
+      variant: 'danger',
+    });
+    if (confirmed) {
+      deleteMutation.mutate(ex.id);
+    }
+  };
 
   // Download CSV Template
   const downloadCsvTemplate = () => {
@@ -469,13 +496,23 @@ export const LevelExamsTab: React.FC = () => {
                   <p className="text-xs text-slate-500 font-medium" dir="rtl">{ex.titleHe}</p>
                 </div>
 
-                <div className="text-end">
+                <div className="text-end flex flex-col items-end gap-1.5">
                   <span className="text-xs font-black text-brand-teal-700 dark:text-brand-teal-300">
                     {language === 'he' ? `ציון מעבר: ${ex.passingScore}%` : `Pass: ${ex.passingScore}%`}
                   </span>
-                  <div className="text-[11px] text-slate-400 font-semibold mt-0.5">
+                  <div className="text-[11px] text-slate-400 font-semibold">
                     {questionsList.length} {language === 'he' ? 'שאלות' : 'questions'}
                   </div>
+                  <button
+                    type="button"
+                    disabled={deleteMutation.isPending}
+                    onClick={() => handleDeleteExam(ex)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900 text-rose-600 dark:text-rose-400 text-[11px] font-bold border border-rose-200 dark:border-rose-800/60 transition cursor-pointer disabled:opacity-50"
+                    title={language === 'he' ? 'מחק מבחן' : 'Delete Exam'}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{language === 'he' ? 'מחק' : 'Delete'}</span>
+                  </button>
                 </div>
               </div>
 

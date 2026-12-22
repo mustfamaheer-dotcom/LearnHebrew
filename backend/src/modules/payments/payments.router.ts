@@ -35,6 +35,13 @@ const router = Router();
 
 router.get('/', authenticate, requirePermission('payments:view_all'), controller.listPayments);
 router.post(
+  '/my-submission',
+  authenticate,
+  requireRoles(Role.STUDENT),
+  upload.single('screenshot'),
+  controller.createMyPaymentSubmission
+);
+router.post(
   '/',
   authenticate,
   requireRoles(Role.SUPER_ADMIN, Role.ADMIN, Role.SALES),

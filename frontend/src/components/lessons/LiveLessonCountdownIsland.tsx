@@ -9,6 +9,7 @@ interface LessonData {
   scheduledAt: string | Date;
   durationMinutes: number;
   zoomLink?: string | null;
+  targetLanguage?: string | null;
   teacher?: {
     user: {
       firstName: string;
@@ -19,6 +20,7 @@ interface LessonData {
     user: {
       firstName: string;
       lastName: string;
+      learningLanguage?: { code?: string | null } | null;
     };
   };
 }
@@ -26,9 +28,10 @@ interface LessonData {
 interface Props {
   lessons: LessonData[];
   userRole: 'STUDENT' | 'TEACHER' | 'ADMIN';
+  learningLanguage?: string;
 }
 
-export const LiveLessonCountdownIsland: React.FC<Props> = ({ lessons, userRole }) => {
+export const LiveLessonCountdownIsland: React.FC<Props> = ({ lessons, userRole, learningLanguage }) => {
   const { language } = useTranslation();
   const [now, setNow] = useState(() => Date.now());
 
@@ -70,12 +73,15 @@ export const LiveLessonCountdownIsland: React.FC<Props> = ({ lessons, userRole }
   const isLiveNow = diffMs <= 0 && diffMs > -(upcomingLesson.durationMinutes * 60 * 1000);
   const isImminent = diffMinutes >= 0 && diffMinutes <= 15;
 
-  // Format time text
-  const timeString = new Date(upcomingLesson.scheduledAt).toLocaleTimeString([], {
+  // Format time strictly in Israel Time (Asia/Jerusalem) so notifications and card always match
+  const timeString = new Date(upcomingLesson.scheduledAt).toLocaleTimeString('en-US', {
+    timeZone: 'Asia/Jerusalem',
     hour: '2-digit',
     minute: '2-digit',
+    hour12: true,
   });
-  const dateString = new Date(upcomingLesson.scheduledAt).toLocaleDateString([], {
+  const dateString = new Date(upcomingLesson.scheduledAt).toLocaleDateString('en-US', {
+    timeZone: 'Asia/Jerusalem',
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -183,7 +189,21 @@ export const LiveLessonCountdownIsland: React.FC<Props> = ({ lessons, userRole }
             </div>
 
             <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white truncate mt-1">
-              {language === 'he' ? 'שיעור עברית אישי' : 'Private Hebrew Lesson'}{' '}
+              {(() => {
+                const lessonLang = String(
+                  upcomingLesson.targetLanguage ||
+                    upcomingLesson.student?.user?.learningLanguage?.code ||
+                    learningLanguage ||
+                    'en'
+                ).toLowerCase();
+                if (lessonLang === 'he') {
+                  return language === 'he' ? 'שיעור עברית אישי' : language === 'ar' ? 'حصة عبرية خاصة' : 'Private Hebrew Lesson';
+                }
+                if (lessonLang === 'en') {
+                  return language === 'he' ? 'שיעור אנגלית אישי' : language === 'ar' ? 'حصة إنجليزية خاصة' : 'Private English Lesson';
+                }
+                return language === 'he' ? 'שיעור שפה אישי' : language === 'ar' ? 'حصة لغة خاصة' : 'Private Language Lesson';
+              })()}{' '}
               <span className="font-semibold text-slate-500 dark:text-slate-400 text-sm">
                 ({partnerRoleLabel}: {partnerName})
               </span>

@@ -14,6 +14,8 @@ import {
   formatIsraelDateTime,
   getSlotDurationMinutes,
   ISRAEL_TZ_LABEL,
+  formatLocalDateISO,
+  formatIsraelDateISO,
 } from '../../lib/timeUtils';
 import { GlassSidebar } from '../../components/common/GlassSidebar';
 import { AvatarWithFrame } from '../../components/common/AvatarWithFrame';
@@ -224,7 +226,7 @@ export const TeacherDashboard: React.FC = () => {
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [calendarSubMode, setCalendarSubMode] = useState<'manage' | 'monitor'>('manage');
-  const [selectedDate, setSelectedDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState<string>(() => formatLocalDateISO(new Date()));
   const [selectedDay, setSelectedDay] = useState<number>(() => new Date().getDay());
 
   // Mandatory Slot Zoom Link Configuration Modal
@@ -263,7 +265,7 @@ export const TeacherDashboard: React.FC = () => {
     return Array.from({ length: 7 }, (_, i) => {
       const d = new Date(sunday);
       d.setDate(sunday.getDate() + i);
-      return d.toISOString().split('T')[0];
+      return formatLocalDateISO(d);
     });
   };
 
@@ -282,12 +284,12 @@ export const TeacherDashboard: React.FC = () => {
   const shiftWeek = (weeks: number) => {
     const base = new Date(selectedDate + 'T00:00:00');
     base.setDate(base.getDate() + weeks * 7);
-    handleDateChange(base.toISOString().split('T')[0]);
+    handleDateChange(formatLocalDateISO(base));
   };
 
   // Check if a specific slot time on a given date is in the past
   const isSlotInPast = (dateStr: string, startTime: string) => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = formatLocalDateISO(new Date());
     if (dateStr < todayStr) return true;
     if (dateStr === todayStr) {
       const now = new Date();
@@ -298,7 +300,7 @@ export const TeacherDashboard: React.FC = () => {
   };
 
   const isDateInPast = (dateStr: string) => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = formatLocalDateISO(new Date());
     return dateStr < todayStr;
   };
   const [recordingLessonId, setRecordingLessonId] = useState<string | null>(null);
@@ -473,6 +475,22 @@ export const TeacherDashboard: React.FC = () => {
     enabled: !!user?.id && (activeTab === 'students' || activeTab === 'homework' || activeTab === 'recordings' || activeTab === 'games'),
     staleTime: 3 * 60 * 1000,
   });
+
+  // 2b. All active students for Homework Assignment (includes brand-new students with 0 lessons)
+  const { data: assignableStudentsData } = useQuery({
+    queryKey: ['homeworkAssignableStudents'],
+    queryFn: async () => {
+      const res = await api.get('/homework/assignable-students');
+      return res.data.students || [];
+    },
+    enabled: !!user?.id && (activeTab === 'homework' || isAssigningHw),
+    staleTime: 60 * 1000,
+  });
+
+  const homeworkStudentOptions =
+    assignableStudentsData && assignableStudentsData.length > 0
+      ? assignableStudentsData
+      : studentsData || [];
 
   // 3. Fetch Homework for this Teacher
   const { data: homeworkData } = useQuery({
@@ -1180,7 +1198,7 @@ export const TeacherDashboard: React.FC = () => {
     const map = new Map<string, number>();
     for (const l of lessons) {
       if (l.status === 'SCHEDULED' && l.scheduledAt) {
-        const d = new Date(l.scheduledAt).toISOString().split('T')[0];
+        const d = formatIsraelDateISO(l.scheduledAt);
         map.set(d, (map.get(d) || 0) + 1);
       }
     }
@@ -1740,7 +1758,7 @@ export const TeacherDashboard: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => handleDateChange(new Date().toISOString().split('T')[0])}
+                    onClick={() => handleDateChange(formatLocalDateISO(new Date()))}
                     className="px-3 py-1.5 rounded-xl bg-brand-teal-50 dark:bg-brand-teal-950/70 border border-brand-teal-200 dark:border-brand-teal-800 text-brand-teal-900 dark:text-brand-teal-200 text-xs font-bold hover:bg-brand-teal-100 transition-colors"
                   >
                     {language === 'he' ? 'היום' : 'Today'}
@@ -2032,7 +2050,7 @@ export const TeacherDashboard: React.FC = () => {
 
                           const bookedLesson = lessons.find((l: any) => {
                             if (l.status === 'CANCELLED') return false;
-                            const lDateStr = new Date(l.scheduledAt).toISOString().split('T')[0];
+                            const lDateStr = formatIsraelDateISO(l.scheduledAt);
                             if (lDateStr !== selectedDate || l.status !== 'SCHEDULED') return false;
 
                             const lDate = new Date(l.scheduledAt);
@@ -3485,12 +3503,12 @@ export const TeacherDashboard: React.FC = () => {
                 className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl text-xs"
               >
                 <option value="">{language === 'he' ? 'בחר תלמיד מהרשימה...' : 'Choose a student...'}</option>
-                {studentsData?.map((s: any) => {
+                {homeworkStudentOptions.map((s: any) => {
                   const student = s.student || s;
                   const u = student.user || s.user;
                   return (
                     <option key={student.id} value={student.id}>
-                      {u?.firstName || 'Student'} {u?.lastName || ''} ({t(`levels.${student.level || 'BEGINNER'}`)})
+                      {u?.firstName || 'Student'} {u?.lastName || ''} ({student.levelModel?.code || t(`levels.${student.level || 'BEGINNER'}`)})
                     </option>
                   );
                 })}
@@ -3646,8 +3664,8 @@ export const TeacherDashboard: React.FC = () => {
 
                 {/* Filtered Students List */}
                 <div className="mt-2 max-h-48 overflow-y-auto space-y-1.5 p-1 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-800">
-                  {studentsData
-                    ?.filter((s: any) => {
+                  {homeworkStudentOptions
+                    .filter((s: any) => {
                       const student = s.student || s;
                       const u = student.user || s.user;
                       const name = `${u?.firstName || ''} ${u?.lastName || ''}`.toLowerCase();
@@ -3690,7 +3708,7 @@ export const TeacherDashboard: React.FC = () => {
                       );
                     })}
 
-                  {(!studentsData || studentsData.length === 0) && (
+                  {homeworkStudentOptions.length === 0 && (
                     <p className="text-xs text-slate-400 p-4 text-center">
                       {language === 'he' ? 'אין תלמידים רשומים כרגע.' : 'No enrolled students found.'}
                     </p>

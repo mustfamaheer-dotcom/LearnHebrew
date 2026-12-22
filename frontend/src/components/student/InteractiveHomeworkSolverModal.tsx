@@ -82,6 +82,7 @@ export const InteractiveHomeworkSolverModal: React.FC<InteractiveHomeworkSolverM
 
       queryClient.invalidateQueries({ queryKey: ['studentHomework'] });
       queryClient.invalidateQueries({ queryKey: ['studentOverview'] });
+      queryClient.invalidateQueries({ queryKey: ['studentDashboard'] });
       queryClient.invalidateQueries({ queryKey: ['interactiveHomeworkSolve', homeworkId] });
 
       toast.success(
