@@ -777,6 +777,7 @@ export const AdminDashboard: React.FC = () => {
   // CMS Form Local State
   const [cmsForm, setCmsForm] = useState<any>(null);
   const [cmsSaveSuccess, setCmsSaveSuccess] = useState(false);
+  const [cmsSubTab, setCmsSubTab] = useState<'landing' | 'legal'>('landing');
 
   // Initialize CMS form once loaded
   React.useEffect(() => {
@@ -2500,7 +2501,7 @@ export const AdminDashboard: React.FC = () => {
 
               {/* TAB 2: LANDING PAGE CMS / LIVE CUSTOMIZER */}
               {activeTab === 'landing_cms' && (
-                <div className="space-y-8">
+                <div className="space-y-6">
                   <PageHeaderBanner
                     badgeIcon={Sliders}
                     badgeText="Full Live Landing Page CMS"
@@ -2509,28 +2510,64 @@ export const AdminDashboard: React.FC = () => {
                     description={
                       language === 'he'
                         ? 'שליטה ישירה בבאנרים, כותרות ראשיות, תגיות, כפתורי קריאה לפעולה וכרטיסי תוכן בעברית ובאנגלית.'
-                        : 'Direct real-time control over banners, hero headlines, badges, call-to-actions, and feature cards in both English and Hebrew.'
+                        : 'Direct real-time control over landing page sections and multilingual legal policy pages.'
                     }
                     action={
-                      <div className="flex items-center gap-3">
-                        {cmsSaveSuccess && (
-                          <span className="flex items-center gap-1 text-xs font-bold text-emerald-300 bg-white/10 backdrop-blur-md px-3 py-1.5 rounded-xl border border-emerald-400/30 animate-fade-in">
-                            <Check className="w-4 h-4 text-emerald-400" /> Changes Published Live!
-                          </span>
-                        )}
-                        <button
-                          onClick={() => updateCmsMutation.mutate(cmsForm)}
-                          disabled={updateCmsMutation.isPending || !cmsForm}
-                          className="px-5 py-2.5 bg-brand-olive-500 hover:bg-brand-olive-400 text-slate-950 font-black text-xs sm:text-sm rounded-xl shadow-lg transition-all active:scale-95 flex items-center gap-2 disabled:opacity-50"
-                        >
-                          <Save className="w-4 h-4" />
-                          <span>{updateCmsMutation.isPending ? 'Publishing...' : 'Save & Publish Live'}</span>
-                        </button>
-                      </div>
+                      cmsSubTab === 'landing' ? (
+                        <div className="flex items-center gap-3">
+                          {cmsSaveSuccess && (
+                            <span className="flex items-center gap-1 text-xs font-bold text-emerald-300 bg-white/10 backdrop-blur-md px-3 py-1.5 rounded-xl border border-emerald-400/30 animate-fade-in">
+                              <Check className="w-4 h-4 text-emerald-400" /> Changes Published Live!
+                            </span>
+                          )}
+                          <button
+                            onClick={() => updateCmsMutation.mutate(cmsForm)}
+                            disabled={updateCmsMutation.isPending || !cmsForm}
+                            className="px-5 py-2.5 bg-brand-olive-500 hover:bg-brand-olive-400 text-slate-950 font-black text-xs sm:text-sm rounded-xl shadow-lg transition-all active:scale-95 flex items-center gap-2 disabled:opacity-50"
+                          >
+                            <Save className="w-4 h-4" />
+                            <span>{updateCmsMutation.isPending ? 'Publishing...' : 'Save & Publish Live'}</span>
+                          </button>
+                        </div>
+                      ) : undefined
                     }
                   />
 
-                  {cmsForm && (
+                  {/* Divided CMS Management Switcher */}
+                  <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs">
+                    <button
+                      type="button"
+                      onClick={() => setCmsSubTab('landing')}
+                      className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2 ${
+                        cmsSubTab === 'landing'
+                          ? 'bg-[#062934] text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <Sliders className={`w-4 h-4 ${cmsSubTab === 'landing' ? 'text-brand-olive-300' : ''}`} />
+                      <span>{language === 'he' ? 'תוכן עמוד הבית' : language === 'ar' ? 'محتوى الصفحة الرئيسية' : 'Landing Page Content'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCmsSubTab('legal')}
+                      className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2 ${
+                        cmsSubTab === 'legal'
+                          ? 'bg-[#062934] text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <ShieldCheck className={`w-4 h-4 ${cmsSubTab === 'legal' ? 'text-brand-olive-300' : ''}`} />
+                      <span>{language === 'he' ? 'מדיניות ותנאים' : language === 'ar' ? 'السياسات والشروط' : 'Legal Pages'}</span>
+                    </button>
+                  </div>
+
+                  {cmsSubTab === 'legal' && (
+                    <Suspense fallback={<div className="p-6 text-center text-xs text-slate-400">Loading legal pages editor...</div>}>
+                      <LegalPagesEditor uiLanguage={language} />
+                    </Suspense>
+                  )}
+
+                  {cmsSubTab === 'landing' && cmsForm && (
                     <div className="grid lg:grid-cols-2 gap-8">
                       {/* Left Column: Editor Forms */}
                       <div className="space-y-6">
@@ -3034,6 +3071,7 @@ export const AdminDashboard: React.FC = () => {
                   )}
 
                   {/* Notification & Pre-Lesson Reminder Hub Quick Banner */}
+                  {cmsSubTab === 'landing' && (
                   <div className="bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent dark:from-amber-950/30 rounded-3xl p-6 border border-amber-200/80 dark:border-amber-800/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center font-black shadow-md">
@@ -3059,11 +3097,7 @@ export const AdminDashboard: React.FC = () => {
                       <span>{language === 'he' ? 'פתח מרכז תזכורות והתראות' : 'Open Reminders Hub'}</span>
                     </button>
                   </div>
-
-                  {/* Legal Pages Editor (Terms, Privacy, Cancellation & Refund) */}
-                  <Suspense fallback={<div className="p-6 text-center text-xs text-slate-400">Loading legal pages editor...</div>}>
-                    <LegalPagesEditor uiLanguage={language} />
-                  </Suspense>
+                  )}
                 </div>
               )}
 
