@@ -346,7 +346,9 @@ export const GamesManagementTab: React.FC = () => {
                     +{g.pointsReward} pts
                   </span>
                 </div>
-                <h4 className="font-extrabold text-sm text-slate-900 dark:text-white">{g.title}</h4>
+                <h4 className="font-extrabold text-sm text-slate-900 dark:text-white">
+                  {g.targetLanguage === 'he' || isHe ? g.titleHe || g.title : g.title}
+                </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
                   {g.description || g.gameType}
                 </p>
