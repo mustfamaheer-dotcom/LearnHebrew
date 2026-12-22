@@ -7,7 +7,6 @@ import {
   RefreshCcw,
   ArrowLeft,
   ArrowRight,
-  Printer,
   Clock,
   Globe2,
   CheckCircle2,
@@ -127,15 +126,6 @@ export const LegalPage: React.FC<LegalPageProps> = ({ defaultSection = 'terms' }
               <BackIcon className="w-4 h-4" />
               <span>{loc('العودة إلى الرئيسية', 'חזרה לדף הבית', 'Back to Home')}</span>
             </Link>
-
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-brand-teal-400 hover:text-brand-teal-800 dark:hover:text-brand-teal-300 transition-all cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>{loc('طباعة', 'הדפסה', 'Print')}</span>
-            </button>
           </div>
 
           {/* Title & Inline Metadata */}
