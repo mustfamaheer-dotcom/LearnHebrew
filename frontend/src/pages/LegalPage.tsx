@@ -11,7 +11,6 @@ import {
   Clock,
   Globe2,
   CheckCircle2,
-  Sparkles,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { SiteFooter } from '../components/common/SiteFooter';
@@ -83,33 +82,21 @@ export const LegalPage: React.FC<LegalPageProps> = ({ defaultSection = 'terms' }
 
   const tabMeta: Record<
     LegalPolicyKey,
-    { label: string; desc: string; icon: React.ComponentType<{ className?: string }>; accentBorder: string }
+    { label: string; icon: React.ComponentType<{ className?: string }> }
   > = {
     terms: {
       label: loc('شروط الاستخدام', 'תנאי שימוש', 'Terms of Use'),
-      desc: loc('قواعد استخدام المنصة والحسابات والباقات', 'כללי השימוש בפלטפורמה, בחשבונות ובחבילות', 'Rules for accounts, lessons & packages'),
       icon: FileText,
-      accentBorder: 'border-t-brand-teal-800',
     },
     privacy: {
       label: loc('سياسة الخصوصية', 'מדיניות פרטיות', 'Privacy Policy'),
-      desc: loc('كيف نجمع بياناتك ونحميها بأمان', 'כיצד אנו אוספים ומגנים על המידע שלכם', 'How we collect & protect your data'),
       icon: ShieldCheck,
-      accentBorder: 'border-t-brand-olive-600',
     },
     refund: {
       label: loc('الإلغاء والاسترداد', 'ביטולים והחזרים', 'Cancellation & Refund'),
-      desc: loc('سياسة إعادة الجدولة والاسترداد المالي', 'כללי שינוי מועד, ביטולים והחזרים כספיים', 'Rescheduling & refund guidelines'),
       icon: RefreshCcw,
-      accentBorder: 'border-t-indigo-600',
     },
   };
-
-  const badgeColors = [
-    'bg-teal-100 dark:bg-teal-950/80 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800',
-    'bg-brand-olive-100 dark:bg-brand-olive-950/80 text-brand-olive-800 dark:text-brand-olive-300 border-brand-olive-200 dark:border-brand-olive-800',
-    'bg-indigo-100 dark:bg-indigo-950/80 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
-  ];
 
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
 
@@ -117,28 +104,25 @@ export const LegalPage: React.FC<LegalPageProps> = ({ defaultSection = 'terms' }
     navigate(SECTION_PATH_MAP[key]);
   };
 
+  // Strip leading numeric prefix like "1. " so we never show double numbers
+  const stripNumberPrefix = (heading: string) => heading.replace(/^\d+[\.\-\)]\s*/, '').trim();
+
   return (
     <div
-      className="w-full max-w-full overflow-x-hidden space-y-10 sm:space-y-16 pt-16 sm:pt-20"
+      className="w-full max-w-full overflow-x-hidden bg-slate-50 dark:bg-slate-950"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      {/* HERO SECTION (Matching LandingPage Luminous Design) */}
-      <section className="relative pt-8 sm:pt-14 pb-10 sm:pb-16 overflow-hidden w-full max-w-full">
-        {/* Background Atmosphere */}
-        <div className="absolute inset-0 bg-gradient-to-b from-brand-teal-50/60 via-white to-slate-50/30 dark:from-slate-950 dark:via-slate-900/60 dark:to-slate-950 pointer-events-none" />
-        {/* Soft Radial Spotlight */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[36rem] bg-[radial-gradient(ellipse_75%_55%_at_50%_0%,rgba(77,167,197,0.14),rgba(255,255,255,0))] dark:bg-[radial-gradient(ellipse_75%_55%_at_50%_0%,rgba(12,74,96,0.35),rgba(2,6,23,0))] pointer-events-none" />
-        {/* Crisp Architectural Micro-Grid */}
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#0c4a600a_1px,transparent_1px),linear-gradient(to_bottom,#0c4a600a_1px,transparent_1px)] dark:bg-[linear-gradient(to_right,#ffffff07_1px,transparent_1px),linear-gradient(to_bottom,#ffffff07_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_70%_55%_at_50%_15%,#000_50%,transparent_100%)] pointer-events-none" />
-        {/* Top Horizon Line */}
-        <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-brand-teal-500/25 dark:via-brand-teal-400/30 to-transparent pointer-events-none" />
+      {/* FLUSH COMPACT HERO (Sits directly below the Navbar spacer with zero gap) */}
+      <section className="relative overflow-hidden border-b border-slate-200/80 dark:border-slate-800/80">
+        <div className="absolute inset-0 bg-gradient-to-b from-brand-teal-50/80 via-white to-white dark:from-brand-teal-950/30 dark:via-slate-950 dark:to-slate-950 pointer-events-none" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#0c4a6008_1px,transparent_1px),linear-gradient(to_bottom,#0c4a6008_1px,transparent_1px)] dark:bg-[linear-gradient(to_right,#ffffff06_1px,transparent_1px),linear-gradient(to_bottom,#ffffff06_1px,transparent_1px)] bg-[size:3.5rem_3.5rem] [mask-image:radial-gradient(ellipse_75%_80%_at_50%_0%,#000_40%,transparent_100%)] pointer-events-none" />
 
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 relative z-10 w-full min-w-0">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-8 sm:pt-8 sm:pb-10 relative z-10">
           {/* Top Utility Row */}
-          <div className="print:hidden flex flex-wrap items-center justify-between gap-3 mb-6 sm:mb-8">
+          <div className="print:hidden flex items-center justify-between gap-3 mb-6">
             <Link
               to="/"
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 backdrop-blur-md text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 hover:border-brand-teal-400 hover:text-brand-teal-800 dark:hover:text-brand-teal-300 transition-all shadow-2xs"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-brand-teal-800 dark:hover:text-brand-teal-300 transition-colors"
             >
               <BackIcon className="w-4 h-4" />
               <span>{loc('العودة إلى الرئيسية', 'חזרה לדף הבית', 'Back to Home')}</span>
@@ -147,204 +131,141 @@ export const LegalPage: React.FC<LegalPageProps> = ({ defaultSection = 'terms' }
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 backdrop-blur-md text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 hover:border-brand-teal-400 hover:text-brand-teal-800 dark:hover:text-brand-teal-300 transition-all shadow-2xs cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-brand-teal-400 hover:text-brand-teal-800 dark:hover:text-brand-teal-300 transition-all cursor-pointer"
             >
-              <Printer className="w-4 h-4" />
-              <span>{loc('طباعة الصفحة', 'הדפסת עמוד', 'Print Page')}</span>
+              <Printer className="w-3.5 h-3.5" />
+              <span>{loc('طباعة', 'הדפסה', 'Print')}</span>
             </button>
           </div>
 
-          {/* Center Hero Title */}
-          <div className="text-center max-w-3xl mx-auto space-y-4">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-gradient-to-r from-brand-olive-100 to-brand-olive-50 dark:from-brand-olive-950/90 dark:to-brand-olive-900/80 text-brand-olive-900 dark:text-brand-olive-300 text-[10px] sm:text-[11px] font-black uppercase rounded-full tracking-wider border border-brand-olive-300/70 dark:border-brand-olive-800 shadow-2xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>{loc('المركز القانوني والسياسات · Engrew', 'מרכז משפטי ומדיניות · Engrew', 'Legal & Policies Center · Engrew')}</span>
+          {/* Title & Inline Metadata */}
+          <div className="flex flex-col gap-3 max-w-3xl text-start">
+            <div className="inline-flex self-start items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brand-olive-100/90 dark:bg-brand-olive-950/80 border border-brand-olive-300/60 dark:border-brand-olive-800 text-brand-olive-900 dark:text-brand-olive-300 text-[10px] sm:text-[11px] font-black uppercase tracking-wider">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <span>{loc('المركز القانوني والسياسات', 'מרכז משפטי ומדיניות', 'Legal & Policies Center')}</span>
             </div>
 
-            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-snug sm:leading-[1.15]">
+            <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-black text-slate-900 dark:text-white tracking-tight leading-tight">
               {doc.title}
             </h1>
 
-            <p className="text-xs sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl mx-auto">
+            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
               {doc.subtitle}
             </p>
-          </div>
-        </div>
-      </section>
 
-      {/* DARK TEAL META STRIP (Matching LandingPage Value Strip) */}
-      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full min-w-0 -mt-6 sm:-mt-10 relative z-10">
-        <div className="bg-gradient-to-r from-[#062934] via-brand-teal-950 to-[#062934] rounded-2xl sm:rounded-3xl px-5 sm:px-8 py-5 text-white shadow-xl border border-brand-teal-800/40">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
-                <Clock className="w-5 h-5 text-brand-olive-300" />
-              </div>
-              <div>
-                <span className="block text-[10px] font-bold text-brand-teal-200 uppercase tracking-wider">
-                  {loc('آخر تحديث', 'עודכן לאחרונה', 'Last Updated')}
-                </span>
-                <span className="text-xs sm:text-sm font-bold text-white">{doc.lastUpdated}</span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
-                <Globe2 className="w-5 h-5 text-brand-olive-300" />
-              </div>
-              <div>
-                <span className="block text-[10px] font-bold text-brand-teal-200 uppercase tracking-wider">
-                  {loc('اللغات المدعومة', 'שפות זמינות', 'Languages')}
-                </span>
-                <span className="text-xs sm:text-sm font-bold text-white">
-                  {loc('العربية · العبرية · الإنجليزية', 'עברית · ערבית · אנגלית', 'English · Hebrew · Arabic')}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-5 h-5 text-brand-olive-300" />
-              </div>
-              <div>
-                <span className="block text-[10px] font-bold text-brand-teal-200 uppercase tracking-wider">
-                  {loc('شفافية كاملة', 'שקיפות מלאה', 'Full Transparency')}
-                </span>
-                <span className="text-xs sm:text-sm font-bold text-white">
-                  {loc('دفع حسب الباقة · بدون اشتراك', 'תשלום לפי חבילה · ללא הוראת קבע', 'Pay per package · No subscription')}
-                </span>
-              </div>
+            {/* Compact Meta Row */}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs text-slate-500 dark:text-slate-400">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <Clock className="w-3.5 h-3.5 text-brand-teal-700 dark:text-brand-teal-400" />
+                {loc('آخر تحديث:', 'עודכן לאחרונה:', 'Last updated:')}{' '}
+                <strong className="text-slate-800 dark:text-slate-200">{doc.lastUpdated}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <Globe2 className="w-3.5 h-3.5 text-brand-teal-700 dark:text-brand-teal-400" />
+                {loc('العربية · العبرية · الإنجليزية', 'עברית · ערבית · אנגלית', 'English · Hebrew · Arabic')}
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <CheckCircle2 className="w-3.5 h-3.5 text-brand-olive-600 dark:text-brand-olive-400" />
+                {loc('دفع حسب الباقة · بدون اشتراك', 'תשלום לפי חבילה · ללא הוראת קבע', 'Pay per package · No subscription')}
+              </span>
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* POLICY SWITCHER CARDS (Matching LandingPage Track Cards) */}
-      <section className="print:hidden max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full min-w-0">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-          {LEGAL_POLICY_ORDER.map((key) => {
-            const meta = tabMeta[key];
-            const Icon = meta.icon;
-            const isActive = key === activePolicy;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => handleSelectPolicy(key)}
-                className={`rounded-3xl bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t-4 ${meta.accentBorder} border p-5 sm:p-6 text-start transition-all duration-200 flex items-start gap-4 cursor-pointer ${
-                  isActive
-                    ? 'border-brand-teal-500 dark:border-brand-teal-500 shadow-lg ring-2 ring-brand-teal-500/20 -translate-y-0.5'
-                    : 'border-slate-200/80 dark:border-slate-800 shadow-xs hover:shadow-md hover:-translate-y-0.5'
-                }`}
-              >
-                <div
-                  className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
+          {/* Segmented Policy Switcher Bar */}
+          <div className="print:hidden mt-7 inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-slate-100/90 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+            {LEGAL_POLICY_ORDER.map((key) => {
+              const meta = tabMeta[key];
+              const Icon = meta.icon;
+              const isActive = key === activePolicy;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => handleSelectPolicy(key)}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                     isActive
-                      ? 'bg-[#062934] text-brand-olive-300 shadow-sm'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      ? 'bg-[#062934] text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-800/70'
                   }`}
                 >
-                  <Icon className="w-5 h-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-black text-sm sm:text-base text-slate-900 dark:text-white">
-                      {meta.label}
-                    </span>
-                    {isActive && (
-                      <span className="px-2 py-0.5 rounded-full bg-brand-olive-100 dark:bg-brand-olive-950 text-brand-olive-800 dark:text-brand-olive-300 text-[10px] font-black uppercase">
-                        {loc('مفتوح', 'פעיל', 'Active')}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                    {meta.desc}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* POLICY CONTENT SECTIONS (Matching LandingPage 3-Step Glass Cards) */}
-      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full min-w-0">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
-          {/* Sticky Quick Navigation */}
-          <aside className="print:hidden hidden lg:block lg:col-span-3 sticky top-28 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 shadow-xs">
-            <h2 className="text-xs font-black uppercase tracking-wider text-brand-olive-700 dark:text-brand-olive-400 mb-4">
-              {loc('في هذه الصفحة', 'בעמוד זה', 'On this page')}
-            </h2>
-            <nav className="space-y-2">
-              {doc.sections.map((sec) => (
-                <a
-                  key={sec.id}
-                  href={`#${sec.id}`}
-                  className="block text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-teal-800 dark:hover:text-brand-teal-300 py-1.5 border-b border-slate-100 dark:border-slate-800/70 last:border-b-0 transition-colors leading-snug"
-                >
-                  {sec.heading}
-                </a>
-              ))}
-            </nav>
-          </aside>
-
-          {/* Main Clauses */}
-          <div className="lg:col-span-9 space-y-5">
-            {doc.sections.map((sec, idx) => (
-              <article
-                key={sec.id}
-                id={sec.id}
-                className="scroll-mt-28 p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/80 dark:border-slate-800 shadow-xs hover:shadow-md transition-shadow"
-              >
-                <div className="flex items-start gap-4">
-                  <div
-                    className={`w-10 h-10 rounded-2xl flex items-center justify-center font-black text-sm border shrink-0 mt-0.5 ${
-                      badgeColors[idx % badgeColors.length]
-                    }`}
-                  >
-                    {idx + 1}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h2 className="text-base sm:text-xl font-black text-slate-900 dark:text-white mb-2.5">
-                      {sec.heading}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
-                      {sec.body}
-                    </p>
-                  </div>
-                </div>
-              </article>
-            ))}
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-brand-olive-300' : ''}`} />
+                  <span>{meta.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* DARK TEAL CONTACT BANNER (Matching LandingPage Cohort Banner) */}
-      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full min-w-0">
-        <div className="rounded-3xl bg-gradient-to-br from-[#062934] via-brand-teal-950 to-[#0c4a60] text-white p-6 sm:p-10 shadow-xl border border-brand-teal-800/40 relative overflow-hidden">
-          <div className="hidden sm:block absolute -top-16 -end-16 w-72 h-72 rounded-full bg-brand-olive-500/15 blur-3xl pointer-events-none" />
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-2 max-w-xl">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-brand-olive-300 text-xs font-extrabold uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{loc('مساعدة ودعم مباشر', 'תמיכה ועזרה ישירה', 'Direct Support')}</span>
-              </span>
-              <h3 className="text-xl sm:text-3xl font-black tracking-tight">
-                {loc('هل لديك سؤال حول هذه السياسة؟', 'יש לכם שאלה לגבי מדיניות זו?', 'Have a question about this policy?')}
-              </h3>
-              <p className="text-xs sm:text-sm text-brand-teal-100/90 leading-relaxed">
-                {loc(
-                  'يسعد فريق الدعم لدينا بالإجابة عن أي استفسار حول الشروط أو الخصوصية أو الإلغاء والاسترداد.',
-                  'צוות התמיכה שלנו כאן כדי לענות על כל שאלה לגבי תנאי השימוש, הפרטיות או הביטולים וההחזרים.',
-                  'Our support team is happy to answer any questions regarding our terms, privacy, or refund policies.'
-                )}
-              </p>
+      {/* MAIN EDITORIAL DOCUMENT LAYOUT */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Left Sticky Table of Contents */}
+          <aside className="print:hidden hidden lg:block lg:col-span-3 sticky top-24">
+            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-2xs">
+              <h2 className="text-[11px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
+                {loc('محتويات الصفحة', 'בעמוד זה', 'On this page')}
+              </h2>
+              <nav className="space-y-1">
+                {doc.sections.map((sec, idx) => (
+                  <a
+                    key={sec.id}
+                    href={`#${sec.id}`}
+                    className="flex items-start gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-teal-800 dark:hover:text-brand-teal-300 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/60 px-2 -mx-2 transition-colors leading-snug"
+                  >
+                    <span className="font-mono text-[11px] font-bold text-brand-teal-700 dark:text-brand-teal-400 shrink-0 mt-0.5">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span>{stripNumberPrefix(sec.heading)}</span>
+                  </a>
+                ))}
+              </nav>
+            </div>
+          </aside>
+
+          {/* Right Unified Document Sheet */}
+          <div className="lg:col-span-9 space-y-6">
+            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs divide-y divide-slate-100 dark:divide-slate-800/80 overflow-hidden">
+              {doc.sections.map((sec, idx) => (
+                <article
+                  key={sec.id}
+                  id={sec.id}
+                  className="scroll-mt-24 p-6 sm:p-8 transition-colors hover:bg-slate-50/40 dark:hover:bg-slate-800/20"
+                >
+                  <div className="flex items-start gap-4">
+                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-brand-teal-50 dark:bg-brand-teal-950/70 border border-brand-teal-200/70 dark:border-brand-teal-800/70 text-brand-teal-800 dark:text-brand-teal-300 font-mono font-black text-xs shrink-0 mt-0.5">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-2 text-start">
+                      <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-snug">
+                        {stripNumberPrefix(sec.heading)}
+                      </h2>
+                      <p className="text-sm text-slate-600 dark:text-slate-300 leading-[1.8] whitespace-pre-line max-w-3xl">
+                        {sec.body}
+                      </p>
+                    </div>
+                  </div>
+                </article>
+              ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
+            {/* Clean Bottom CTA Strip */}
+            <div className="print:hidden rounded-2xl bg-gradient-to-r from-[#062934] via-brand-teal-950 to-[#0c4a60] text-white p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md border border-brand-teal-800/40">
+              <div className="space-y-1 text-start">
+                <h3 className="text-base sm:text-lg font-black">
+                  {loc('جاهز لبدء رحلتك التعليمية؟', 'מוכנים להתחיל ללמוד?', 'Ready to start learning?')}
+                </h3>
+                <p className="text-xs sm:text-sm text-brand-teal-100/90">
+                  {loc(
+                    'ابدأ باختبار تحديد المستوى ومن هناك نختار لك المعلم المناسب.',
+                    'התחילו במבחן מיקום ומשם נתאים לכם מורה ותוכנית אישית.',
+                    'Take a quick placement test and we’ll match you with the right teacher.'
+                  )}
+                </p>
+              </div>
               <Link
                 to="/placement-test"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-brand-olive-500 hover:bg-brand-olive-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition-all hover:scale-[1.02]"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-brand-olive-500 hover:bg-brand-olive-400 text-slate-950 font-black text-xs sm:text-sm shadow-sm transition-all shrink-0"
               >
                 <span>{loc('اختبار تحديد المستوى', 'מבחן מיקום', 'Placement Test')}</span>
                 <ArrowRight className="w-4 h-4 rtl:rotate-180" />
@@ -354,7 +275,7 @@ export const LegalPage: React.FC<LegalPageProps> = ({ defaultSection = 'terms' }
         </div>
       </section>
 
-      {/* MATCHING PROFESSIONAL FOOTER */}
+      {/* ALIGNED SHARED FOOTER */}
       <SiteFooter
         showLegalLinks={config.enabled !== false}
         activeLegalPolicy={activePolicy}
