@@ -187,26 +187,29 @@ export const LegalPage: React.FC<LegalPageProps> = ({ defaultSection = 'terms' }
         </div>
       </section>
 
-      {/* MAIN EDITORIAL DOCUMENT LAYOUT */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-        <div className="space-y-6">
+      {/* MAIN 3-COLUMN CARDS LAYOUT */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+        <div className="space-y-8">
           {/* 3-Column Policy Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 items-stretch">
             {doc.sections.map((sec, idx) => (
               <article
                 key={sec.id}
                 id={sec.id}
-                className="scroll-mt-24 h-full p-6 sm:p-7 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs hover:shadow-md hover:border-brand-teal-300 dark:hover:border-brand-teal-700 transition-all duration-200 flex flex-col gap-3.5 text-start"
+                className="group scroll-mt-24 h-full p-6 sm:p-7 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 border-t-[3px] border-t-brand-teal-700/80 dark:border-t-brand-teal-500/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col text-start"
               >
-                <div className="flex items-center gap-3">
-                  <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-brand-teal-50 dark:bg-brand-teal-950/70 border border-brand-teal-200/70 dark:border-brand-teal-800/70 text-brand-teal-800 dark:text-brand-teal-300 font-mono font-black text-xs shrink-0">
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-brand-teal-50 dark:bg-brand-teal-950/80 border border-brand-teal-200/70 dark:border-brand-teal-800/70 text-brand-teal-800 dark:text-brand-teal-300 font-mono font-black text-xs tracking-wide">
                     {String(idx + 1).padStart(2, '0')}
                   </span>
-                  <h2 className="text-base font-black text-slate-900 dark:text-white leading-snug">
-                    {stripNumberPrefix(sec.heading)}
-                  </h2>
+                  <span className="w-2 h-2 rounded-full bg-brand-olive-400/70 group-hover:bg-brand-olive-500 transition-colors" />
                 </div>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line flex-1">
+
+                <h2 className="text-base sm:text-[17px] font-black text-slate-900 dark:text-white leading-snug mb-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                  {stripNumberPrefix(sec.heading)}
+                </h2>
+
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-[1.75] whitespace-pre-line flex-1">
                   {sec.body}
                 </p>
               </article>
