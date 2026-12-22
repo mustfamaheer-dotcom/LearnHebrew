@@ -29,6 +29,7 @@ const EditStudentProfileModal = React.lazy(() => import('../../components/admin/
 const ShortsManagementTab = React.lazy(() => import('../../components/admin/ShortsManagementTab'));
 const HomeworkBankTab = React.lazy(() => import('../../components/admin/HomeworkBankTab'));
 const GamesManagementTab = React.lazy(() => import('../../components/admin/GamesManagementTab'));
+const LegalPagesEditor = React.lazy(() => import('../../components/admin/LegalPagesEditor').then((m) => ({ default: m.LegalPagesEditor })));
 
 // Instant hover prefetch map — preloads tab JS chunks before user clicks (0ms perceived latency)
 const ADMIN_TAB_PREFETCHERS: Record<string, () => Promise<any>> = {
@@ -3058,6 +3059,11 @@ export const AdminDashboard: React.FC = () => {
                       <span>{language === 'he' ? 'פתח מרכז תזכורות והתראות' : 'Open Reminders Hub'}</span>
                     </button>
                   </div>
+
+                  {/* Legal Pages Editor (Terms, Privacy, Cancellation & Refund) */}
+                  <Suspense fallback={<div className="p-6 text-center text-xs text-slate-400">Loading legal pages editor...</div>}>
+                    <LegalPagesEditor uiLanguage={language} />
+                  </Suspense>
                 </div>
               )}
 

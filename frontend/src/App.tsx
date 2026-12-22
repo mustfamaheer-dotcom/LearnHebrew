@@ -58,6 +58,7 @@ const ReviewRedirectPage = React.lazy(() =>
 const PlacementTestPage = React.lazy(() =>
   import('./pages/placement-test/PlacementTestPage').then((m) => resolveRoute(m, 'PlacementTestPage'))
 );
+const LegalPage = React.lazy(() => import('./pages/LegalPage'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -146,6 +147,11 @@ export const App: React.FC = () => {
                 {/* Public Routes */}
                 <Route path="/" element={isPlacementSubdomain ? <PlacementTestPage /> : <LandingPage />} />
                 <Route path="/placement-test" element={<PlacementTestPage />} />
+                <Route path="/legal" element={<LegalPage defaultSection="terms" />} />
+                <Route path="/legal/:section" element={<LegalPage />} />
+                <Route path="/terms" element={<LegalPage defaultSection="terms" />} />
+                <Route path="/privacy" element={<LegalPage defaultSection="privacy" />} />
+                <Route path="/refund-policy" element={<LegalPage defaultSection="refund" />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/review/:token" element={<ReviewRedirectPage />} />
 

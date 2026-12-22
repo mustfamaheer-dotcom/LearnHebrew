@@ -493,4 +493,49 @@ router.delete(
   }
 );
 
+// GET Legal Pages Config (Public with Redis cache)
+router.get('/legal-pages', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const config = await getCachedOrFetch('settings:legal-pages', 300, async () => {
+      const setting = await prisma.systemSetting.findUnique({
+        where: { key: 'legal_pages_config' },
+      });
+      return setting ? setting.valueJson : null;
+    });
+
+    setPublicCacheHeaders(res);
+    res.json({ config });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// UPDATE Legal Pages Config (Admin only)
+router.put(
+  '/legal-pages',
+  authenticate,
+  requireRoles(Role.ADMIN, Role.SUPER_ADMIN),
+  async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+      const config = req.body;
+      const setting = await prisma.systemSetting.upsert({
+        where: { key: 'legal_pages_config' },
+        update: { valueJson: config },
+        create: {
+          key: 'legal_pages_config',
+          valueJson: config,
+        },
+      });
+
+      await cacheDel('settings:legal-pages');
+      res.json({
+        message: 'Legal pages updated successfully!',
+        config: setting.valueJson,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 export default router;

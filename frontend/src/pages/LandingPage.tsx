@@ -96,6 +96,20 @@ export const LandingPage: React.FC = () => {
     staleTime: 1000 * 60 * 2,
   });
 
+  // Fetch legal pages config (used to toggle footer links)
+  const { data: legalPagesConfig } = useQuery({
+    queryKey: ['legalPagesConfig'],
+    queryFn: async () => {
+      try {
+        const res = await api.get('/settings/legal-pages');
+        return res.data?.config || null;
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 1000 * 60 * 5,
+  });
+
   // Fetch dynamic packages from database
   const { data: packagesData } = useQuery({
     queryKey: ['landingPackages'],
@@ -1247,7 +1261,7 @@ export const LandingPage: React.FC = () => {
                 <span className="text-[11px] font-bold text-slate-400 me-1">
                   {loc('المستويات', 'רמות', 'Levels')}
                 </span>
-                {['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((lvl) => (
+                {['A1', 'A2', 'B1', 'B2'].map((lvl) => (
                   <span
                     key={lvl}
                     className="px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold border border-slate-200 dark:border-slate-700"
@@ -1311,19 +1325,19 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* 3-STEP LEARNING JOURNEY (HOW IT WORKS) */}
-      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full min-w-0">
+      <section id="how-it-works" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full min-w-0">
         <div className="text-center mb-12 sm:mb-16">
           <span className="text-xs font-bold text-brand-olive-700 dark:text-brand-olive-400 uppercase tracking-wider block mb-2">
-            {loc('أسرع طريق نحو الطلاقة', 'הדרך המהירה לשליטה בעברית', 'The Fastest Route to Fluency')}
+            {loc('كيف تعمل المنصة', 'איך זה עובד', 'How It Works')}
           </span>
           <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-            {loc('كيف تعمل إنجرو في 3 خطوات بسيطة', 'איך זה עובד ב-3 שלבים פשוטים', 'How Engrew Works in 3 Simple Steps')}
+            {loc('من الاختبار إلى درسك الأول في 3 خطوات', 'מהמבחן לשיעור הראשון, בשלושה שלבים', 'From Placement Test to Your First Lesson in 3 Steps')}
           </h2>
           <p className="text-slate-500 dark:text-slate-400 mt-2 text-xs sm:text-base max-w-xl mx-auto">
             {loc(
-              'منهجية مصممة خصيصاً للمحترفين والأفراد الراغبين في تحقيق نتائج ملموسة في التحدث.',
-              'מתודולוגיה מדויקת שנבנתה לאנשים עסוקים שרוצים תוצאות אמיתיות בדיבור.',
-              'Engineered for busy professionals who want tangible results in speaking.'
+              'هكذا تبدأ رحلتك معنا من الخطوة الأولى بوضوح وسهولة.',
+              'כך זה נראה מהצד שלכם, מהשלב הראשון.',
+              'Here is how your journey looks from day one.'
             )}
           </p>
         </div>
@@ -1336,13 +1350,13 @@ export const LandingPage: React.FC = () => {
                 1
               </div>
               <h3 className="text-lg font-black text-slate-900 dark:text-white mb-2">
-                {loc('الحجز في 30 ثانية', 'הזמנה ב-30 שניות', 'Book in 30 Seconds')}
+                {loc('اختبار تحديد المستوى', 'מבחן מיקום', 'Placement Test')}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                 {loc(
-                  'اختر معلمك المفضل واحجز أي فترة 25 دقيقة متزامنة مع توقيت إسرائيل بنظام 12 ساعة AM/PM بكل سهولة.',
-                  'בחר את המורה הישראלי המועדף עליך וקבע משבצת של 25 דקות המסונכרנת לשעון ישראל בפורמט 12 שעות AM/PM.',
-                  'Select your preferred native instructor and book any 25-minute slot synchronized to Israel Timing (IDT) with AM/PM ease.'
+                  'أجب عن اختبار تحديد المستوى بالإنجليزية أو العبرية لنعرف بدقة من أي مستوى تبدأ.',
+                  'עונים על מבחן מיקום באנגלית או בעברית, כדי שנדע בדיוק מאיזו רמה מתחילים.',
+                  'Take a quick placement test in English or Hebrew so we know exactly where you should start.'
                 )}
               </p>
             </div>
@@ -1355,13 +1369,13 @@ export const LandingPage: React.FC = () => {
                 2
               </div>
               <h3 className="text-lg font-black text-slate-900 dark:text-white mb-2">
-                {loc('حصة فيديو مباشرة 1-على-1', 'שיעור וידאו ממוקד 1-על-1', 'Live 1-on-1 Video Class')}
+                {loc('نختار لك المعلم المناسب', 'מתאימים לכם מורה', 'We Match Your Teacher')}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                 {loc(
-                  'انضم بنقرة واحدة عبر Zoom وتحدث العبرية المعاصرة من الدقيقة الأولى بدون أي إجهاد ذهني.',
-                  'התחבר בלחיצה לשיעור Zoom אישי, דבר עברית מודרנית מהדקה הראשונה בלי לחץ ובלי עומס קוגניטיבי.',
-                  'Join via 1-click Zoom and converse in contemporary Hebrew from minute one with zero cognitive fatigue.'
+                  'نطابقك مع معلم مناسب لمستواك، ونبني خطتك الدراسية وفقاً لأهدافك.',
+                  'אנחנו מתאימים לכם מורה לפי הרמה שלכם, ובונים את התוכנית בהתאם.',
+                  'We pair you with the right teacher for your level and set up your structured learning plan.'
                 )}
               </p>
             </div>
@@ -1374,15 +1388,70 @@ export const LandingPage: React.FC = () => {
                 3
               </div>
               <h3 className="text-lg font-black text-slate-900 dark:text-white mb-2">
-                {loc('التسجيلات، الملاحظات والألعاب', 'הקלטות, סיכומים ומשחקים', 'Replays, Notes & Gamification')}
+                {loc('الحصة الأولى', 'השיעור הראשון', 'Your First Lesson')}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                 {loc(
-                  'راجع تسجيل الحصة على Google Drive، وذاكر الملاحظات المنظمة، وعزز المفردات بالألعاب التفاعلية لكسب نقاط XP.',
-                  'צפה בהקלטת השיעור ב-Google Drive, עיין בהערות המורה ותרגל בכרטיסיות שמע וחידונים לצבירת נקודות XP.',
-                  'Review your Google Drive video replay, study structured notes, and reinforce vocabulary with gamified quizzes for XP.'
+                  'تبدأ بحصة فردية 1-على-1 مباشرة مع معلمك (25 أو 40 أو 55 دقيقة).',
+                  'מתחילים בשיעור פרטי, אחד על אחד, עם המורה שלכם.',
+                  'Jump into your first live 1-on-1 lesson with your dedicated teacher (25, 40, or 55 minutes).'
                 )}
               </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* FOUNDING COHORT SECTION (First 20 Students) */}
+      <section id="cohort" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full min-w-0">
+        <div className="rounded-3xl bg-gradient-to-br from-[#062934] via-brand-teal-950 to-[#0c4a60] text-white p-6 sm:p-10 lg:p-12 shadow-xl border border-brand-teal-800/40 relative overflow-hidden">
+          <div className="hidden sm:block absolute -top-16 -end-16 w-72 h-72 rounded-full bg-brand-olive-500/15 blur-3xl pointer-events-none" />
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+            <div className="space-y-3 max-w-xl">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-brand-olive-300 text-xs font-extrabold uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{loc('دفعة التأسيس', 'קבוצת הפתיחה', 'Founding Cohort')}</span>
+              </span>
+              <h2 className="text-2xl sm:text-4xl font-black tracking-tight">
+                {loc('أول 20 طالباً', '20 התלמידים הראשונים', 'First 20 Students')}
+              </h2>
+              <p className="text-xs sm:text-base text-brand-teal-100/90 leading-relaxed">
+                {loc(
+                  'ينضم الطلاب الأوائل بسعر افتتاحي ثابت ويبقى هذا السعر محفوظاً لهم لاحقاً أيضاً. الدفع حسب الباقة فقط دون اشتراك شهري تلقائي.',
+                  'התלמידים הראשונים מצטרפים במחיר פתיחה קבוע, והוא נשאר שלהם גם בהמשך.',
+                  'Founding students lock in our fixed launch rate for the long run—pay per package with no recurring monthly charge.'
+                )}
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 shrink-0">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 px-5 py-4 text-center">
+                  <span className="block text-[11px] font-bold text-brand-teal-200 uppercase tracking-wider">
+                    {loc('عدد المقاعد', 'מקומות', 'Spots')}
+                  </span>
+                  <span className="block text-xl sm:text-2xl font-black text-brand-olive-300 mt-1">
+                    {loc('20 مقعداً', '20 מקומות', '20 total')}
+                  </span>
+                </div>
+                <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 px-5 py-4 text-center">
+                  <span className="block text-[11px] font-bold text-brand-teal-200 uppercase tracking-wider">
+                    {loc('نوع الدفع', 'סוג תשלום', 'Billing')}
+                  </span>
+                  <span className="block text-sm sm:text-base font-black text-white mt-2">
+                    {loc('بدون اشتراك', 'ללא הוראת קבע', 'No subscription')}
+                  </span>
+                </div>
+              </div>
+
+              <Link
+                to="/placement-test"
+                onClick={() => haptics.tap()}
+                className="px-6 py-4 rounded-2xl bg-brand-olive-500 hover:bg-brand-olive-400 text-slate-950 font-black text-sm shadow-lg flex items-center justify-center gap-2 transition-all hover:scale-[1.02] whitespace-nowrap"
+              >
+                <span>{loc('أريد مقعداً', 'אני רוצה מקום', 'Reserve My Spot')}</span>
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
+              </Link>
             </div>
           </div>
         </div>
@@ -1747,7 +1816,7 @@ export const LandingPage: React.FC = () => {
                     }}
                     className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-brand-olive-500 hover:bg-brand-olive-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg text-center transition-all cursor-pointer"
                   >
-                    {loc('קבע שיעור היכרות עכשיו', 'קבע שיעור היכרות עכשיו', 'Book a Lesson with Mentor')}
+                    {loc('احجز حصة تعريفية الآن', 'קבע שיעור היכרות עכשיו', 'Book a Lesson with Mentor')}
                   </Link>
                 </div>
               </div>
@@ -2272,6 +2341,32 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
+      {/* FINAL CTA SECTION */}
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full min-w-0">
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-8 sm:p-12 text-center shadow-lg space-y-4">
+          <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
+            {loc('ابدأ باختبار تحديد المستوى', 'מתחילים במבחן מיקום', 'Start with a Placement Test')}
+          </h2>
+          <p className="text-xs sm:text-base text-slate-500 dark:text-slate-400 max-w-xl mx-auto leading-relaxed">
+            {loc(
+              'ومن هناك تكمل رحلتك مع معلمك وفق الخطة المبنية لك.',
+              'משם ממשיכים עם המורה שלכם, לפי התוכנית שנבנתה לכם.',
+              'From there, continue with your dedicated teacher along the curriculum built for you.'
+            )}
+          </p>
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+            <Link
+              to="/placement-test"
+              onClick={() => haptics.tap()}
+              className="px-7 py-3.5 rounded-2xl bg-brand-teal-900 hover:bg-brand-teal-800 text-white font-extrabold text-sm shadow-md inline-flex items-center gap-2 transition-all hover:scale-[1.02]"
+            >
+              <span>{loc('ابدأ التعلم الآن', 'התחילו ללמוד עכשיו', 'Start Learning Now')}</span>
+              <ArrowRight className="w-4 h-4 rtl:rotate-180" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
       {/* FOOTER */}
       <footer className="border-t border-slate-200/80 dark:border-slate-800/80 pt-10 sm:pt-12 pb-8 bg-slate-50/50 dark:bg-slate-950/40 w-full min-w-0">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full min-w-0">
@@ -2352,7 +2447,7 @@ export const LandingPage: React.FC = () => {
             )}
           </div>
 
-          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 dark:text-slate-400 gap-3">
+          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 dark:text-slate-400 gap-4">
             <p>
               {loc(
                 `© ${new Date().getFullYear()} أكاديمية إنجرو للغة العبرية والإنجليزية. جميع الحقوق محفوظة.`,
@@ -2360,8 +2455,30 @@ export const LandingPage: React.FC = () => {
                 `© ${new Date().getFullYear()} Engrew Hebrew & English Academy. All rights reserved.`
               )}
             </p>
-            <div className="flex items-center gap-4">
-              <span className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+              {legalPagesConfig?.enabled !== false && (
+                <>
+                  <Link
+                    to="/terms"
+                    className="font-semibold hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors"
+                  >
+                    {loc('شروط الاستخدام', 'תנאי שימוש', 'Terms of Use')}
+                  </Link>
+                  <Link
+                    to="/privacy"
+                    className="font-semibold hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors"
+                  >
+                    {loc('سياسة الخصوصية', 'מדיניות פרטיות', 'Privacy Policy')}
+                  </Link>
+                  <Link
+                    to="/refund-policy"
+                    className="font-semibold hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors"
+                  >
+                    {loc('الإلغاء والاسترداد', 'ביטולים והחזרים', 'Cancellation & Refund')}
+                  </Link>
+                </>
+              )}
+              <span className="flex items-center gap-1 text-slate-400 dark:text-slate-500">
                 <Globe2 className="w-3.5 h-3.5 text-brand-teal-700" />
                 {loc('سحابة مشفرة آمنة · توقيت إسرائيل', 'שרת מאובטח ושעון ישראל', 'Secure Cloud · Israel Timing')}
               </span>
