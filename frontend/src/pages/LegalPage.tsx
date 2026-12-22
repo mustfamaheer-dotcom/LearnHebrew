@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { SiteFooter } from '../components/common/SiteFooter';
 import { useAuthStore } from '../store/authStore';
 import { LanguagePref } from '../types';
 import {
@@ -119,7 +120,7 @@ export const LegalPage: React.FC<LegalPageProps> = ({ defaultSection = 'terms' }
 
   return (
     <div
-      className="w-full max-w-full overflow-x-hidden space-y-10 sm:space-y-16 pb-20 pt-16 sm:pt-20"
+      className="w-full max-w-full overflow-x-hidden space-y-10 sm:space-y-16 pt-16 sm:pt-20"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
       {/* HERO SECTION (Matching LandingPage Luminous Design) */}
@@ -363,64 +364,12 @@ export const LegalPage: React.FC<LegalPageProps> = ({ defaultSection = 'terms' }
         </div>
       </section>
 
-      {/* MATCHING LANDING PAGE FOOTER WITH PROMINENT LEGAL LINKS */}
-      <footer className="border-t border-slate-200/80 dark:border-slate-800/80 pt-10 sm:pt-12 pb-2 bg-slate-50/50 dark:bg-slate-950/40 w-full min-w-0">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full min-w-0">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6 pb-8 border-b border-slate-200/60 dark:border-slate-800">
-            <Link to="/" className="flex items-center gap-3">
-              <div className="p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs">
-                <img src="/logo.png" alt="Engrew" className="w-8 h-8 object-contain" loading="lazy" decoding="async" />
-              </div>
-              <div>
-                <span className="font-black text-lg text-brand-teal-900 dark:text-brand-teal-100">
-                  Engrew
-                </span>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {loc('الأكاديمية الرائدة لتعليم اللغة العبرية والإنجليزية', 'האקדמיה המובילה לעברית ואנגלית', 'Premier Modern Hebrew & English Academy')}
-                </p>
-              </div>
-            </Link>
-
-            <nav className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300">
-              <Link to="/" className="hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors">
-                {loc('الرئيسية', 'דף הבית', 'Home')}
-              </Link>
-              <Link
-                to="/terms"
-                className={`hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors ${activePolicy === 'terms' ? 'text-brand-teal-800 dark:text-brand-teal-300 underline underline-offset-4' : ''}`}
-              >
-                {loc('شروط الاستخدام', 'תנאי שימוש', 'Terms of Use')}
-              </Link>
-              <Link
-                to="/privacy"
-                className={`hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors ${activePolicy === 'privacy' ? 'text-brand-teal-800 dark:text-brand-teal-300 underline underline-offset-4' : ''}`}
-              >
-                {loc('سياسة الخصوصية', 'מדיניות פרטיות', 'Privacy Policy')}
-              </Link>
-              <Link
-                to="/refund-policy"
-                className={`hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors ${activePolicy === 'refund' ? 'text-brand-teal-800 dark:text-brand-teal-300 underline underline-offset-4' : ''}`}
-              >
-                {loc('الإلغاء والاسترداد', 'ביטולים והחזרים', 'Cancellation & Refund')}
-              </Link>
-            </nav>
-          </div>
-
-          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 dark:text-slate-400 gap-3">
-            <p>
-              {loc(
-                `© ${new Date().getFullYear()} أكاديمية إنجرو للغة العبرية والإنجليزية. جميع الحقوق محفوظة.`,
-                `© ${new Date().getFullYear()} Engrew Hebrew & English Academy. כל הזכויות שמורות.`,
-                `© ${new Date().getFullYear()} Engrew Hebrew & English Academy. All rights reserved.`
-              )}
-            </p>
-            <span className="flex items-center gap-1 text-slate-400 dark:text-slate-500">
-              <Globe2 className="w-3.5 h-3.5 text-brand-teal-700" />
-              {loc('سحابة مشفرة آمنة · توقيت إسرائيل', 'שרת מאובטח ושעון ישראל', 'Secure Cloud · Israel Timing')}
-            </span>
-          </div>
-        </div>
-      </footer>
+      {/* MATCHING PROFESSIONAL FOOTER */}
+      <SiteFooter
+        showLegalLinks={config.enabled !== false}
+        contactEmail={config.contactEmail}
+        activeLegalPolicy={activePolicy}
+      />
     </div>
   );
 };

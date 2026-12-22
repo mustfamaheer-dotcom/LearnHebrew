@@ -5,6 +5,7 @@ import { api } from '../lib/api';
 import { useTranslation } from '../hooks/useTranslation';
 import { useAuthStore } from '../store/authStore';
 import { PriceDisplay } from '../components/common/PriceDisplay';
+import { SiteFooter } from '../components/common/SiteFooter';
 import { haptics } from '../utils/haptics';
 import { formatWhatsAppUrl } from '../utils/whatsapp';
 import { getAvatarUrl } from '../utils/avatar';
@@ -867,7 +868,7 @@ export const LandingPage: React.FC = () => {
   };
 
   return (
-    <div className="w-full max-w-full overflow-x-hidden space-y-10 sm:space-y-20 pb-20">
+    <div className="w-full max-w-full overflow-x-hidden space-y-10 sm:space-y-20">
       {/* HERO SECTION */}
       <section className="relative pt-6 sm:pt-16 pb-12 sm:pb-24 overflow-hidden w-full max-w-full">
         {/* Modern Luminous Background Atmosphere - Clear, Modern & Professional */}
@@ -2368,148 +2369,11 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* FOOTER */}
-      <footer className="border-t border-slate-200/80 dark:border-slate-800/80 pt-10 sm:pt-12 pb-8 bg-slate-50/50 dark:bg-slate-950/40 w-full min-w-0">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 w-full min-w-0">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6 pb-8 border-b border-slate-200/60 dark:border-slate-800">
-            <div className="flex items-center gap-3">
-              <div className="p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs">
-                <img src="/logo.png" alt="Engrew" className="w-8 h-8 object-contain" loading="lazy" decoding="async" />
-              </div>
-              <div>
-                <span className="font-black text-lg text-brand-teal-900 dark:text-brand-teal-100">
-                  Engrew
-                </span>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {loc('الأكاديمية الرائدة لتعليم اللغة العبرية والإنجليزية', 'האקדמיה המובילה לעברית ואנגלית', 'Premier Modern Hebrew & English Academy')}
-                </p>
-              </div>
-            </div>
-
-            {/* Footer Legal & Policy Links (Prominent Center Row) */}
-            {legalPagesConfig?.enabled !== false && (
-              <nav className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300">
-                <Link
-                  to="/terms"
-                  className="hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors"
-                >
-                  {loc('شروط الاستخدام', 'תנאי שימוש', 'Terms of Use')}
-                </Link>
-                <Link
-                  to="/privacy"
-                  className="hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors"
-                >
-                  {loc('سياسة الخصوصية', 'מדיניות פרטיות', 'Privacy Policy')}
-                </Link>
-                <Link
-                  to="/refund-policy"
-                  className="hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors"
-                >
-                  {loc('الإلغاء والاسترداد', 'ביטולים והחזרים', 'Cancellation & Refund')}
-                </Link>
-              </nav>
-            )}
-
-            {/* Social Icons Row */}
-            {hasAnySocials && (
-              <div className="flex items-center gap-3">
-                {hasSocialLink(socials.whatsapp) && (
-                  <a
-                    href={formatWhatsAppUrl(socials.whatsapp)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-emerald-600 hover:border-emerald-300 transition-colors shadow-2xs"
-                    title="WhatsApp"
-                  >
-                    <WhatsAppIcon className="w-4 h-4" />
-                  </a>
-                )}
-                {hasSocialLink(socials.youtube) && (
-                  <a
-                    href={formatSocialUrl(socials.youtube)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-rose-600 hover:border-rose-300 transition-colors shadow-2xs"
-                    title="YouTube"
-                  >
-                    <YouTubeIcon className="w-4 h-4" />
-                  </a>
-                )}
-                {hasSocialLink(socials.tiktok) && (
-                  <a
-                    href={formatSocialUrl(socials.tiktok)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 transition-colors shadow-2xs"
-                    title="TikTok"
-                  >
-                    <TikTokIcon className="w-4 h-4" />
-                  </a>
-                )}
-                {hasSocialLink(socials.facebook) && (
-                  <a
-                    href={formatSocialUrl(socials.facebook)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-blue-600 hover:border-blue-300 transition-colors shadow-2xs"
-                    title="Facebook"
-                  >
-                    <FacebookIcon className="w-4 h-4" />
-                  </a>
-                )}
-                {hasSocialLink(socials.instagram) && (
-                  <a
-                    href={formatSocialUrl(socials.instagram)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-pink-600 hover:border-pink-300 transition-colors shadow-2xs"
-                    title="Instagram"
-                  >
-                    <InstagramIcon className="w-4 h-4" />
-                  </a>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 dark:text-slate-400 gap-4">
-            <p>
-              {loc(
-                `© ${new Date().getFullYear()} أكاديمية إنجرو للغة العبرية والإنجليزية. جميع الحقوق محفوظة.`,
-                `© ${new Date().getFullYear()} Engrew Hebrew & English Academy. כל הזכויות שמורות.`,
-                `© ${new Date().getFullYear()} Engrew Hebrew & English Academy. All rights reserved.`
-              )}
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-              {legalPagesConfig?.enabled !== false && (
-                <>
-                  <Link
-                    to="/terms"
-                    className="font-semibold hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors"
-                  >
-                    {loc('شروط الاستخدام', 'תנאי שימוש', 'Terms of Use')}
-                  </Link>
-                  <Link
-                    to="/privacy"
-                    className="font-semibold hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors"
-                  >
-                    {loc('سياسة الخصوصية', 'מדיניות פרטיות', 'Privacy Policy')}
-                  </Link>
-                  <Link
-                    to="/refund-policy"
-                    className="font-semibold hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors"
-                  >
-                    {loc('الإلغاء والاسترداد', 'ביטולים והחזרים', 'Cancellation & Refund')}
-                  </Link>
-                </>
-              )}
-              <span className="flex items-center gap-1 text-slate-400 dark:text-slate-500">
-                <Globe2 className="w-3.5 h-3.5 text-brand-teal-700" />
-                {loc('سحابة مشفرة آمنة · توقيت إسرائيل', 'שרת מאובטח ושעון ישראל', 'Secure Cloud · Israel Timing')}
-              </span>
-            </div>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter
+        socials={socials}
+        showLegalLinks={legalPagesConfig?.enabled !== false}
+        contactEmail={legalPagesConfig?.contactEmail || 'support@engrew.com'}
+      />
     </div>
   );
 };
