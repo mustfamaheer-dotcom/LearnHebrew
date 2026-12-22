@@ -1,6 +1,6 @@
 import { LanguagePref } from '../types';
 
-export type LegalPolicyKey = 'terms' | 'privacy' | 'refund';
+export type LegalPolicyKey = 'terms' | 'privacy' | 'refund' | 'cookies' | 'accessibility';
 
 export interface LegalSection {
   id: string;
@@ -21,7 +21,13 @@ export type LegalPagesConfig = {
   pages: Record<LegalPolicyKey, Record<LanguagePref, LegalLocalizedDoc>>;
 };
 
-export const LEGAL_POLICY_ORDER: LegalPolicyKey[] = ['terms', 'privacy', 'refund'];
+export const LEGAL_POLICY_ORDER: LegalPolicyKey[] = [
+  'terms',
+  'privacy',
+  'refund',
+  'cookies',
+  'accessibility',
+];
 
 export const DEFAULT_LEGAL_PAGES: LegalPagesConfig = {
   enabled: true,
@@ -371,6 +377,238 @@ export const DEFAULT_LEGAL_PAGES: LegalPagesConfig = {
             id: 'how-to-request',
             heading: '6. كيفية تقديم طلب إلغاء أو استرداد',
             body: 'تواصل مع فريق الدعم عبر واتساب أو البريد الإلكتروني مع ذكر اسمك الكامل والبريد الإلكتروني المسجل وتفاصيل الطلب، وسيتولى الفريق متابعة طلبك ومساعدتك بسرعة.',
+          },
+        ],
+      },
+    },
+    cookies: {
+      en: {
+        title: 'Cookie Policy',
+        subtitle:
+          'How Engrew uses essential cookies and local browser storage to keep your account secure and remember your preferences.',
+        lastUpdated: 'December 2026',
+        sections: [
+          {
+            id: 'what-are-cookies',
+            heading: 'What Are Cookies & Local Storage',
+            body: 'Cookies and local storage are small pieces of data saved by your browser to remember your session, language, and display settings across visits.',
+          },
+          {
+            id: 'essential-cookies',
+            heading: 'Essential Session & Security Storage',
+            body: 'We use strictly necessary authentication tokens and security storage to keep you signed in, protect against unauthorized access, and load your dashboard reliably.',
+          },
+          {
+            id: 'preferences',
+            heading: 'Language & Display Preferences',
+            body: 'We store your chosen interface language (English, Hebrew, or Arabic) and theme mode (Light or Dark) so Engrew always opens in the way that suits you best.',
+          },
+          {
+            id: 'performance',
+            heading: 'Performance & Caching',
+            body: 'Temporary cached data helps pages, schedules, and learning resources load faster while reducing unnecessary network requests.',
+          },
+          {
+            id: 'third-party',
+            heading: 'Third-Party Integrations',
+            body: 'When you join a Zoom lesson, view a recording, or open WhatsApp support, those external services may apply their own cookie and privacy policies.',
+          },
+          {
+            id: 'managing-cookies',
+            heading: 'Managing Your Cookie Settings',
+            body: 'You can clear or block cookies at any time through your browser settings. Please note that disabling essential storage may prevent you from signing in or saving your language preference.',
+          },
+        ],
+      },
+      he: {
+        title: 'מדיניות עוגיות (Cookies)',
+        subtitle:
+          'כיצד Engrew משתמשת בעוגיות חיוניות ובאחסון מקומי בדפדפן כדי לשמור על אבטחת החשבון וההעדפות שלכם.',
+        lastUpdated: 'דצמבר 2026',
+        sections: [
+          {
+            id: 'what-are-cookies',
+            heading: 'מהן עוגיות ואחסון מקומי',
+            body: 'עוגיות ואחסון מקומי הם קבצים קטנים הנשמרים בדפדפן שלכם כדי לזכור את ההתחברות, השפה והגדרות התצוגה בין ביקורים.',
+          },
+          {
+            id: 'essential-cookies',
+            heading: 'אחסון חיוני ואבטחה',
+            body: 'אנו משתמשים באסימוני התחברות ואחסון אבטחה הכרחיים בלבד כדי לשמור אתכם מחוברים, להגן מפני גישה לא מורשית ולהבטיח טעינה אמינה של לוח הבקרה.',
+          },
+          {
+            id: 'preferences',
+            heading: 'העדפות שפה ותצוגה',
+            body: 'אנו שומרים את שפת הממשק שבחרתם (אנגלית, עברית או ערבית) ואת מצב התצוגה (בהיר או כהה) כך שהמערכת תיפתח תמיד בנוחות המרבית.',
+          },
+          {
+            id: 'performance',
+            heading: 'ביצועים וזיכרון מטמון',
+            body: 'נתונים זמניים במטמון מאפשרים טעינה מהירה יותר של עמודים, מערכות שעות וחומרי לימוד תוך חיסכון בבקשות רשת מיותרות.',
+          },
+          {
+            id: 'third-party',
+            heading: 'שירותי צד שלישי',
+            body: 'בעת הצטרפות לשיעור Zoom, צפייה בהקלטה או מעבר לתמיכה בוואטסאפ, ייתכן ששירותים חיצוניים אלה יפעילו מדיניות עוגיות ופרטיות משלהם.',
+          },
+          {
+            id: 'managing-cookies',
+            heading: 'ניהול הגדרות עוגיות',
+            body: 'ניתן למחוק או לחסום עוגיות בכל עת בהגדרות הדפדפן. חסימת אחסון חיוני עלולה למנוע התחברות או שמירה של בחירת השפה.',
+          },
+        ],
+      },
+      ar: {
+        title: 'سياسة ملفات تعريف الارتباط',
+        subtitle:
+          'كيف تستخدم منصة Engrew ملفات تعريف الارتباط الأساسية والتخزين المحلي لحماية حسابك وحفظ تفضيلاتك.',
+        lastUpdated: 'ديسمبر 2026',
+        sections: [
+          {
+            id: 'what-are-cookies',
+            heading: 'ما هي ملفات تعريف الارتباط والتخزين المحلي',
+            body: 'هي ملفات بيانات صغيرة يحفظها المتصفح لتذكّر جلسة تسجيل الدخول ولغة الواجهة وإعدادات العرض بين الزيارات.',
+          },
+          {
+            id: 'essential-cookies',
+            heading: 'تخزين الجلسة والأمان الأساسي',
+            body: 'نستخدم رموز مصادقة وتخزين أمان ضروري لإبقائك مسجل الدخول وحماية حسابك من الوصول غير المصرح به وتشغيل لوحة التحكم بثبات.',
+          },
+          {
+            id: 'preferences',
+            heading: 'تفضيلات اللغة والعرض',
+            body: 'نحفظ اللغة التي تختارها (الإنجليزية أو العبرية أو العربية) ووضع العرض (فاتح أو داكن) لتفتح المنصة دائماً بالطريقة المناسبة لك.',
+          },
+          {
+            id: 'performance',
+            heading: 'الأداء والتخزين المؤقت',
+            body: 'يساعد التخزين المؤقت على تسريع تحميل الصفحات والجداول والمواد التعليمية مع تقليل طلبات الشبكة غير الضرورية.',
+          },
+          {
+            id: 'third-party',
+            heading: 'تكاملات الطرف الثالث',
+            body: 'عند الانضمام إلى حصة Zoom أو مشاهدة تسجيل أو فتح دعم واتساب، قد تطبق تلك الخدمات الخارجية سياسات ملفات ارتباط وخصوصية خاصة بها.',
+          },
+          {
+            id: 'managing-cookies',
+            heading: 'إدارة إعدادات ملفات تعريف الارتباط',
+            body: 'يمكنك مسح ملفات تعريف الارتباط أو حظرها في أي وقت من إعدادات المتصفح. يرجى ملاحظة أن تعطيل التخزين الأساسي قد يمنع تسجيل الدخول أو حفظ اللغة.',
+          },
+        ],
+      },
+    },
+    accessibility: {
+      en: {
+        title: 'Accessibility Statement',
+        subtitle:
+          'Engrew is committed to providing an inclusive, accessible learning experience for every student across languages, devices, and assistive technologies.',
+        lastUpdated: 'December 2026',
+        sections: [
+          {
+            id: 'commitment',
+            heading: 'Our Accessibility Commitment',
+            body: 'We strive to ensure our platform is usable by people of all abilities, guided by the Web Content Accessibility Guidelines (WCAG) 2.1 Level AA principles.',
+          },
+          {
+            id: 'multilingual-rtl',
+            heading: 'Full Multilingual & RTL Support',
+            body: 'Engrew supports English (LTR), Hebrew (RTL), and Arabic (RTL) with proper document direction, readable typography, and clear visual hierarchy.',
+          },
+          {
+            id: 'keyboard-navigation',
+            heading: 'Keyboard & Screen Reader Friendly',
+            body: 'Core flows—including navigation menus, policy pages, dialogs, and booking controls—are designed with semantic HTML, clear focus states, and accessible labels.',
+          },
+          {
+            id: 'contrast-theme',
+            heading: 'Color Contrast & Dark Mode',
+            body: 'We maintain strong color contrast across buttons, badges, and body copy, and offer both Light and Dark themes so learners can choose what is most comfortable.',
+          },
+          {
+            id: 'responsive-design',
+            heading: 'Responsive Across Devices',
+            body: 'The platform adapts smoothly to desktop screens, tablets, and mobile phones, supporting browser zoom up to 200% without loss of core functionality.',
+          },
+          {
+            id: 'feedback',
+            heading: 'Ongoing Improvements & Feedback',
+            body: 'Accessibility is an ongoing priority. If you encounter any barrier while using Engrew, please reach out to our team via WhatsApp so we can assist you and improve the experience.',
+          },
+        ],
+      },
+      he: {
+        title: 'הצהרת נגישות',
+        subtitle:
+          'ב-Engrew אנו מחויבים לספק חוויית למידה שוויונית ונגישה לכל תלמיד ותלמידה בכל השפות והמכשירים.',
+        lastUpdated: 'דצמבר 2026',
+        sections: [
+          {
+            id: 'commitment',
+            heading: 'המחויבות שלנו לנגישות',
+            body: 'אנו פועלים להנגשת האתר והפלטפורמה בהתאם לעקרונות תקן הנגישות WCAG 2.1 ברמה AA, כדי לאפשר שימוש נוח לכלל המשתמשים.',
+          },
+          {
+            id: 'multilingual-rtl',
+            heading: 'תמיכה מלאה בעברית, ערבית ואנגלית',
+            body: 'הפלטפורמה תומכת בכיווניות RTL מלאה עבור עברית וערבית וב-LTR עבור אנגלית, עם טיפוגרפיה ברורה והיררכיה חזותית נוחה.',
+          },
+          {
+            id: 'keyboard-navigation',
+            heading: 'ניווט מקלדת וקוראי מסך',
+            body: 'התהליכים המרכזיים באתר — תפריטים, עמודי מדיניות, טפסים ותיאום שיעורים — בנויים עם HTML סמנטי ותוויות נגישות ברורות.',
+          },
+          {
+            id: 'contrast-theme',
+            heading: 'ניגודיות צבעים ומצב כהה',
+            body: 'אנו מקפידים על ניגודיות קריאה בין טקסט לרקע ומציעים מצב תצוגה בהיר וכהה לבחירת המשתמש.',
+          },
+          {
+            id: 'responsive-design',
+            heading: 'התאמה לכל המכשירים',
+            body: 'האתר מותאם למחשבים, טאבלטים וטלפונים ניידים ותומך בהגדלת תצוגה בדפדפן עד 200% ללא פגיעה בפונקציונליות.',
+          },
+          {
+            id: 'feedback',
+            heading: 'שיפור מתמיד ופנייה בנושא נגישות',
+            body: 'אנו ממשיכים לשפר את נגישות המערכת באופן שוטף. אם נתקלתם בקושי או במגבלה בשימוש באתר, נשמח לסייע ולשמוע מכם בוואטסאפ.',
+          },
+        ],
+      },
+      ar: {
+        title: 'بيان إمكانية الوصول',
+        subtitle:
+          'تلتزم منصة Engrew بتقديم تجربة تعليمية شاملة وسهلة الوصول لجميع الطلاب بمختلف اللغات والأجهزة والتقنيات المساعدة.',
+        lastUpdated: 'ديسمبر 2026',
+        sections: [
+          {
+            id: 'commitment',
+            heading: 'التزامنا بإمكانية الوصول',
+            body: 'نسعى لجعل منصتنا قابلة للاستخدام من قِبل الجميع وفق إرشادات إمكانية الوصول لمحتوى الويب (WCAG 2.1 Level AA).',
+          },
+          {
+            id: 'multilingual-rtl',
+            heading: 'دعم كامل للغات الثلاث واتجاه RTL',
+            body: 'تدعم Engrew العربية (RTL) والعبرية (RTL) والإنجليزية (LTR) مع اتجاه مستند صحيح وخطوط واضحة وتسلسل بصري مريح.',
+          },
+          {
+            id: 'keyboard-navigation',
+            heading: 'التوافق مع لوحة المفاتيح وقارئات الشاشة',
+            body: 'صُممت المسارات الأساسية مثل القوائم وصفحات السياسات والحجز باستخدام HTML دلالي وتسميات واضحة ومؤشرات تركيز مرئية.',
+          },
+          {
+            id: 'contrast-theme',
+            heading: 'تباين الألوان والوضع الداكن',
+            body: 'نحافظ على تباين ألوان واضح للنصوص والأزرار، مع توفير الوضع الفاتح والداكن لاختيار العرض الأكثر راحة.',
+          },
+          {
+            id: 'responsive-design',
+            heading: 'التوافق مع مختلف الأجهزة',
+            body: 'تتكيف المنصة بسلاسة مع الحواسيب والأجهزة اللوحية والهواتف، وتدعم تكبير المتصفح حتى 200% دون فقدان الوظائف الأساسية.',
+          },
+          {
+            id: 'feedback',
+            heading: 'التحسين المستمر والملاحظات',
+            body: 'إمكانية الوصول أولوية مستمرة لدينا. إذا واجهت أي عائق أثناء استخدام Engrew، يسعدنا تواصلك معنا عبر واتساب لمساعدتك وتحسين التجربة.',
           },
         ],
       },

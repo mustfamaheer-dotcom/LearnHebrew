@@ -2338,8 +2338,8 @@ export const TeacherDashboard: React.FC = () => {
                         <a
                           href={getGoogleCalendarUrl({
                             id: lesson.id,
-                            title: `Engrew Hebrew Lesson with ${lesson.student?.user?.firstName || 'Student'}`,
-                            description: `1-on-1 Hebrew lesson (${lessonDur} min)`,
+                            title: `Engrew Lesson with ${lesson.student?.user?.firstName || 'Student'}`,
+                            description: `1-on-1 live lesson (${lessonDur} min)`,
                             scheduledAt: lesson.scheduledAt,
                             durationMinutes: lessonDur,
                             zoomLink: lesson.zoomLink || 'https://zoom.us',
@@ -2361,8 +2361,8 @@ export const TeacherDashboard: React.FC = () => {
                             haptics.tap();
                             downloadIcsFile({
                               id: lesson.id,
-                              title: `Engrew Hebrew Lesson with ${lesson.student?.user?.firstName || 'Student'}`,
-                              description: `1-on-1 Hebrew lesson (${lessonDur} min)`,
+                              title: `Engrew Lesson with ${lesson.student?.user?.firstName || 'Student'}`,
+                              description: `1-on-1 live lesson (${lessonDur} min)`,
                               scheduledAt: lesson.scheduledAt,
                               durationMinutes: lessonDur,
                               zoomLink: lesson.zoomLink || 'https://zoom.us',

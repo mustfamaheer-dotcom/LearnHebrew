@@ -215,6 +215,16 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
                     {loc('الإلغاء والاسترداد', 'ביטולים והחזרים', 'Cancellation & Refund')}
                   </Link>
                 </li>
+                <li>
+                  <Link to="/cookies" className={legalLinkClass('cookies')}>
+                    {loc('ملفات الارتباط', 'מדיניות עוגיות', 'Cookie Policy')}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/accessibility" className={legalLinkClass('accessibility')}>
+                    {loc('إمكانية الوصول', 'הצהרת נגישות', 'Accessibility')}
+                  </Link>
+                </li>
               </ul>
             </div>
           )}

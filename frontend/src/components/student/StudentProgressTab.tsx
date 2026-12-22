@@ -62,6 +62,8 @@ interface ProgressAnalyticsResponse {
     accuracyRate: number;
   }>;
   progression: {
+    learningLanguageCode?: string;
+    learningLanguageName?: string;
     currentLevel: string;
     currentLevelLabel: string;
     currentLevelLabelHe: string;
@@ -89,29 +91,6 @@ export const StudentProgressTab: React.FC<StudentProgressTabProps> = ({ studentI
   const isRtl = isHe || isAr;
   const loc = (ar: string, he: string, en: string) => (isAr ? ar : isHe ? he : en);
 
-  const getLevelName = (lvlCode: string, fallbackEn?: string, fallbackHe?: string) => {
-    if (isAr) {
-      const arMap: Record<string, string> = {
-        ALEF: 'أليف (مبتدئ)',
-        BET: 'بيت (أساسي)',
-        GIMEL: 'جيميل (متوسط)',
-        DALET: 'داليت (فوق المتوسط)',
-        HE: 'هي (متقدم)',
-        VAV: 'فاف (طلاقة تامة)',
-        BEGINNER: 'أليف (المستوى الأول)',
-        ELEMENTARY: 'بيت (المستوى الثاني)',
-        INTERMEDIATE: 'جيميل (المستوى الثالث)',
-        UPPER_INTERMEDIATE: 'داليت (المستوى الرابع)',
-        ADVANCED: 'هي (المستوى الخامس)',
-        FLUENT: 'فاف (المستوى السادس)',
-      };
-      const clean = lvlCode?.toUpperCase()?.trim();
-      return arMap[clean] || t(`levels.${clean}`) || fallbackEn || lvlCode;
-    }
-    if (isHe) return fallbackHe || t(`levels.${lvlCode}`) || lvlCode;
-    return fallbackEn || t(`levels.${lvlCode}`) || lvlCode;
-  };
-
   const {
     data: analytics,
     isLoading,
@@ -127,6 +106,42 @@ export const StudentProgressTab: React.FC<StudentProgressTabProps> = ({ studentI
     enabled: Boolean(studentId),
     staleTime: 60 * 1000,
   });
+
+  const isEnglishTrack =
+    (analytics?.progression?.learningLanguageCode || '').toLowerCase() === 'en' ||
+    (analytics?.progression?.learningLanguageName || '').toLowerCase().includes('english');
+
+  const getLevelName = (lvlCode: string, fallbackEn?: string, fallbackHe?: string) => {
+    if (isAr) {
+      const clean = lvlCode?.toUpperCase()?.trim();
+      const arMap: Record<string, string> = isEnglishTrack
+        ? {
+            BEGINNER: 'A1 (مبتدئ)',
+            ELEMENTARY: 'A2 (أساسي)',
+            INTERMEDIATE: 'B1 (متوسط)',
+            UPPER_INTERMEDIATE: 'B2 (فوق المتوسط)',
+            ADVANCED: 'C1 (متقدم)',
+            FLUENT: 'C2 (إتقان كامل)',
+          }
+        : {
+            ALEF: 'A1 — أليف (مبتدئ)',
+            BET: 'A2 — بيت (أساسي)',
+            GIMEL: 'B1 — جيميل (متوسط)',
+            DALET: 'B2 — داليت (فوق المتوسط)',
+            HE: 'C1 — هي (متقدم)',
+            VAV: 'C2 — فاف (إتقان كامل)',
+            BEGINNER: 'A1 — أليف (مبتدئ)',
+            ELEMENTARY: 'A2 — بيت (أساسي)',
+            INTERMEDIATE: 'B1 — جيميل (متوسط)',
+            UPPER_INTERMEDIATE: 'B2 — داليت (فوق المتوسط)',
+            ADVANCED: 'C1 — هي (متقدم)',
+            FLUENT: 'C2 — فاف (إتقان كامل)',
+          };
+      return arMap[clean] || fallbackEn || lvlCode;
+    }
+    if (isHe) return fallbackHe || t(`levels.${lvlCode}`) || lvlCode;
+    return fallbackEn || t(`levels.${lvlCode}`) || lvlCode;
+  };
 
   if (isLoading) {
     return (
@@ -313,7 +328,9 @@ export const StudentProgressTab: React.FC<StudentProgressTabProps> = ({ studentI
         <div className="relative overflow-hidden p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:border-purple-400 dark:hover:border-purple-500/50 transition-all group">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-bold text-slate-600 dark:text-slate-400">
-              {loc('مستوى العبرية الحالي', 'דרגת עברית נוכחית', 'Current Hebrew Level')}
+              {isEnglishTrack
+                ? loc('مستوى الإنجليزية الحالي', 'רמת אנגלית נוכחית', 'Current English Level')
+                : loc('مستوى العبرية الحالي', 'דרגת עברית נוכחית', 'Current Hebrew Level')}
             </span>
             <div className="p-2 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60">
               <GraduationCap className="w-4 h-4" />
@@ -614,14 +631,24 @@ export const StudentProgressTab: React.FC<StudentProgressTabProps> = ({ studentI
               <div>
                 <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
                   <Award className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-                  <span>{loc('خارطة التقدم في مستويات العبرية', 'מסלול התקדמות רמות בעברית', 'Hebrew Level Progression Timeline')}</span>
+                  <span>
+                    {isEnglishTrack
+                      ? loc('خارطة التقدم في مستويات الإنجليزية', 'מסלול התקדמות רמות באנגלית', 'English Level Progression Timeline')
+                      : loc('خارطة التقدم في مستويات العبرية', 'מסלול התקדמות רמות בעברית', 'Hebrew Level Progression Timeline')}
+                  </span>
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  {loc(
-                    'محطات الانتقال من المستوى المبتدئ (أليف) وحتى الطلاقة التامة (فاف)',
-                    'אבני דרך מדרגת מתחילים (אל״ף) ועד שליטה מלאה (ו״ו)',
-                    'Milestone roadmap from beginner (Alef) to native fluency (Vav)'
-                  )}
+                  {isEnglishTrack
+                    ? loc(
+                        'محطات الانتقال من المستوى المبتدئ (A1) وحتى الإتقان الكامل (C2)',
+                        'אבני דרך מרמת מתחילים (A1) ועד שליטה מלאה (C2)',
+                        'Milestone roadmap from beginner (A1) to mastery (C2)'
+                      )
+                    : loc(
+                        'محطات الانتقال من المستوى المبتدئ (A1) وحتى الطلاقة التامة (C2)',
+                        'אבני דרך מדרגת מתחילים (A1) ועד שליטה מלאה (C2)',
+                        'Milestone roadmap from beginner (A1) to mastery (C2)'
+                      )}
                 </p>
               </div>
 

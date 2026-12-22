@@ -10,6 +10,7 @@ import {
   formatTo12Hour,
   formatLocalDateISO,
   formatIsraelDateISO,
+  zonedTimeToUtcIso,
 } from '../../lib/timeUtils';
 import {
   Clock,
@@ -455,11 +456,10 @@ export const StudentBookingFlow: React.FC<StudentBookingFlowProps> = ({
         return;
       }
 
-      const startDateTime = new Date(`${bookingDate}T${selectedSlotTime}:00`);
       bookLessonMutation.mutate({
         teacherId: selectedTeacherId,
         studentId,
-        scheduledAt: startDateTime.toISOString(),
+        scheduledAt: zonedTimeToUtcIso(bookingDate, selectedSlotTime),
         durationMinutes: selectedDuration,
         sessionTypeId: selectedSessionBalance?.sessionTypeId,
         lessonType: 'ONE_TIME',

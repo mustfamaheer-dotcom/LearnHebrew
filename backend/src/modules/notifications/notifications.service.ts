@@ -201,7 +201,7 @@ export class NotificationService {
       hour12: true,
     });
 
-    // 1. Notify Student
+    // 1. Notify Student (Israel Time)
     await this.createNotification({
       userId: studentUser.id,
       category: NotificationCategory.LESSON,
@@ -210,12 +210,12 @@ export class NotificationService {
       titleEn: `Lesson Confirmed with ${teacherUser.firstName}`,
       titleHe: `שיעור נקבע עם ${teacherUser.firstName}`,
       bodyEn: `Your ${lesson.durationMinutes}-minute lesson is scheduled for ${dateFormatted} (Israel Time).`,
-      bodyHe: `שיעור ה-25 דקות שלך נקבע ל-${dateFormatted} (שעון ישראל).`,
+      bodyHe: `שיעור ה-${lesson.durationMinutes} דקות שלך נקבע ל-${dateFormatted} (שעון ישראל).`,
       actionUrl: lesson.zoomLink || '/student',
       metaJson: { lessonId: lesson.id, teacherId: teacherUser.id, zoomLink: lesson.zoomLink },
     });
 
-    // 2. Notify Teacher
+    // 2. Notify Teacher (explicitly labelled with Israel Time)
     await this.createNotification({
       userId: teacherUser.id,
       category: NotificationCategory.LESSON,
@@ -223,8 +223,8 @@ export class NotificationService {
       type: 'LESSON_BOOKED',
       titleEn: `New Lesson Booked: ${studentUser.firstName} ${studentUser.lastName}`,
       titleHe: `שיעור חדש נקבע: ${studentUser.firstName} ${studentUser.lastName}`,
-      bodyEn: `${studentUser.firstName} booked a ${lesson.durationMinutes}-min lesson for ${dateFormatted}.`,
-      bodyHe: `${studentUser.firstName} קבע/ה שיעור של ${lesson.durationMinutes} דקות לתאריך ${dateFormatted}.`,
+      bodyEn: `${studentUser.firstName} booked a ${lesson.durationMinutes}-min lesson for ${dateFormatted} (Israel Time).`,
+      bodyHe: `${studentUser.firstName} קבע/ה שיעור של ${lesson.durationMinutes} דקות לתאריך ${dateFormatted} (שעון ישראל).`,
       actionUrl: '/teacher',
       metaJson: { lessonId: lesson.id, studentId: studentUser.id, zoomLink: lesson.zoomLink },
     });
@@ -282,9 +282,24 @@ export class NotificationService {
   public async notifyHomeworkAssigned(homework: {
     id: string;
     title: string;
-    student: { user: { id: string } };
+    student: { user: { id: string; learningLanguage?: { code?: string; labelEn?: string; labelNative?: string } | null } };
     teacher: { user: { firstName: string; lastName: string } };
   }) {
+    let langEn = homework.student.user.learningLanguage?.labelEn;
+    let langCode = (homework.student.user.learningLanguage?.code || '').toLowerCase();
+    if (!langEn) {
+      const userRecord = await prisma.user.findUnique({
+        where: { id: homework.student.user.id },
+        select: { learningLanguage: { select: { code: true, labelEn: true } } },
+      });
+      langEn = userRecord?.learningLanguage?.labelEn;
+      langCode = (userRecord?.learningLanguage?.code || '').toLowerCase();
+    }
+    const isEnglish = langCode === 'en' || (langEn || '').toLowerCase().includes('english');
+    const isHebrew = langCode === 'he' || (langEn || '').toLowerCase().includes('hebrew');
+    const trackLabelEn = langEn || 'language';
+    const trackLabelHe = isEnglish ? 'אנגלית' : isHebrew ? 'עברית' : 'למידה';
+
     await this.createNotification({
       userId: homework.student.user.id,
       category: NotificationCategory.HOMEWORK,
@@ -292,8 +307,8 @@ export class NotificationService {
       type: 'HOMEWORK_ASSIGNED',
       titleEn: `New Homework: ${homework.title}`,
       titleHe: `שיעורי בית חדשים: ${homework.title}`,
-      bodyEn: `${homework.teacher.user.firstName} assigned new practice tasks for your Hebrew progression.`,
-      bodyHe: `${homework.teacher.user.firstName} הקצה/תה משימת תרגול חדשה לקידום העברית שלך.`,
+      bodyEn: `${homework.teacher.user.firstName} assigned new practice tasks for your ${trackLabelEn} progression.`,
+      bodyHe: `${homework.teacher.user.firstName} הקצה/תה משימת תרגול חדשה לקידום ה${trackLabelHe} שלך.`,
       actionUrl: '/student',
       metaJson: { homeworkId: homework.id },
     });

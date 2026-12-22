@@ -1729,7 +1729,7 @@ export const StudentDashboard: React.FC = () => {
                               {upcomingLessons[0].teacher?.user?.lastName}
                             </h3>
                             <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                              {isAr ? 'معلم عبرية معتمد' : isHe ? 'מורה מוסמך לעברית' : 'Certified Hebrew Instructor'}
+                              {isAr ? 'معلم لغة معتمد' : isHe ? 'מורה מוסמך לשפה' : 'Certified Language Instructor'}
                             </p>
                           </div>
                         </div>
@@ -2165,8 +2165,8 @@ export const StudentDashboard: React.FC = () => {
                             <a
                               href={getGoogleCalendarUrl({
                                 id: l.id,
-                                title: `Engrew Hebrew Lesson with ${l.teacher?.user?.firstName || 'Teacher'}`,
-                                description: `1-on-1 Hebrew lesson (${lessonDur} min)`,
+                                title: `Engrew Lesson with ${l.teacher?.user?.firstName || 'Teacher'}`,
+                                description: `1-on-1 live lesson (${lessonDur} min)`,
                                 scheduledAt: l.scheduledAt,
                                 durationMinutes: lessonDur,
                                 zoomLink: l.zoomLink || 'https://zoom.us',
@@ -2188,8 +2188,8 @@ export const StudentDashboard: React.FC = () => {
                                 haptics.tap();
                                 downloadIcsFile({
                                   id: l.id,
-                                  title: `Engrew Hebrew Lesson with ${l.teacher?.user?.firstName || 'Teacher'}`,
-                                  description: `1-on-1 Hebrew lesson (${lessonDur} min)`,
+                                  title: `Engrew Lesson with ${l.teacher?.user?.firstName || 'Teacher'}`,
+                                  description: `1-on-1 live lesson (${lessonDur} min)`,
                                   scheduledAt: l.scheduledAt,
                                   durationMinutes: lessonDur,
                                   zoomLink: l.zoomLink || 'https://zoom.us',

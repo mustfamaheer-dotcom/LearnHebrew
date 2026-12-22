@@ -59,6 +59,7 @@ const PlacementTestPage = React.lazy(() =>
   import('./pages/placement-test/PlacementTestPage').then((m) => resolveRoute(m, 'PlacementTestPage'))
 );
 const LegalPage = React.lazy(() => import('./pages/LegalPage'));
+const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -87,6 +88,37 @@ export const App: React.FC = () => {
     const isRtl = language === 'he' || language === 'ar';
     document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
     document.documentElement.lang = language;
+
+    // Localized document title & meta description per language
+    const metaByLang: Record<string, { title: string; desc: string }> = {
+      en: {
+        title: 'Engrew · English & Hebrew 1-on-1 Live Lessons',
+        desc: 'Learn English or Hebrew 1-on-1 with a dedicated teacher, a pre-built structured curriculum, and level exams. Pay per package with no monthly subscription.',
+      },
+      he: {
+        title: 'Engrew · אנגלית ועברית, אחד על אחד',
+        desc: 'מורה אחד לכל תלמיד, תוכנית לימודים בנויה מראש ומבחן בסוף כל שלב. משלמים לפי חבילת שיעורים, בלי חיוב חודשי ובלי הוראת קבע.',
+      },
+      ar: {
+        title: 'Engrew · دروس فردية مباشرة في الإنجليزية والعبرية',
+        desc: 'معلم واحد لكل طالب، منهج مبني مسبقاً واختبار في نهاية كل مرحلة. الدفع حسب الباقة بدون اشتراك شهري إلزامي.',
+      },
+    };
+    const meta = metaByLang[language] || metaByLang.en;
+    document.title = meta.title;
+
+    const setMetaTag = (selector: string, attr: 'name' | 'property', key: string, content: string) => {
+      let el = document.querySelector<HTMLMetaElement>(selector);
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+    setMetaTag('meta[name="description"]', 'name', 'description', meta.desc);
+    setMetaTag('meta[property="og:title"]', 'property', 'og:title', meta.title);
+    setMetaTag('meta[property="og:description"]', 'property', 'og:description', meta.desc);
   }, [language]);
 
   useEffect(() => {
@@ -152,6 +184,8 @@ export const App: React.FC = () => {
                 <Route path="/terms" element={<LegalPage defaultSection="terms" />} />
                 <Route path="/privacy" element={<LegalPage defaultSection="privacy" />} />
                 <Route path="/refund-policy" element={<LegalPage defaultSection="refund" />} />
+                <Route path="/cookies" element={<LegalPage defaultSection="cookies" />} />
+                <Route path="/accessibility" element={<LegalPage defaultSection="accessibility" />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/review/:token" element={<ReviewRedirectPage />} />
 
@@ -185,8 +219,8 @@ export const App: React.FC = () => {
                   <Route path="/admin/packages" element={<AdminDashboard />} />
                 </Route>
 
-                {/* Catch all fallback */}
-                <Route path="*" element={<Navigate to="/" replace />} />
+                {/* Catch all 404 */}
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
             </ErrorBoundary>

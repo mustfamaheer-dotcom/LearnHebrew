@@ -121,3 +121,43 @@ export function formatIsraelDateISO(dateInput: string | Date): string {
   }).format(date);
 }
 
+/**
+ * Converts a wall-clock date ("YYYY-MM-DD") and time ("HH:mm") interpreted in the given
+ * IANA timezone (default: Asia/Jerusalem) into an exact UTC ISO string.
+ * Prevents off-by-N-hour booking bugs when the user's browser is in a different timezone.
+ */
+export function zonedTimeToUtcIso(
+  dateStr: string,
+  timeStr: string,
+  timeZone: string = ISRAEL_TIMEZONE
+): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const [hh, mm] = timeStr.split(':').map(Number);
+  // Start with a UTC guess matching the wall clock numbers
+  const utcGuess = new Date(Date.UTC(y, m - 1, d, hh, mm, 0));
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(utcGuess);
+  const map: Record<string, number> = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = Number(p.value);
+  }
+  const tzAsUtc = Date.UTC(
+    map.year,
+    map.month - 1,
+    map.day,
+    map.hour === 24 ? 0 : map.hour,
+    map.minute,
+    map.second
+  );
+  const offsetMs = tzAsUtc - utcGuess.getTime();
+  return new Date(utcGuess.getTime() - offsetMs).toISOString();
+}
+

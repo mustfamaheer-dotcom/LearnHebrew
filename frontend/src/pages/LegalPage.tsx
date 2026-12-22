@@ -10,6 +10,8 @@ import {
   Clock,
   Globe2,
   CheckCircle2,
+  Cookie,
+  Accessibility,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { SiteFooter } from '../components/common/SiteFooter';
@@ -30,6 +32,8 @@ const SECTION_PATH_MAP: Record<LegalPolicyKey, string> = {
   terms: '/terms',
   privacy: '/privacy',
   refund: '/refund-policy',
+  cookies: '/cookies',
+  accessibility: '/accessibility',
 };
 
 function normalizeSection(raw?: string, fallback: LegalPolicyKey = 'terms'): LegalPolicyKey {
@@ -38,6 +42,10 @@ function normalizeSection(raw?: string, fallback: LegalPolicyKey = 'terms'): Leg
   if (val === 'privacy' || val === 'privacy-policy') return 'privacy';
   if (val === 'refund' || val === 'refunds' || val === 'refund-policy' || val === 'cancellation') {
     return 'refund';
+  }
+  if (val === 'cookies' || val === 'cookie-policy' || val === 'cookie') return 'cookies';
+  if (val === 'accessibility' || val === 'a11y' || val === 'accessibility-statement') {
+    return 'accessibility';
   }
   if (val === 'terms' || val === 'terms-of-use' || val === 'tos') return 'terms';
   return fallback;
@@ -94,6 +102,14 @@ export const LegalPage: React.FC<LegalPageProps> = ({ defaultSection = 'terms' }
     refund: {
       label: loc('الإلغاء والاسترداد', 'ביטולים והחזרים', 'Cancellation & Refund'),
       icon: RefreshCcw,
+    },
+    cookies: {
+      label: loc('ملفات الارتباط', 'עוגיות', 'Cookies'),
+      icon: Cookie,
+    },
+    accessibility: {
+      label: loc('إمكانية الوصول', 'נגישות', 'Accessibility'),
+      icon: Accessibility,
     },
   };
 

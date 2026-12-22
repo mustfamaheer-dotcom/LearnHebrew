@@ -11,6 +11,8 @@ import {
   Trash2,
   ArrowUp,
   ArrowDown,
+  Cookie,
+  Accessibility,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
@@ -47,12 +49,26 @@ const POLICY_LABELS: Record<LegalPolicyKey, { en: string; he: string; ar: string
     ar: 'الإلغاء والاسترداد',
     path: '/refund-policy',
   },
+  cookies: {
+    en: 'Cookies',
+    he: 'עוגיות',
+    ar: 'ملفات الارتباط',
+    path: '/cookies',
+  },
+  accessibility: {
+    en: 'Accessibility',
+    he: 'נגישות',
+    ar: 'إمكانية الوصول',
+    path: '/accessibility',
+  },
 };
 
 const POLICY_ICONS: Record<LegalPolicyKey, React.ComponentType<{ className?: string }>> = {
   terms: FileText,
   privacy: ShieldCheck,
   refund: RefreshCcw,
+  cookies: Cookie,
+  accessibility: Accessibility,
 };
 
 const LANG_OPTIONS: { code: LanguagePref; label: string; name: string }[] = [

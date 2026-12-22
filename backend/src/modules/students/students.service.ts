@@ -562,15 +562,33 @@ export async function getStudentProgressAnalytics(studentIdOrUserId: string) {
     );
   }
 
-  // 3. Hebrew Level Progression Milestones
-  const levelsOrder = [
-    { level: 'BEGINNER', label: 'Alef (Beginner)', labelHe: 'רמה א׳ - מתחילים', targetPoints: 0 },
-    { level: 'ELEMENTARY', label: 'Bet (Elementary)', labelHe: 'רמה ב׳ - יסודי', targetPoints: 250 },
-    { level: 'INTERMEDIATE', label: 'Gimel (Intermediate)', labelHe: 'רמה ג׳ - ביניים', targetPoints: 600 },
-    { level: 'UPPER_INTERMEDIATE', label: 'Dalet (Upper)', labelHe: 'רמה ד׳ - מתקדמים א׳', targetPoints: 1200 },
-    { level: 'ADVANCED', label: 'He (Advanced)', labelHe: 'רמה ה׳ - מתקדמים ב׳', targetPoints: 2000 },
-    { level: 'FLUENT', label: 'Vav (Fluent / Ulpan)', labelHe: 'רמה ו׳ - שוטף / אולפן', targetPoints: 3000 },
-  ];
+  // 3. Language-aware Level Progression Milestones
+  const studentUserLang = await prisma.user.findUnique({
+    where: { id: student.userId },
+    select: { learningLanguage: { select: { code: true, labelEn: true } } },
+  });
+  const learningLangCode = (studentUserLang?.learningLanguage?.code || '').toLowerCase();
+  const learningLangNameEn = studentUserLang?.learningLanguage?.labelEn || '';
+  const isEnglishStudent =
+    learningLangCode === 'en' || learningLangNameEn.toLowerCase().includes('english');
+
+  const levelsOrder = isEnglishStudent
+    ? [
+        { level: 'BEGINNER', label: 'A1 (Beginner)', labelHe: 'רמה A1 - מתחילים', targetPoints: 0 },
+        { level: 'ELEMENTARY', label: 'A2 (Elementary)', labelHe: 'רמה A2 - יסודי', targetPoints: 250 },
+        { level: 'INTERMEDIATE', label: 'B1 (Intermediate)', labelHe: 'רמה B1 - ביניים', targetPoints: 600 },
+        { level: 'UPPER_INTERMEDIATE', label: 'B2 (Upper Intermediate)', labelHe: 'רמה B2 - מתקדם קל', targetPoints: 1200 },
+        { level: 'ADVANCED', label: 'C1 (Advanced)', labelHe: 'רמה C1 - מתקדם גבוה', targetPoints: 2000 },
+        { level: 'FLUENT', label: 'C2 (Mastery)', labelHe: 'רמה C2 - שליטה מלאה', targetPoints: 3000 },
+      ]
+    : [
+        { level: 'BEGINNER', label: 'A1 — Alef (Beginner)', labelHe: 'רמה A1 — מתחילים (אלף)', targetPoints: 0 },
+        { level: 'ELEMENTARY', label: 'A2 — Bet (Elementary)', labelHe: 'רמה A2 — יסודי (בית)', targetPoints: 250 },
+        { level: 'INTERMEDIATE', label: 'B1 — Gimel (Intermediate)', labelHe: 'רמה B1 — בינוני (גימל)', targetPoints: 600 },
+        { level: 'UPPER_INTERMEDIATE', label: 'B2 — Dalet (Upper)', labelHe: 'רמה B2 — מתקדם קל (דלת)', targetPoints: 1200 },
+        { level: 'ADVANCED', label: 'C1 — He (Advanced)', labelHe: 'רמה C1 — מתקדם גבוה (הא)', targetPoints: 2000 },
+        { level: 'FLUENT', label: 'C2 — Vav (Mastery)', labelHe: 'רמה C2 — שליטה מלאה (וו)', targetPoints: 3000 },
+      ];
 
   const currentLevelIndex = levelsOrder.findIndex((l) => l.level === student.level);
   const activeLevelIdx = currentLevelIndex >= 0 ? currentLevelIndex : 0;
@@ -615,6 +633,8 @@ export async function getStudentProgressAnalytics(studentIdOrUserId: string) {
     weeklyAttendance: weeklyAttendanceMap,
     gameAccuracy,
     progression: {
+      learningLanguageCode: learningLangCode || (isEnglishStudent ? 'en' : 'he'),
+      learningLanguageName: studentUserLang?.learningLanguage?.labelEn || (isEnglishStudent ? 'English' : 'Hebrew'),
       currentLevel: student.level,
       currentLevelLabel: levelsOrder[activeLevelIdx]?.label,
       currentLevelLabelHe: levelsOrder[activeLevelIdx]?.labelHe,
