@@ -1193,7 +1193,20 @@ export const LandingPage: React.FC = () => {
         {/* Side-by-side Track Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* English Track */}
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border-t-4 border-t-brand-teal-800 border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 shadow-md hover:shadow-xl transition-all flex flex-col justify-between gap-6">
+          <a
+            href={formatWhatsAppUrl(
+              socials.whatsapp,
+              loc(
+                'مرحباً Engrew، أريد بدء تعلم الإنجليزية (حصة فردية 1-على-1).',
+                'שלום Engrew, אשמח להתחיל ללמוד אנגלית (שיעור פרטי 1 על 1).',
+                'Hi Engrew, I would like to start learning English (1-on-1 private lessons).'
+              )
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => haptics.tap()}
+            className="group rounded-3xl bg-white dark:bg-slate-900 border-t-4 border-t-brand-teal-800 border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 shadow-md hover:shadow-xl hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-6 cursor-pointer"
+          >
             <div className="space-y-4">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-teal-50 dark:bg-brand-teal-950/70 text-brand-teal-800 dark:text-brand-teal-300 text-xs font-extrabold border border-brand-teal-200/60 dark:border-brand-teal-800/60">
                 🇺🇸 {loc('مسار الإنجليزية', 'מסלול אנגלית', 'English Track')}
@@ -1233,21 +1246,32 @@ export const LandingPage: React.FC = () => {
               </ul>
             </div>
             <div className="space-y-2">
-              <Link
-                to="/placement-test"
-                className="w-full py-3 rounded-2xl bg-[#062934] hover:bg-brand-teal-900 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition shadow-md"
-              >
+              <div className="w-full py-3 rounded-2xl bg-[#062934] group-hover:bg-brand-teal-900 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition shadow-md">
+                <WhatsAppIcon className="w-4 h-4 text-emerald-400" />
                 <span>{loc('ابدأ تعلم الإنجليزية', 'ללמוד אנגלית', 'Learn English')}</span>
                 <ArrowRight className="w-4 h-4 rtl:rotate-180" />
-              </Link>
+              </div>
               <p className="text-[11px] text-center text-slate-400">
                 {loc('يشمل المسار مواد للمستويات A1 حتى C2', 'המסלול כולל חומר לרמות A1 עד C2', 'Covers CEFR levels A1 through C2')}
               </p>
             </div>
-          </div>
+          </a>
 
           {/* Hebrew Track */}
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border-t-4 border-t-brand-olive-600 border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 shadow-md hover:shadow-xl transition-all flex flex-col justify-between gap-6">
+          <a
+            href={formatWhatsAppUrl(
+              socials.whatsapp,
+              loc(
+                'مرحباً Engrew، أريد بدء تعلم العبرية (حصة فردية 1-على-1).',
+                'שלום Engrew, אשמח להתחיל ללמוד עברית (שיעור פרטי 1 על 1).',
+                'Hi Engrew, I would like to start learning Hebrew (1-on-1 private lessons).'
+              )
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => haptics.tap()}
+            className="group rounded-3xl bg-white dark:bg-slate-900 border-t-4 border-t-brand-olive-600 border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 shadow-md hover:shadow-xl hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-6 cursor-pointer"
+          >
             <div className="space-y-4">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-olive-50 dark:bg-brand-olive-950/60 text-brand-olive-800 dark:text-brand-olive-300 text-xs font-extrabold border border-brand-olive-200/70 dark:border-brand-olive-800/60">
                 🇮🇱 {loc('مسار العبرية', 'מסלול עברית', 'Hebrew Track')}
@@ -1287,18 +1311,16 @@ export const LandingPage: React.FC = () => {
               </ul>
             </div>
             <div className="space-y-2">
-              <Link
-                to="/placement-test"
-                className="w-full py-3 rounded-2xl bg-[#062934] hover:bg-brand-teal-900 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition shadow-md"
-              >
+              <div className="w-full py-3 rounded-2xl bg-[#062934] group-hover:bg-brand-teal-900 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition shadow-md">
+                <WhatsAppIcon className="w-4 h-4 text-emerald-400" />
                 <span>{loc('ابدأ تعلم العبرية', 'ללמוד עברית', 'Learn Hebrew')}</span>
                 <ArrowRight className="w-4 h-4 rtl:rotate-180" />
-              </Link>
+              </div>
               <p className="text-[11px] text-center text-slate-400">
                 {loc('يشمل المسار مواد للمستويات A1 حتى B2', 'המסלול כולל חומר לרמות A1 עד B2', 'Includes full materials for A1 through B2')}
               </p>
             </div>
-          </div>
+          </a>
         </div>
       </section>
 
