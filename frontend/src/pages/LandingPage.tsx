@@ -2385,6 +2385,30 @@ export const LandingPage: React.FC = () => {
               </div>
             </div>
 
+            {/* Footer Legal & Policy Links (Prominent Center Row) */}
+            {legalPagesConfig?.enabled !== false && (
+              <nav className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300">
+                <Link
+                  to="/terms"
+                  className="hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors"
+                >
+                  {loc('شروط الاستخدام', 'תנאי שימוש', 'Terms of Use')}
+                </Link>
+                <Link
+                  to="/privacy"
+                  className="hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors"
+                >
+                  {loc('سياسة الخصوصية', 'מדיניות פרטיות', 'Privacy Policy')}
+                </Link>
+                <Link
+                  to="/refund-policy"
+                  className="hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors"
+                >
+                  {loc('الإلغاء والاسترداد', 'ביטולים והחזרים', 'Cancellation & Refund')}
+                </Link>
+              </nav>
+            )}
+
             {/* Social Icons Row */}
             {hasAnySocials && (
               <div className="flex items-center gap-3">
