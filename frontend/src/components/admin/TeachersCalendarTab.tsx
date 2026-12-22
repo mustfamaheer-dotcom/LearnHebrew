@@ -89,9 +89,24 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
   // Quick-booking state inside the 4-Week Slot Breakdown Modal
   const [bookingStudentId, setBookingStudentId] = useState<string>('');
   const [bookingStudentSearch, setBookingStudentSearch] = useState<string>('');
+  const [isStudentDropdownOpen, setIsStudentDropdownOpen] = useState<boolean>(false);
+  const [highlightedStudentIdx, setHighlightedStudentIdx] = useState<number>(0);
+  const studentComboRef = React.useRef<HTMLDivElement>(null);
   const [bookingType, setBookingType] = useState<'REGULAR' | 'ONE_TIME'>('REGULAR');
   const [bookingDuration, setBookingDuration] = useState<25 | 40 | 55>(25);
   const [bookingSingleDateStr, setBookingSingleDateStr] = useState<string>('');
+
+  // Close student combobox on outside click
+  React.useEffect(() => {
+    if (!isStudentDropdownOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (studentComboRef.current && !studentComboRef.current.contains(e.target as Node)) {
+        setIsStudentDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    return () => document.removeEventListener('mousedown', onMouseDown);
+  }, [isStudentDropdownOpen]);
 
   // Reset booking selection whenever a new slot popover opens
   React.useEffect(() => {
@@ -101,11 +116,13 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
       setBookingSingleDateStr(openWeeks[0]?.dateStr || '');
       setBookingStudentSearch('');
       setBookingStudentId('');
+      setIsStudentDropdownOpen(false);
+      setHighlightedStudentIdx(0);
     }
   }, [activePopover]);
 
   // Fetch students list for Admin quick-booking
-  const { data: studentsForBooking = [] } = useQuery({
+  const { data: studentsForBooking = [], isLoading: isLoadingStudentsForBooking } = useQuery({
     queryKey: ['adminStudentsForCalendarBooking'],
     queryFn: async () => {
       const res = await api.get('/students');
@@ -115,17 +132,23 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
     staleTime: 60 * 1000,
   });
 
+  const selectedBookingStudent = useMemo(() => {
+    const list = Array.isArray(studentsForBooking) ? studentsForBooking : [];
+    return list.find((s: any) => s.id === bookingStudentId) || null;
+  }, [studentsForBooking, bookingStudentId]);
+
   const filteredStudentsForBooking = useMemo(() => {
     const q = bookingStudentSearch.trim().toLowerCase();
     const list = Array.isArray(studentsForBooking) ? studentsForBooking : [];
-    if (!q) return list.slice(0, 50);
+    if (!q) return list.slice(0, 30);
     return list
       .filter((s: any) => {
         const name = `${s.user?.firstName || ''} ${s.user?.lastName || ''}`.toLowerCase();
         const email = (s.user?.email || '').toLowerCase();
-        return name.includes(q) || email.includes(q);
+        const phone = (s.user?.phone || '').toLowerCase();
+        return name.includes(q) || email.includes(q) || phone.includes(q);
       })
-      .slice(0, 50);
+      .slice(0, 30);
   }, [studentsForBooking, bookingStudentSearch]);
 
   const confirmCalendarBookingMutation = useMutation({
@@ -1340,36 +1363,149 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
 
                 {/* Form Grid: Student Selector + Duration + (Optional Date for Single) */}
                 <div className={`grid grid-cols-1 ${bookingType === 'ONE_TIME' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-3`}>
-                  {/* Searchable Student Selector */}
-                  <div className="space-y-1.5 sm:col-span-1">
+                  {/* Unified Searchable Student Combobox */}
+                  <div className="space-y-1.5 sm:col-span-1 relative" ref={studentComboRef}>
                     <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
                       {isHe ? 'בחר תלמיד' : isAr ? 'اختر اسم الطالب' : 'Select Student'} *
                     </label>
-                    <div className="relative">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={bookingStudentSearch}
-                        onChange={(e) => setBookingStudentSearch(e.target.value)}
-                        placeholder={isHe ? 'חפש לפי שם או אימייל...' : isAr ? 'ابحث بالاسم أو البريد...' : 'Search student...'}
-                        className="w-full ps-8 pe-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-teal-500/30"
-                      />
-                    </div>
-                    <select
-                      value={bookingStudentId}
-                      onChange={(e) => setBookingStudentId(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-teal-500/30"
-                    >
-                      <option value="">
-                        {isHe ? '— בחר תלמיד מהרשימה —' : isAr ? '— اختر الطالب من القائمة —' : '— Choose a student —'}
-                      </option>
-                      {filteredStudentsForBooking.map((s: any) => (
-                        <option key={s.id} value={s.id}>
-                          {`${s.user?.firstName || ''} ${s.user?.lastName || ''}`.trim() || 'Student'}
-                          {s.user?.email ? ` (${s.user.email})` : ''}
-                        </option>
-                      ))}
-                    </select>
+
+                    {selectedBookingStudent ? (
+                      <div className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl border-2 border-brand-teal-600 dark:border-brand-teal-500 bg-white dark:bg-slate-850 shadow-2xs">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-7 h-7 rounded-lg bg-[#062934] text-brand-olive-300 text-[11px] font-black flex items-center justify-center shrink-0 uppercase">
+                            {`${selectedBookingStudent.user?.firstName?.[0] || ''}${selectedBookingStudent.user?.lastName?.[0] || ''}` || 'S'}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                              {`${selectedBookingStudent.user?.firstName || ''} ${selectedBookingStudent.user?.lastName || ''}`.trim() || 'Student'}
+                            </p>
+                            {selectedBookingStudent.user?.email && (
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                {selectedBookingStudent.user.email}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBookingStudentId('');
+                            setBookingStudentSearch('');
+                            setIsStudentDropdownOpen(true);
+                          }}
+                          title={isHe ? 'החלף תלמיד' : isAr ? 'تغيير الطالب' : 'Change student'}
+                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={bookingStudentSearch}
+                          onFocus={() => setIsStudentDropdownOpen(true)}
+                          onChange={(e) => {
+                            setBookingStudentSearch(e.target.value);
+                            setIsStudentDropdownOpen(true);
+                            setHighlightedStudentIdx(0);
+                          }}
+                          onKeyDown={(e) => {
+                            if (!isStudentDropdownOpen && (e.key === 'ArrowDown' || e.key === 'Enter')) {
+                              setIsStudentDropdownOpen(true);
+                              return;
+                            }
+                            if (e.key === 'ArrowDown') {
+                              e.preventDefault();
+                              setHighlightedStudentIdx((prev) =>
+                                Math.min(prev + 1, Math.max(0, filteredStudentsForBooking.length - 1))
+                              );
+                            } else if (e.key === 'ArrowUp') {
+                              e.preventDefault();
+                              setHighlightedStudentIdx((prev) => Math.max(prev - 1, 0));
+                            } else if (e.key === 'Enter' && filteredStudentsForBooking[highlightedStudentIdx]) {
+                              e.preventDefault();
+                              const picked = filteredStudentsForBooking[highlightedStudentIdx];
+                              setBookingStudentId(picked.id);
+                              setBookingStudentSearch('');
+                              setIsStudentDropdownOpen(false);
+                            } else if (e.key === 'Escape') {
+                              setIsStudentDropdownOpen(false);
+                            }
+                          }}
+                          placeholder={isHe ? 'חפש ובחר תלמיד לפי שם או אימייל...' : isAr ? 'ابحث واختر الطالب بالاسم أو البريد...' : 'Search & select student by name or email...'}
+                          className="w-full ps-9 pe-8 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-teal-500/30 focus:border-brand-teal-500 transition-all"
+                        />
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 end-3 pointer-events-none transition-transform ${
+                            isStudentDropdownOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+
+                        {isStudentDropdownOpen && (
+                          <div className="absolute z-40 mt-1.5 w-full max-h-56 overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 divide-y divide-slate-100/80 dark:divide-slate-800/80">
+                            {isLoadingStudentsForBooking ? (
+                              <div className="px-3 py-4 text-center text-xs text-slate-400">
+                                {isHe ? 'טוען תלמידים...' : isAr ? 'جارٍ تحميل الطلاب...' : 'Loading students...'}
+                              </div>
+                            ) : filteredStudentsForBooking.length === 0 ? (
+                              <div className="px-3 py-4 text-center text-xs text-slate-400">
+                                {isHe ? 'לא נמצאו תלמידים תואמים' : isAr ? 'لا يوجد طلاب مطابقون للبحث' : 'No matching students found'}
+                              </div>
+                            ) : (
+                              filteredStudentsForBooking.map((s: any, idx: number) => {
+                                const fullName = `${s.user?.firstName || ''} ${s.user?.lastName || ''}`.trim() || 'Student';
+                                const initials = `${s.user?.firstName?.[0] || ''}${s.user?.lastName?.[0] || ''}` || 'S';
+                                const credits = (s.sessionBalances || []).reduce(
+                                  (sum: number, sb: any) => sum + Number(sb.balance || 0),
+                                  0
+                                );
+                                const isHighlighted = idx === highlightedStudentIdx;
+                                return (
+                                  <button
+                                    key={s.id}
+                                    type="button"
+                                    onMouseEnter={() => setHighlightedStudentIdx(idx)}
+                                    onClick={() => {
+                                      setBookingStudentId(s.id);
+                                      setBookingStudentSearch('');
+                                      setIsStudentDropdownOpen(false);
+                                    }}
+                                    className={`w-full px-3 py-2 text-start flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                                      isHighlighted
+                                        ? 'bg-brand-teal-50 dark:bg-brand-teal-950/60'
+                                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-brand-teal-800 dark:text-brand-teal-300 text-[11px] font-black flex items-center justify-center shrink-0 uppercase">
+                                        {initials}
+                                      </div>
+                                      <div className="min-w-0">
+                                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                          {fullName}
+                                        </p>
+                                        {s.user?.email && (
+                                          <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                            {s.user.email}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+                                    {credits > 0 && (
+                                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold shrink-0">
+                                        {credits} {isHe ? 'שיעורים' : isAr ? 'حصة' : 'left'}
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Duration */}
