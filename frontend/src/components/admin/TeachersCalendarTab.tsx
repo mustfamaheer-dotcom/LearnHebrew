@@ -28,6 +28,7 @@ import {
   formatTo12Hour,
   formatSlotRange12Hour,
   calculateSlotEndTime,
+  zonedTimeToUtcIso,
   ISRAEL_TZ_LABEL,
 } from '../../lib/timeUtils';
 
@@ -84,6 +85,107 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
 
   // Modal state for viewing booked lesson details
   const [selectedLessonModal, setSelectedLessonModal] = useState<any | null>(null);
+
+  // Quick-booking state inside the 4-Week Slot Breakdown Modal
+  const [bookingStudentId, setBookingStudentId] = useState<string>('');
+  const [bookingStudentSearch, setBookingStudentSearch] = useState<string>('');
+  const [bookingType, setBookingType] = useState<'REGULAR' | 'ONE_TIME'>('REGULAR');
+  const [bookingDuration, setBookingDuration] = useState<25 | 40 | 55>(25);
+  const [bookingSingleDateStr, setBookingSingleDateStr] = useState<string>('');
+
+  // Reset booking selection whenever a new slot popover opens
+  React.useEffect(() => {
+    if (activePopover) {
+      const openWeeks = activePopover.targetDates.filter((w) => !w.isBooked);
+      setBookingType(openWeeks.length === 4 ? 'REGULAR' : 'ONE_TIME');
+      setBookingSingleDateStr(openWeeks[0]?.dateStr || '');
+      setBookingStudentSearch('');
+      setBookingStudentId('');
+    }
+  }, [activePopover]);
+
+  // Fetch students list for Admin quick-booking
+  const { data: studentsForBooking = [] } = useQuery({
+    queryKey: ['adminStudentsForCalendarBooking'],
+    queryFn: async () => {
+      const res = await api.get('/students');
+      return res.data?.students || res.data || [];
+    },
+    enabled: !isTeacherSelfView && Boolean(activePopover),
+    staleTime: 60 * 1000,
+  });
+
+  const filteredStudentsForBooking = useMemo(() => {
+    const q = bookingStudentSearch.trim().toLowerCase();
+    const list = Array.isArray(studentsForBooking) ? studentsForBooking : [];
+    if (!q) return list.slice(0, 50);
+    return list
+      .filter((s: any) => {
+        const name = `${s.user?.firstName || ''} ${s.user?.lastName || ''}`.toLowerCase();
+        const email = (s.user?.email || '').toLowerCase();
+        return name.includes(q) || email.includes(q);
+      })
+      .slice(0, 50);
+  }, [studentsForBooking, bookingStudentSearch]);
+
+  const confirmCalendarBookingMutation = useMutation({
+    mutationFn: async () => {
+      if (!activePopover || !activeTeacher?.id || !bookingStudentId) {
+        throw new Error('Please select a student first.');
+      }
+      if (bookingType === 'REGULAR') {
+        return api.post('/lessons/regular', {
+          teacherId: activeTeacher.id,
+          studentId: bookingStudentId,
+          durationMinutes: bookingDuration,
+          slots: [
+            {
+              dayOfWeek: activePopover.dayIndex,
+              startTime: activePopover.time,
+            },
+          ],
+        });
+      }
+      const targetDate = bookingSingleDateStr || activePopover.targetDates.find((w) => !w.isBooked)?.dateStr;
+      if (!targetDate) {
+        throw new Error('No available date selected.');
+      }
+      return api.post('/lessons', {
+        teacherId: activeTeacher.id,
+        studentId: bookingStudentId,
+        scheduledAt: zonedTimeToUtcIso(targetDate, activePopover.time),
+        durationMinutes: bookingDuration,
+        lessonType: 'ONE_TIME',
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['teacherCalendarData'] });
+      queryClient.invalidateQueries({ queryKey: ['lessons'] });
+      queryClient.invalidateQueries({ queryKey: ['adminStudentsForCalendarBooking'] });
+      toast.success(
+        bookingType === 'REGULAR'
+          ? isAr
+            ? 'تم تأكيد الحجز الأسبوعي المنتظم (4 أسابيع) بنجاح!'
+            : isHe
+            ? 'החוג השבועי הקבוע (4 שבועות) נקבע בהצלחה!'
+            : 'Regular 4-week booking confirmed successfully!'
+          : isAr
+          ? 'تم تأكيد حجز الدرس الفردي بنجاح!'
+          : isHe
+          ? 'השיעור הבודד נקבע בהצלחה!'
+          : 'Single lesson booking confirmed successfully!'
+      );
+      setActivePopover(null);
+    },
+    onError: (err: any) => {
+      const msg =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.message ||
+        (isAr ? 'فشل تأكيد الحجز' : isHe ? 'שגיאה בביצוע ההזמנה' : 'Failed to confirm booking');
+      toast.error(msg);
+    },
+  });
 
   // 2. Fetch All Teachers
   const { data: teachers = [], isLoading: isLoadingTeachers } = useQuery({
@@ -1187,6 +1289,165 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
                 ))}
               </div>
             </div>
+
+            {/* Admin Quick Confirm Booking Panel (when at least 1 week is open) */}
+            {!isTeacherSelfView && activePopover.targetDates.some((w) => !w.isBooked) && (
+              <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-brand-teal-50/70 via-white to-slate-50 dark:from-brand-teal-950/30 dark:via-slate-900 dark:to-slate-900 border-2 border-brand-teal-200/80 dark:border-brand-teal-800/70 shadow-sm space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-brand-teal-700 dark:text-brand-teal-400" />
+                      <span>
+                        {isHe ? 'אישור הזמנה ישירות ממשבצת זו' : isAr ? 'تأكيد الحجز مباشرة من هذا الموعد' : 'Confirm Booking'}
+                      </span>
+                    </h4>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      {isHe
+                        ? 'בחר תלמיד וסוג שיעור (קבוע ל-4 שבועות או בודד) ואשר.'
+                        : isAr
+                        ? 'اختر اسم الطالب ونوع الحجز (منتظم 4 أسابيع أو درس فردي) ثم اضغط تأكيد الحجز.'
+                        : 'Select a student, choose Regular (4 weeks) or Single Lesson, and confirm.'}
+                    </p>
+                  </div>
+
+                  {/* Booking Type Switcher */}
+                  <div className="inline-flex rounded-xl p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                    <button
+                      type="button"
+                      onClick={() => setBookingType('REGULAR')}
+                      disabled={activePopover.targetDates.filter((w) => !w.isBooked).length < 4}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                        bookingType === 'REGULAR'
+                          ? 'bg-[#062934] text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {isHe ? 'קבוע (4 שבועות)' : isAr ? 'منتظم (4 أسابيع)' : 'Regular (4 Wks)'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBookingType('ONE_TIME')}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ${
+                        bookingType === 'ONE_TIME'
+                          ? 'bg-[#062934] text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {isHe ? 'שיעור בודד' : isAr ? 'درس فردي' : 'Single Lesson'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Form Grid: Student Selector + Duration + (Optional Date for Single) */}
+                <div className={`grid grid-cols-1 ${bookingType === 'ONE_TIME' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-3`}>
+                  {/* Searchable Student Selector */}
+                  <div className="space-y-1.5 sm:col-span-1">
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      {isHe ? 'בחר תלמיד' : isAr ? 'اختر اسم الطالب' : 'Select Student'} *
+                    </label>
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={bookingStudentSearch}
+                        onChange={(e) => setBookingStudentSearch(e.target.value)}
+                        placeholder={isHe ? 'חפש לפי שם או אימייל...' : isAr ? 'ابحث بالاسم أو البريد...' : 'Search student...'}
+                        className="w-full ps-8 pe-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-teal-500/30"
+                      />
+                    </div>
+                    <select
+                      value={bookingStudentId}
+                      onChange={(e) => setBookingStudentId(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-teal-500/30"
+                    >
+                      <option value="">
+                        {isHe ? '— בחר תלמיד מהרשימה —' : isAr ? '— اختر الطالب من القائمة —' : '— Choose a student —'}
+                      </option>
+                      {filteredStudentsForBooking.map((s: any) => (
+                        <option key={s.id} value={s.id}>
+                          {`${s.user?.firstName || ''} ${s.user?.lastName || ''}`.trim() || 'Student'}
+                          {s.user?.email ? ` (${s.user.email})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Duration */}
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      {isHe ? 'אורך השיעור' : isAr ? 'مدة الحصة' : 'Duration'}
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+                      {([25, 40, 55] as const).map((dur) => (
+                        <button
+                          key={dur}
+                          type="button"
+                          onClick={() => setBookingDuration(dur)}
+                          className={`py-2.5 rounded-xl border text-xs font-black transition-all cursor-pointer ${
+                            bookingDuration === dur
+                              ? 'bg-brand-teal-800 text-white border-brand-teal-800 shadow-xs'
+                              : 'bg-white dark:bg-slate-850 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-brand-teal-400'
+                          }`}
+                        >
+                          {dur}m
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Single Lesson Date Picker (from open weeks) */}
+                  {bookingType === 'ONE_TIME' && (
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                        {isHe ? 'תאריך השיעור' : isAr ? 'اختر التاريخ المتاح' : 'Available Date'}
+                      </label>
+                      <select
+                        value={bookingSingleDateStr}
+                        onChange={(e) => setBookingSingleDateStr(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-teal-500/30"
+                      >
+                        {activePopover.targetDates
+                          .filter((w) => !w.isBooked)
+                          .map((w, i) => (
+                            <option key={w.dateStr} value={w.dateStr}>
+                              {w.formattedDate} ({w.dateStr})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                {/* Big Confirm Booking Button */}
+                <button
+                  type="button"
+                  disabled={!bookingStudentId || confirmCalendarBookingMutation.isPending}
+                  onClick={() => confirmCalendarBookingMutation.mutate()}
+                  className="w-full py-3 rounded-2xl bg-brand-olive-500 hover:bg-brand-olive-400 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 text-slate-950 font-black text-sm shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>
+                    {confirmCalendarBookingMutation.isPending
+                      ? isHe
+                        ? 'שומר הזמנה...'
+                        : isAr
+                        ? 'جارٍ تأكيد الحجز...'
+                        : 'Booking...'
+                      : bookingType === 'REGULAR'
+                      ? isHe
+                        ? `אשר הזמנה קבועה (4 שבועות • ${activePopover.dayLabel} ${activePopover.time})`
+                        : isAr
+                        ? `تأكيد الحجز المنتظم (4 أسابيع • ${activePopover.dayLabel} ${activePopover.time})`
+                        : `Confirm Booking — Regular (4 Weeks • ${activePopover.dayLabel} ${activePopover.time})`
+                      : isHe
+                      ? `אשר שיעור בודד (${bookingSingleDateStr} • ${activePopover.time})`
+                      : isAr
+                      ? `تأكيد حجز درس فردي (${bookingSingleDateStr} • ${activePopover.time})`
+                      : `Confirm Booking — Single Lesson (${bookingSingleDateStr} • ${activePopover.time})`}
+                  </span>
+                </button>
+              </div>
+            )}
 
             {/* Modal Bottom Actions */}
             <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
