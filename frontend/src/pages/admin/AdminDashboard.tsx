@@ -445,7 +445,7 @@ export const AdminDashboard: React.FC = () => {
     originalPrice: '' as string | number,
     onSale: false,
     isPopular: false,
-    currency: 'USD',
+    currency: 'ILS',
     validityDays: 30,
     sessionItems: [] as Array<{ sessionTypeId: string; quantity: number }>,
   });
@@ -2264,8 +2264,8 @@ export const AdminDashboard: React.FC = () => {
                                 </div>
                                 <span className="text-[10px] text-slate-400 mt-1 block">
                                   {language === 'he'
-                                    ? 'שימור אופטימלי, ללא עייפות קוגניטיבית, תעריף $25 לשיעור'
-                                    : 'Optimal retention, zero cognitive fatigue, $25 session rate'}
+                                    ? 'שימור אופטימלי, ללא עייפות קוגניטיבית, תעריף ₪25 לשיעור'
+                                    : 'Optimal retention, zero cognitive fatigue, ₪25 session rate'}
                                 </span>
                               </div>
 
@@ -3894,7 +3894,7 @@ export const AdminDashboard: React.FC = () => {
                                 price={pkg.price ?? pkg.priceUsd ?? 0}
                                 originalPrice={pkg.originalPrice}
                                 onSale={pkg.onSale}
-                                currency={pkg.currency || 'USD'}
+                                currency={pkg.currency || 'ILS'}
                                 size="md"
                               />
                             </div>
@@ -4110,9 +4110,9 @@ export const AdminDashboard: React.FC = () => {
                       <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700">
                         {[
                           { id: 'ALL', labelEn: 'All Durations', labelHe: 'כל האורכים' },
-                          { id: '25', labelEn: '25 Min ($25)', labelHe: '25 דק׳ ($25)' },
-                          { id: '40', labelEn: '40 Min ($40)', labelHe: '40 דק׳ ($40)' },
-                          { id: '55', labelEn: '55 Min ($55)', labelHe: '55 דק׳ ($55)' },
+                          { id: '25', labelEn: '25 Min (₪25)', labelHe: '25 דק׳ (₪25)' },
+                          { id: '40', labelEn: '40 Min (₪40)', labelHe: '40 דק׳ (₪40)' },
+                          { id: '55', labelEn: '55 Min (₪55)', labelHe: '55 דק׳ (₪55)' },
                         ].map((df) => (
                           <button
                             key={df.id}

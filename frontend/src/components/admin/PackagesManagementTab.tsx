@@ -36,7 +36,7 @@ export const PackagesManagementTab: React.FC = () => {
     },
   });
 
-  const platformCurrency = currencyData?.currency || 'USD';
+  const platformCurrency = currencyData?.currency || 'ILS';
 
   const updateCurrencyMutation = useMutation({
     mutationFn: async (curr: 'USD' | 'ILS') => {
