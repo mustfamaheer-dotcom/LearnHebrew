@@ -199,78 +199,53 @@ export const LegalPage: React.FC<LegalPageProps> = ({ defaultSection = 'terms' }
 
       {/* MAIN EDITORIAL DOCUMENT LAYOUT */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Sticky Table of Contents */}
-          <aside className="print:hidden hidden lg:block lg:col-span-3 sticky top-24">
-            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-2xs">
-              <h2 className="text-[11px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
-                {loc('محتويات الصفحة', 'בעמוד זה', 'On this page')}
-              </h2>
-              <nav className="space-y-1">
-                {doc.sections.map((sec, idx) => (
-                  <a
-                    key={sec.id}
-                    href={`#${sec.id}`}
-                    className="flex items-start gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-teal-800 dark:hover:text-brand-teal-300 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/60 px-2 -mx-2 transition-colors leading-snug"
-                  >
-                    <span className="font-mono text-[11px] font-bold text-brand-teal-700 dark:text-brand-teal-400 shrink-0 mt-0.5">
-                      {String(idx + 1).padStart(2, '0')}
-                    </span>
-                    <span>{stripNumberPrefix(sec.heading)}</span>
-                  </a>
-                ))}
-              </nav>
-            </div>
-          </aside>
-
-          {/* Right Unified Document Sheet */}
-          <div className="lg:col-span-9 space-y-6">
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs divide-y divide-slate-100 dark:divide-slate-800/80 overflow-hidden">
-              {doc.sections.map((sec, idx) => (
-                <article
-                  key={sec.id}
-                  id={sec.id}
-                  className="scroll-mt-24 p-6 sm:p-8 transition-colors hover:bg-slate-50/40 dark:hover:bg-slate-800/20"
-                >
-                  <div className="flex items-start gap-4">
-                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-brand-teal-50 dark:bg-brand-teal-950/70 border border-brand-teal-200/70 dark:border-brand-teal-800/70 text-brand-teal-800 dark:text-brand-teal-300 font-mono font-black text-xs shrink-0 mt-0.5">
-                      {String(idx + 1).padStart(2, '0')}
-                    </span>
-                    <div className="min-w-0 flex-1 space-y-2 text-start">
-                      <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-snug">
-                        {stripNumberPrefix(sec.heading)}
-                      </h2>
-                      <p className="text-sm text-slate-600 dark:text-slate-300 leading-[1.8] whitespace-pre-line max-w-3xl">
-                        {sec.body}
-                      </p>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-
-            {/* Clean Bottom CTA Strip */}
-            <div className="print:hidden rounded-2xl bg-gradient-to-r from-[#062934] via-brand-teal-950 to-[#0c4a60] text-white p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md border border-brand-teal-800/40">
-              <div className="space-y-1 text-start">
-                <h3 className="text-base sm:text-lg font-black">
-                  {loc('جاهز لبدء رحلتك التعليمية؟', 'מוכנים להתחיל ללמוד?', 'Ready to start learning?')}
-                </h3>
-                <p className="text-xs sm:text-sm text-brand-teal-100/90">
-                  {loc(
-                    'ابدأ باختبار تحديد المستوى ومن هناك نختار لك المعلم المناسب.',
-                    'התחילו במבחן מיקום ומשם נתאים לכם מורה ותוכנית אישית.',
-                    'Take a quick placement test and we’ll match you with the right teacher.'
-                  )}
-                </p>
-              </div>
-              <Link
-                to="/placement-test"
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-brand-olive-500 hover:bg-brand-olive-400 text-slate-950 font-black text-xs sm:text-sm shadow-sm transition-all shrink-0"
+        <div className="space-y-6">
+          {/* Unified Document Sheet */}
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs divide-y divide-slate-100 dark:divide-slate-800/80 overflow-hidden">
+            {doc.sections.map((sec, idx) => (
+              <article
+                key={sec.id}
+                id={sec.id}
+                className="scroll-mt-24 p-6 sm:p-8 transition-colors hover:bg-slate-50/40 dark:hover:bg-slate-800/20"
               >
-                <span>{loc('اختبار تحديد المستوى', 'מבחן מיקום', 'Placement Test')}</span>
-                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
-              </Link>
+                <div className="flex items-start gap-4">
+                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-brand-teal-50 dark:bg-brand-teal-950/70 border border-brand-teal-200/70 dark:border-brand-teal-800/70 text-brand-teal-800 dark:text-brand-teal-300 font-mono font-black text-xs shrink-0 mt-0.5">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <div className="min-w-0 flex-1 space-y-2 text-start">
+                    <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-snug">
+                      {stripNumberPrefix(sec.heading)}
+                    </h2>
+                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-[1.8] whitespace-pre-line max-w-4xl">
+                      {sec.body}
+                    </p>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {/* Clean Bottom CTA Strip */}
+          <div className="print:hidden rounded-2xl bg-gradient-to-r from-[#062934] via-brand-teal-950 to-[#0c4a60] text-white p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md border border-brand-teal-800/40">
+            <div className="space-y-1 text-start">
+              <h3 className="text-base sm:text-lg font-black">
+                {loc('جاهز لبدء رحلتك التعليمية؟', 'מוכנים להתחיל ללמוד?', 'Ready to start learning?')}
+              </h3>
+              <p className="text-xs sm:text-sm text-brand-teal-100/90">
+                {loc(
+                  'ابدأ باختبار تحديد المستوى ومن هناك نختار لك المعلم المناسب.',
+                  'התחילו במבחן מיקום ומשם נתאים לכם מורה ותוכנית אישית.',
+                  'Take a quick placement test and we’ll match you with the right teacher.'
+                )}
+              </p>
             </div>
+            <Link
+              to="/placement-test"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-brand-olive-500 hover:bg-brand-olive-400 text-slate-950 font-black text-xs sm:text-sm shadow-sm transition-all shrink-0"
+            >
+              <span>{loc('اختبار تحديد المستوى', 'מבחן מיקום', 'Placement Test')}</span>
+              <ArrowRight className="w-4 h-4 rtl:rotate-180" />
+            </Link>
           </div>
         </div>
       </section>
