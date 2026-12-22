@@ -200,27 +200,25 @@ export const LegalPage: React.FC<LegalPageProps> = ({ defaultSection = 'terms' }
       {/* MAIN EDITORIAL DOCUMENT LAYOUT */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         <div className="space-y-6">
-          {/* Unified Document Sheet */}
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs divide-y divide-slate-100 dark:divide-slate-800/80 overflow-hidden">
+          {/* 3-Column Policy Cards Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 items-stretch">
             {doc.sections.map((sec, idx) => (
               <article
                 key={sec.id}
                 id={sec.id}
-                className="scroll-mt-24 p-6 sm:p-8 transition-colors hover:bg-slate-50/40 dark:hover:bg-slate-800/20"
+                className="scroll-mt-24 h-full p-6 sm:p-7 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs hover:shadow-md hover:border-brand-teal-300 dark:hover:border-brand-teal-700 transition-all duration-200 flex flex-col gap-3.5 text-start"
               >
-                <div className="flex items-start gap-4">
-                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-brand-teal-50 dark:bg-brand-teal-950/70 border border-brand-teal-200/70 dark:border-brand-teal-800/70 text-brand-teal-800 dark:text-brand-teal-300 font-mono font-black text-xs shrink-0 mt-0.5">
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-brand-teal-50 dark:bg-brand-teal-950/70 border border-brand-teal-200/70 dark:border-brand-teal-800/70 text-brand-teal-800 dark:text-brand-teal-300 font-mono font-black text-xs shrink-0">
                     {String(idx + 1).padStart(2, '0')}
                   </span>
-                  <div className="min-w-0 flex-1 space-y-2 text-start">
-                    <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-snug">
-                      {stripNumberPrefix(sec.heading)}
-                    </h2>
-                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-[1.8] whitespace-pre-line max-w-4xl">
-                      {sec.body}
-                    </p>
-                  </div>
+                  <h2 className="text-base font-black text-slate-900 dark:text-white leading-snug">
+                    {stripNumberPrefix(sec.heading)}
+                  </h2>
                 </div>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line flex-1">
+                  {sec.body}
+                </p>
               </article>
             ))}
           </div>
