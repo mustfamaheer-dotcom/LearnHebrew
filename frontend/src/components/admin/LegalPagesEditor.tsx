@@ -195,7 +195,7 @@ export const LegalPagesEditor: React.FC<LegalPagesEditorProps> = ({ uiLanguage }
       </div>
 
       {/* Global Controls */}
-      <div className="grid sm:grid-cols-2 gap-4">
+      <div>
         <label className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 cursor-pointer">
           <div>
             <span className="block text-xs font-bold text-slate-800 dark:text-white">
@@ -212,20 +212,6 @@ export const LegalPagesEditor: React.FC<LegalPagesEditorProps> = ({ uiLanguage }
             className="w-4 h-4 accent-brand-teal-700"
           />
         </label>
-
-        <div>
-          <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
-            {loc('بريد التواصل القانوني / الدعم', 'אימייל תמיכה ומדיניות', 'Support / Contact Email')}
-          </label>
-          <input
-            type="email"
-            dir="ltr"
-            value={form.contactEmail || ''}
-            onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
-            placeholder="support@engrew.com"
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs"
-          />
-        </div>
       </div>
 
       {/* Policy Selector + Language Switcher */}

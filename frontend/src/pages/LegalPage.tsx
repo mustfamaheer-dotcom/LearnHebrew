@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Printer,
-  Mail,
   Clock,
   Globe2,
   CheckCircle2,
@@ -343,18 +342,9 @@ export const LegalPage: React.FC<LegalPageProps> = ({ defaultSection = 'terms' }
             </div>
 
             <div className="flex flex-wrap items-center gap-3 shrink-0">
-              {config.contactEmail && (
-                <a
-                  href={`mailto:${config.contactEmail}`}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-brand-olive-500 hover:bg-brand-olive-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition-all hover:scale-[1.02]"
-                >
-                  <Mail className="w-4 h-4" />
-                  <span dir="ltr">{config.contactEmail}</span>
-                </a>
-              )}
               <Link
                 to="/placement-test"
-                className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs sm:text-sm transition-colors"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-brand-olive-500 hover:bg-brand-olive-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition-all hover:scale-[1.02]"
               >
                 <span>{loc('اختبار تحديد المستوى', 'מבחן מיקום', 'Placement Test')}</span>
                 <ArrowRight className="w-4 h-4 rtl:rotate-180" />
@@ -367,7 +357,6 @@ export const LegalPage: React.FC<LegalPageProps> = ({ defaultSection = 'terms' }
       {/* MATCHING PROFESSIONAL FOOTER */}
       <SiteFooter
         showLegalLinks={config.enabled !== false}
-        contactEmail={config.contactEmail}
         activeLegalPolicy={activePolicy}
       />
     </div>

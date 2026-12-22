@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Globe2, Mail, ShieldCheck } from 'lucide-react';
+import { Globe2, ShieldCheck } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { LanguagePref } from '../../types';
 import { formatWhatsAppUrl } from '../../utils/whatsapp';
@@ -24,7 +24,6 @@ export interface FooterSocials {
 interface SiteFooterProps {
   socials?: FooterSocials;
   showLegalLinks?: boolean;
-  contactEmail?: string;
   activeLegalPolicy?: LegalPolicyKey;
 }
 
@@ -39,7 +38,6 @@ const formatSocialUrl = (url?: string) => {
 export const SiteFooter: React.FC<SiteFooterProps> = ({
   socials,
   showLegalLinks = true,
-  contactEmail,
   activeLegalPolicy,
 }) => {
   const language = useAuthStore((s) => s.language) as LanguagePref;
@@ -232,17 +230,6 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
                   {loc('تسجيل الدخول', 'התחברות', 'Sign In')}
                 </Link>
               </li>
-              {contactEmail && (
-                <li>
-                  <a
-                    href={`mailto:${contactEmail}`}
-                    className="inline-flex items-center gap-1.5 hover:text-brand-teal-700 dark:hover:text-brand-teal-300 transition-colors"
-                  >
-                    <Mail className="w-3.5 h-3.5 shrink-0 text-brand-teal-600 dark:text-brand-teal-400" />
-                    <span dir="ltr" className="truncate">{contactEmail}</span>
-                  </a>
-                </li>
-              )}
               {socials && hasSocialLink(socials.whatsapp) && (
                 <li>
                   <a

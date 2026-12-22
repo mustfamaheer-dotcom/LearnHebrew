@@ -2372,7 +2372,6 @@ export const LandingPage: React.FC = () => {
       <SiteFooter
         socials={socials}
         showLegalLinks={legalPagesConfig?.enabled !== false}
-        contactEmail={legalPagesConfig?.contactEmail || 'support@engrew.com'}
       />
     </div>
   );
