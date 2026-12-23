@@ -1,6 +1,15 @@
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
+
+  # Block unsafe HTTP methods
+  RewriteCond %{REQUEST_METHOD} ^(TRACE|TRACK) [NC]
+  RewriteRule .* - [F,L]
+
+  # Immediately block known HTTP flood, load-testing, and scanner User-Agents
+  RewriteCond %{HTTP_USER_AGENT} (h2load|nghttp2|wrk|ApacheBench|siege|vegeta|locust|bombardier|gobuster|ffuf|nikto|sqlmap|masscan|zgrab|nuclei) [NC]
+  RewriteRule .* - [F,L]
+
   RewriteRule ^index\.html$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
@@ -53,6 +62,11 @@
 </IfModule>
 
 <IfModule mod_headers.c>
+  # Baseline security hardening headers
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
   # Ensure proxies/CDNs store compressed and uncompressed variants separately
   <FilesMatch "\.(js|mjs|css|html|json|svg|xml|txt)$">
     Header append Vary Accept-Encoding

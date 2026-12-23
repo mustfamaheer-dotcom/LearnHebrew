@@ -35,13 +35,19 @@ import shortsRouter from './modules/shorts/shorts.router';
 import freeTrialsRouter from './modules/free-trials/free-trials.router';
 
 import { errorHandler } from './middleware/errorHandler';
-import { apiLimiter } from './middleware/rateLimiter';
+import { antiFloodGuard, burstLimiter, apiLimiter } from './middleware/rateLimiter';
 import { requestLogger } from './middleware/requestLogger';
 
 export const app = express();
 
+// Trust the first reverse proxy (Vercel / Cloudflare) so req.ip and rate limiters see real client IPs
+app.set('trust proxy', 1);
+
 // Disable X-Powered-By header to obscure underlying technology stack
 app.disable('x-powered-by');
+
+// Reject automated HTTP flood / stress-test tools before heavy middleware or DB access
+app.use(antiFloodGuard);
 
 const isProd = process.env.NODE_ENV === 'production';
 
@@ -127,6 +133,10 @@ app.use(
   })
 );
 
+// Global short-window burst protection across ALL routes (/, /health, /api/*, 404s)
+app.use(burstLimiter);
+
+// Sustained window protection on all API routes
 app.use('/api/', apiLimiter);
 
 // Payload size limiting to prevent JSON buffer exhaustion DoS
