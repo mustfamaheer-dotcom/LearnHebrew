@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/errors/app_failure.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/theme/engrew_colors.dart';
 import '../../../../core/theme/liquid_glass.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/glass/engrew_ambient_backdrop.dart';
@@ -36,6 +38,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
   }
 
   Future<void> _saveProfile() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _saving = true);
     try {
       await ref
@@ -137,6 +140,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final authState = ref.watch(authControllerProvider);
     final apiOrigin = ref.watch(appEnvironmentProvider).apiOrigin;
     final activeLocale = ref.watch(localeProvider);
@@ -174,7 +178,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
               // Avatar Hero Glass Card
               LiquidGlassSurface(
                 forceGlass: true,
-                borderRadius: 26,
+                borderRadius: 28,
                 padding: const EdgeInsets.all(EngrewSpacing.xl),
                 child: Column(
                   children: [
@@ -183,24 +187,54 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
                       decoration: const BoxDecoration(
                         shape: BoxShape.circle,
                         gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
                           colors: [Color(0xFFF6DE96), Color(0xFFD4AF37)],
                         ),
                       ),
                       child: EngrewAdaptiveImage(
                         src: user.avatarUrl,
-                        size: 80,
+                        size: 84,
                         apiOrigin: apiOrigin,
                         fallbackName: user.firstName,
                       ),
                     ),
+                    const SizedBox(height: EngrewSpacing.md),
+                    Text(
+                      user.fullName,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      user.email,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.65)
+                            : EngrewColors.slate600,
+                      ),
+                    ),
                     const SizedBox(height: EngrewSpacing.sm),
-                    Text(user.fullName, style: theme.textTheme.titleLarge),
-                    Text(user.email, style: theme.textTheme.bodyMedium),
-                    const SizedBox(height: EngrewSpacing.xs),
-                    Chip(
-                      label: Text(user.role.apiValue),
-                      side: BorderSide(
-                        color: const Color(0xFFD4AF37).withValues(alpha: 0.5),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(EngrewRadii.pill),
+                        color: const Color(0xFFD4AF37).withValues(alpha: 0.16),
+                        border: Border.all(
+                          color: const Color(0xFFD4AF37).withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Text(
+                        user.role.apiValue,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: const Color(0xFFF6DE96),
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                        ),
                       ),
                     ),
                   ],
@@ -208,7 +242,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
               ),
               const SizedBox(height: EngrewSpacing.md),
 
-              // Name Form Glass Card
+              // Personal Info Form Glass Card
               LiquidGlassSurface(
                 forceGlass: true,
                 borderRadius: 24,
@@ -216,22 +250,36 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    TextField(
-                      controller: _firstNameCtrl,
-                      decoration: InputDecoration(
-                        labelText: l10n.firstNameLabel,
+                    Text(
+                      'Personal Information',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: EngrewSpacing.md),
-                    TextField(
-                      controller: _lastNameCtrl,
-                      decoration: InputDecoration(
-                        labelText: l10n.lastNameLabel,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _ProfileField(
+                            controller: _firstNameCtrl,
+                            label: l10n.firstNameLabel,
+                            icon: Icons.badge_outlined,
+                          ),
+                        ),
+                        const SizedBox(width: EngrewSpacing.sm),
+                        Expanded(
+                          child: _ProfileField(
+                            controller: _lastNameCtrl,
+                            label: l10n.lastNameLabel,
+                            icon: Icons.person_outline_rounded,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: EngrewSpacing.lg),
                     EngrewButton(
                       label: l10n.save,
+                      icon: Icons.check_rounded,
                       isLoading: _saving,
                       onPressed: _saveProfile,
                     ),
@@ -240,7 +288,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
               ),
               const SizedBox(height: EngrewSpacing.md),
 
-              // Language & Theme Glass Card
+              // Segmented Language & Appearance Glass Card
               LiquidGlassSurface(
                 forceGlass: true,
                 borderRadius: 24,
@@ -248,104 +296,115 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(l10n.languageLabel, style: theme.textTheme.labelLarge),
-                    const SizedBox(height: EngrewSpacing.sm),
-                    Wrap(
-                      spacing: EngrewSpacing.sm,
+                    Row(
                       children: [
-                        ChoiceChip(
-                          label: const Text('English'),
-                          selected: activeLocale.languageCode == 'en',
-                          onSelected: (_) => ref
-                              .read(authControllerProvider.notifier)
-                              .updateProfile(languagePref: 'en'),
+                        Icon(
+                          Icons.language_rounded,
+                          size: 18,
+                          color: isDark
+                              ? EngrewColors.teal300
+                              : EngrewColors.teal700,
                         ),
-                        ChoiceChip(
-                          label: const Text('עברית'),
-                          selected: activeLocale.languageCode == 'he',
-                          onSelected: (_) => ref
-                              .read(authControllerProvider.notifier)
-                              .updateProfile(languagePref: 'he'),
-                        ),
-                        ChoiceChip(
-                          label: const Text('العربية'),
-                          selected: activeLocale.languageCode == 'ar',
-                          onSelected: (_) => ref
-                              .read(authControllerProvider.notifier)
-                              .updateProfile(languagePref: 'ar'),
+                        const SizedBox(width: 8),
+                        Text(
+                          l10n.languageLabel,
+                          style: theme.textTheme.labelLarge,
                         ),
                       ],
                     ),
-                    const SizedBox(height: EngrewSpacing.lg),
-                    Text(l10n.themeLabel, style: theme.textTheme.labelLarge),
                     const SizedBox(height: EngrewSpacing.sm),
-                    Wrap(
-                      spacing: EngrewSpacing.sm,
+                    _GlassSegmentedRow<String>(
+                      selected: activeLocale.languageCode,
+                      options: const [
+                        (value: 'en', label: 'English'),
+                        (value: 'he', label: 'עברית'),
+                        (value: 'ar', label: 'العربية'),
+                      ],
+                      onChanged: (code) {
+                        HapticFeedback.selectionClick();
+                        ref
+                            .read(authControllerProvider.notifier)
+                            .updateProfile(languagePref: code);
+                      },
+                    ),
+                    const SizedBox(height: EngrewSpacing.lg),
+                    Row(
                       children: [
-                        ChoiceChip(
-                          label: Text(l10n.themeSystem),
-                          selected: activeThemeMode == ThemeMode.system,
-                          onSelected: (_) => ref
-                              .read(themeModeProvider.notifier)
-                              .setThemeMode(ThemeMode.system),
+                        Icon(
+                          Icons.brightness_6_rounded,
+                          size: 18,
+                          color: const Color(0xFFF6DE96),
                         ),
-                        ChoiceChip(
-                          label: Text(l10n.themeLight),
-                          selected: activeThemeMode == ThemeMode.light,
-                          onSelected: (_) => ref
-                              .read(themeModeProvider.notifier)
-                              .setThemeMode(ThemeMode.light),
-                        ),
-                        ChoiceChip(
-                          label: Text(l10n.themeDark),
-                          selected: activeThemeMode == ThemeMode.dark,
-                          onSelected: (_) => ref
-                              .read(themeModeProvider.notifier)
-                              .setThemeMode(ThemeMode.dark),
+                        const SizedBox(width: 8),
+                        Text(
+                          l10n.themeLabel,
+                          style: theme.textTheme.labelLarge,
                         ),
                       ],
+                    ),
+                    const SizedBox(height: EngrewSpacing.sm),
+                    _GlassSegmentedRow<ThemeMode>(
+                      selected: activeThemeMode,
+                      options: [
+                        (value: ThemeMode.system, label: l10n.themeSystem),
+                        (value: ThemeMode.light, label: l10n.themeLight),
+                        (value: ThemeMode.dark, label: l10n.themeDark),
+                      ],
+                      onChanged: (mode) {
+                        HapticFeedback.selectionClick();
+                        ref.read(themeModeProvider.notifier).setThemeMode(mode);
+                      },
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: EngrewSpacing.md),
 
-              // Security Actions Glass Card
+              // Account & Security Actions Glass Card
               LiquidGlassSurface(
                 forceGlass: true,
                 borderRadius: 24,
-                padding: const EdgeInsets.all(EngrewSpacing.md),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: EngrewSpacing.sm,
+                  vertical: EngrewSpacing.xs,
+                ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ListTile(
-                      leading: const Icon(Icons.lock_reset_rounded),
-                      title: Text(l10n.changePassword),
-                      trailing: const Icon(Icons.chevron_right_rounded),
+                    _SettingsActionTile(
+                      icon: Icons.lock_reset_rounded,
+                      iconColor: const Color(0xFFF6DE96),
+                      title: l10n.changePassword,
+                      subtitle: 'Update your account password',
                       onTap: () => context.push(AppRoutes.forceChangePassword),
                     ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: Icon(
-                        Icons.logout_rounded,
-                        color: theme.colorScheme.error,
-                      ),
-                      title: Text(
-                        l10n.signOut,
-                        style: TextStyle(color: theme.colorScheme.error),
-                      ),
+                    Divider(
+                      height: 1,
+                      indent: 60,
+                      endIndent: 16,
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : EngrewColors.slate200,
+                    ),
+                    _SettingsActionTile(
+                      icon: Icons.logout_rounded,
+                      iconColor: theme.colorScheme.error,
+                      title: l10n.signOut,
+                      titleColor: theme.colorScheme.error,
                       onTap: _confirmSignOut,
                     ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: Icon(
-                        Icons.delete_forever_outlined,
-                        color: theme.colorScheme.error,
-                      ),
-                      title: Text(
-                        'Delete Account',
-                        style: TextStyle(color: theme.colorScheme.error),
-                      ),
+                    Divider(
+                      height: 1,
+                      indent: 60,
+                      endIndent: 16,
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : EngrewColors.slate200,
+                    ),
+                    _SettingsActionTile(
+                      icon: Icons.delete_forever_outlined,
+                      iconColor: theme.colorScheme.error,
+                      title: 'Delete Account',
+                      titleColor: theme.colorScheme.error,
                       onTap: _confirmDeleteAccount,
                     ),
                   ],
@@ -355,6 +414,196 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ProfileField extends StatelessWidget {
+  const _ProfileField({
+    required this.controller,
+    required this.label,
+    required this.icon,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return TextField(
+      controller: controller,
+      onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+      decoration: InputDecoration(
+        labelText: label,
+        filled: true,
+        fillColor: isDark
+            ? Colors.white.withValues(alpha: 0.06)
+            : Colors.white.withValues(alpha: 0.72),
+        prefixIcon: Icon(icon, size: 18),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.14)
+                : EngrewColors.slate200,
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.14)
+                : EngrewColors.slate200,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFD4AF37), width: 1.3),
+        ),
+      ),
+    );
+  }
+}
+
+class _GlassSegmentedRow<T> extends StatelessWidget {
+  const _GlassSegmentedRow({
+    required this.selected,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final T selected;
+  final List<({T value, String label})> options;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(EngrewRadii.pill),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.07)
+            : EngrewColors.teal900.withValues(alpha: 0.06),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.12)
+              : Colors.white.withValues(alpha: 0.8),
+        ),
+      ),
+      child: Row(
+        children: [
+          for (final opt in options)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(opt.value),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(EngrewRadii.pill),
+                    color: opt.value == selected
+                        ? EngrewColors.olive500
+                        : Colors.transparent,
+                    boxShadow: opt.value == selected
+                        ? [
+                            BoxShadow(
+                              color: EngrewColors.olive500.withValues(
+                                alpha: 0.35,
+                              ),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Text(
+                    opt.label,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      fontWeight: opt.value == selected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: opt.value == selected
+                          ? Colors.white
+                          : (isDark
+                                ? Colors.white.withValues(alpha: 0.78)
+                                : EngrewColors.slate600),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsActionTile extends StatelessWidget {
+  const _SettingsActionTile({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    this.subtitle,
+    this.titleColor,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String? subtitle;
+  final Color? titleColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: EngrewSpacing.sm,
+        vertical: 2,
+      ),
+      leading: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          color: iconColor.withValues(alpha: isDark ? 0.18 : 0.12),
+        ),
+        child: Icon(icon, size: 20, color: iconColor),
+      ),
+      title: Text(
+        title,
+        style: Theme.of(context).textTheme.bodyLarge
+            ?.copyWith(color: titleColor, fontWeight: FontWeight.w600),
+      ),
+      subtitle: subtitle != null
+          ? Text(
+              subtitle!,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.55)
+                    : EngrewColors.slate400,
+              ),
+            )
+          : null,
+      trailing: Icon(
+        Icons.chevron_right_rounded,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.4)
+            : EngrewColors.slate400,
+      ),
+      onTap: onTap,
     );
   }
 }
