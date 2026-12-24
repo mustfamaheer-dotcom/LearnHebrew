@@ -80,27 +80,106 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
   }
 
   Future<void> _confirmDeleteAccount() async {
+    const requiredPhrase = 'i need to delete my account';
     final pwCtrl = TextEditingController();
+    final phraseCtrl = TextEditingController();
     final l10n = AppLocalizations.of(context);
+    bool hidePassword = true;
+    String? inlineError;
+
     final password = await showEngrewGlassDialog<String>(
       context: context,
-      title: 'Delete Account',
-      message: 'Enter your password to permanently deactivate your account and revoke all sessions.',
-      icon: Icons.delete_forever_rounded,
+      title: 'Delete My Account',
+      message: 'This action is permanent and will deactivate your account, revoke all active sessions, and remove your access.',
+      icon: Icons.warning_amber_rounded,
       isDestructive: true,
       cancelLabel: l10n.cancel,
       confirmLabel: 'Delete',
-      content: TextField(
-        controller: pwCtrl,
-        obscureText: true,
-        decoration: InputDecoration(
-          labelText: l10n.passwordLabel,
-          prefixIcon: const Icon(Icons.lock_outline_rounded, size: 18),
-        ),
+      content: StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final phraseMatches =
+              phraseCtrl.text.trim().toLowerCase() == requiredPhrase;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: pwCtrl,
+                obscureText: hidePassword,
+                onChanged: (_) => setModalState(() => inlineError = null),
+                decoration: InputDecoration(
+                  labelText: l10n.passwordLabel,
+                  prefixIcon: const Icon(Icons.lock_outline_rounded, size: 18),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      hidePassword
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      size: 18,
+                    ),
+                    onPressed: () =>
+                        setModalState(() => hidePassword = !hidePassword),
+                  ),
+                ),
+              ),
+              const SizedBox(height: EngrewSpacing.md),
+              Text(
+                'Type "$requiredPhrase" to confirm:',
+                style: Theme.of(ctx).textTheme.labelSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                controller: phraseCtrl,
+                autocorrect: false,
+                enableSuggestions: false,
+                onChanged: (_) => setModalState(() => inlineError = null),
+                decoration: InputDecoration(
+                  hintText: requiredPhrase,
+                  prefixIcon: Icon(
+                    phraseMatches
+                        ? Icons.check_circle_rounded
+                        : Icons.edit_outlined,
+                    size: 18,
+                    color: phraseMatches ? EngrewColors.liveLight : null,
+                  ),
+                ),
+              ),
+              if (inlineError != null) ...[
+                const SizedBox(height: EngrewSpacing.sm),
+                Text(
+                  inlineError!,
+                  style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
+                    color: const Color(0xFFEF4444),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
       ),
-      onConfirm: (ctx) => Navigator.of(ctx).pop(pwCtrl.text),
+      onConfirm: (ctx) {
+        final pw = pwCtrl.text.trim();
+        final phrase = phraseCtrl.text.trim().toLowerCase();
+        if (pw.isEmpty || phrase != requiredPhrase) {
+          HapticFeedback.heavyImpact();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                pw.isEmpty
+                    ? 'Please enter your account password.'
+                    : 'Please type "$requiredPhrase" exactly.',
+              ),
+            ),
+          );
+          return;
+        }
+        Navigator.of(ctx).pop(pw);
+      },
     );
     pwCtrl.dispose();
+    phraseCtrl.dispose();
     if (password == null || password.isEmpty || !mounted) return;
     try {
       await ref
