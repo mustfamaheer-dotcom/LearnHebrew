@@ -162,7 +162,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     final authState = ref.watch(authControllerProvider);
     final activeLocale = ref.watch(localeProvider);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 80;
     final sessionExpired =
         authState is AuthUnauthenticated && authState.sessionExpired;
     final isLocked = _lockoutSecondsRemaining > 0;
@@ -171,53 +170,53 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     final secondaryText = isDark
         ? const Color(0xFFB7CCD4)
         : const Color(0xFF334155);
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Scaffold(
       backgroundColor: bgBase,
-      resizeToAvoidBottomInset: true,
-      body: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: () => FocusScope.of(context).unfocus(),
-        child: Stack(
-          children: [
-            // Layered animated Teal & Gold wave background
-            Positioned.fill(
-              child: AnimatedBuilder(
-                animation: _ambientCtrl,
-                builder: (_, _) => CustomPaint(
-                  painter: _LoginWavePainter(
-                    isDark: isDark,
-                    phase: reduceMotion ? 0 : _ambientCtrl.value,
-                  ),
+      resizeToAvoidBottomInset: false,
+      body: Stack(
+        children: [
+          // Layered animated Teal & Gold wave background
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: _ambientCtrl,
+              builder: (_, _) => CustomPaint(
+                painter: _LoginWavePainter(
+                  isDark: isDark,
+                  phase: reduceMotion ? 0 : _ambientCtrl.value,
                 ),
               ),
             ),
+          ),
 
-            // Bottom decorative Graduation Cap & Books (hidden smoothly when keyboard is open)
-            if (!keyboardVisible)
-              PositionedDirectional(
-                end: 16,
-                bottom: 8,
-                child: IgnorePointer(
-                  child: FadeTransition(
-                    opacity: _fade(0.45, 1.0),
-                    child: const SizedBox(
-                      width: 132,
-                      height: 82,
-                      child: CustomPaint(painter: _GradCapBooksPainter()),
-                    ),
-                  ),
+          // Bottom decorative Graduation Cap & Books
+          PositionedDirectional(
+            end: 16,
+            bottom: 8,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: bottomInset > 40 ? 0.0 : 1.0,
+                duration: const Duration(milliseconds: 180),
+                child: const SizedBox(
+                  width: 132,
+                  height: 82,
+                  child: CustomPaint(painter: _GradCapBooksPainter()),
                 ),
               ),
+            ),
+          ),
 
-            // Non-scrollable adaptive single-screen content
-            SafeArea(
+          // Non-scrollable adaptive single-screen content
+          SafeArea(
+            child: AnimatedPadding(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              padding: EdgeInsets.only(bottom: bottomInset > 0 ? 12 : 0),
               child: LayoutBuilder(
                 builder: (context, box) {
                   final compact = box.maxHeight < 680;
-                  final logoH = keyboardVisible
-                      ? 58.0
-                      : (compact ? 92.0 : 124.0);
+                  final logoH = compact ? 92.0 : 124.0;
                   final titleSize = compact ? 30.0 : 35.0;
 
                   return Padding(
@@ -309,86 +308,83 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               ),
                             ),
 
-                            if (!keyboardVisible) ...[
-                              const Spacer(flex: 2),
-                              // "Welcome Back" Hero Typography
-                              FadeTransition(
-                                opacity: _fade(0.16, 0.60),
-                                child: SlideTransition(
-                                  position: _slide(0.16, 0.60),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        l10n.welcomeWord,
+                            const Spacer(flex: 2),
+                            // "Welcome Back" Hero Typography
+                            FadeTransition(
+                              opacity: _fade(0.16, 0.60),
+                              child: SlideTransition(
+                                position: _slide(0.16, 0.60),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      l10n.welcomeWord,
+                                      style: theme.textTheme.displaySmall
+                                          ?.copyWith(
+                                            fontSize: titleSize,
+                                            height: 1.02,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white,
+                                            shadows: const [
+                                              Shadow(
+                                                color: Color(0x5500161F),
+                                                blurRadius: 12,
+                                                offset: Offset(0, 4),
+                                              ),
+                                            ],
+                                          ),
+                                    ),
+                                    ShaderMask(
+                                      shaderCallback: (bounds) =>
+                                          const LinearGradient(
+                                            colors: [
+                                              _goldLight,
+                                              _goldMid,
+                                              _goldLight,
+                                            ],
+                                          ).createShader(bounds),
+                                      child: Text(
+                                        l10n.backWord,
                                         style: theme.textTheme.displaySmall
                                             ?.copyWith(
-                                              fontSize: titleSize,
-                                              height: 1.02,
+                                              fontSize: titleSize + 2,
+                                              height: 1.06,
                                               fontWeight: FontWeight.w800,
+                                              fontStyle: FontStyle.italic,
                                               color: Colors.white,
-                                              shadows: const [
-                                                Shadow(
-                                                  color: Color(0x5500161F),
-                                                  blurRadius: 12,
-                                                  offset: Offset(0, 4),
-                                                ),
-                                              ],
                                             ),
                                       ),
-                                      ShaderMask(
-                                        shaderCallback: (bounds) =>
-                                            const LinearGradient(
-                                              colors: [
-                                                _goldLight,
-                                                _goldMid,
-                                                _goldLight,
-                                              ],
-                                            ).createShader(bounds),
-                                        child: Text(
-                                          l10n.backWord,
-                                          style: theme.textTheme.displaySmall
-                                              ?.copyWith(
-                                                fontSize: titleSize + 2,
-                                                height: 1.06,
-                                                fontWeight: FontWeight.w800,
-                                                fontStyle: FontStyle.italic,
-                                                color: Colors.white,
-                                              ),
-                                        ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    SizedBox(
+                                      width: 136,
+                                      height: 4,
+                                      child: CustomPaint(
+                                        painter: _GoldUnderlinePainter(),
                                       ),
-                                      const SizedBox(height: 3),
-                                      SizedBox(
-                                        width: 136,
-                                        height: 4,
-                                        child: CustomPaint(
-                                          painter: _GoldUnderlinePainter(),
-                                        ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 265,
                                       ),
-                                      const SizedBox(height: 6),
-                                      ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          maxWidth: 265,
-                                        ),
-                                        child: Text(
-                                          l10n.loginSubtitle,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: theme.textTheme.bodyMedium
-                                              ?.copyWith(
-                                                fontSize: compact ? 12.5 : 13.5,
-                                                color: const Color(0xFFE6F3F7),
-                                                height: 1.32,
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                        ),
+                                      child: Text(
+                                        l10n.loginSubtitle,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              fontSize: compact ? 12.5 : 13.5,
+                                              color: const Color(0xFFE6F3F7),
+                                              height: 1.32,
+                                              fontWeight: FontWeight.w500,
+                                            ),
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
+                            ),
 
                             const Spacer(flex: 2),
 
@@ -554,60 +550,56 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               ),
                             ),
 
-                            if (!keyboardVisible) ...[
-                              const Spacer(flex: 2),
-                              // "— or —" + Placement Test CTA
-                              FadeTransition(
-                                opacity: _fade(0.48, 1.0),
-                                child: SlideTransition(
-                                  position: _slide(0.48, 1.0),
-                                  child: Column(
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Divider(
-                                              color: secondaryText.withValues(
-                                                alpha: 0.35,
-                                              ),
+                            const Spacer(flex: 2),
+                            // "— or —" + Placement Test CTA
+                            FadeTransition(
+                              opacity: _fade(0.48, 1.0),
+                              child: SlideTransition(
+                                position: _slide(0.48, 1.0),
+                                child: Column(
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Divider(
+                                            color: secondaryText.withValues(
+                                              alpha: 0.35,
                                             ),
                                           ),
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: EngrewSpacing.md,
-                                            ),
-                                            child: Text(
-                                              l10n.orDivider,
-                                              style: theme.textTheme.labelLarge
-                                                  ?.copyWith(
-                                                    color: secondaryText,
-                                                  ),
-                                            ),
-                                          ),
-                                          Expanded(
-                                            child: Divider(
-                                              color: secondaryText.withValues(
-                                                alpha: 0.35,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 10),
-                                      _PlacementTestButton(
-                                        label: l10n.takePlacementTest,
-                                        isDark: isDark,
-                                        onTap: () => context.push(
-                                          AppRoutes.placementTest,
                                         ),
-                                      ),
-                                    ],
-                                  ),
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: EngrewSpacing.md,
+                                          ),
+                                          child: Text(
+                                            l10n.orDivider,
+                                            style: theme.textTheme.labelLarge
+                                                ?.copyWith(
+                                                  color: secondaryText,
+                                                ),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: Divider(
+                                            color: secondaryText.withValues(
+                                              alpha: 0.35,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    _PlacementTestButton(
+                                      label: l10n.takePlacementTest,
+                                      isDark: isDark,
+                                      onTap: () =>
+                                          context.push(AppRoutes.placementTest),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const Spacer(flex: 5),
-                            ] else
-                              const Spacer(flex: 2),
+                            ),
+                            const Spacer(flex: 5),
                           ],
                         ),
                       ),
@@ -616,8 +608,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 },
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -661,6 +653,7 @@ class _StyledAuthField extends StatelessWidget {
       autofillHints: autofillHints,
       validator: validator,
       onFieldSubmitted: onFieldSubmitted,
+      onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
       style: TextStyle(
         color: isDark ? Colors.white : EngrewColors.slate900,
         fontWeight: FontWeight.w500,
