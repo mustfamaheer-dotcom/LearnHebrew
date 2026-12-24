@@ -231,30 +231,45 @@ final class LeaderboardEntry {
     required this.rank,
     required this.name,
     required this.points,
+    this.studentId,
     this.avatarUrl,
     this.levelCode,
+    this.streakDays = 0,
+    this.lifetimePoints = 0,
   });
 
   final int rank;
   final String name;
   final int points;
+  final String? studentId;
   final String? avatarUrl;
   final String? levelCode;
+  final int streakDays;
+  final int lifetimePoints;
 
   factory LeaderboardEntry.fromJson(Map<String, dynamic> json, int index) {
     final user = json['user'] is Map<String, dynamic>
         ? json['user'] as Map<String, dynamic>
         : const <String, dynamic>{};
-    final fullName =
+    final nestedName =
         '${user['firstName'] ?? json['firstName'] ?? ''} ${user['lastName'] ?? json['lastName'] ?? ''}'
             .trim();
+    final directName = (json['name'] ?? '').toString().trim();
+    final resolvedName = directName.isNotEmpty
+        ? directName
+        : (nestedName.isNotEmpty ? nestedName : 'Learner');
+    final rawPoints =
+        json['totalPoints'] ?? json['periodPoints'] ?? json['points'] ?? 0;
+    final rawLifetime = json['lifetimePoints'] ?? rawPoints;
+
     return LeaderboardEntry(
       rank: (json['rank'] as num?)?.toInt() ?? (index + 1),
-      name: fullName.isEmpty ? 'Learner' : fullName,
-      points:
-          (json['totalPoints'] ?? json['periodPoints'] ?? json['points'] ?? 0)
-              as int,
-      avatarUrl: (user['avatarUrl'] ?? json['avatarUrl'])?.toString(),
+      studentId: json['studentId']?.toString(),
+      name: resolvedName,
+      points: rawPoints is num ? rawPoints.toInt() : 0,
+      lifetimePoints: rawLifetime is num ? rawLifetime.toInt() : 0,
+      streakDays: (json['streakDays'] as num?)?.toInt() ?? 0,
+      avatarUrl: (json['avatarUrl'] ?? user['avatarUrl'])?.toString(),
       levelCode: json['level']?.toString(),
     );
   }
