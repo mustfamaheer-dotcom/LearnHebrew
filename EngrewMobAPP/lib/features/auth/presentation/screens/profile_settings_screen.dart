@@ -10,6 +10,7 @@ import '../../../../core/theme/engrew_colors.dart';
 import '../../../../core/theme/liquid_glass.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/glass/engrew_ambient_backdrop.dart';
+import '../../../../shared/glass/engrew_glass_dialog.dart';
 import '../../../../shared/glass/liquid_glass_surface.dart';
 import '../../../../shared/media/engrew_adaptive_image.dart';
 import '../../../../shared/widgets/engrew_button.dart';
@@ -64,22 +65,14 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
 
   Future<void> _confirmSignOut() async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showEngrewGlassConfirmDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.signOutConfirmTitle),
-        content: Text(l10n.signOutConfirmBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l10n.signOut),
-          ),
-        ],
-      ),
+      title: l10n.signOutConfirmTitle,
+      message: l10n.signOutConfirmBody,
+      confirmLabel: l10n.signOut,
+      cancelLabel: l10n.cancel,
+      icon: Icons.logout_rounded,
+      isDestructive: true,
     );
     if (confirmed == true && mounted) {
       await ref.read(authControllerProvider.notifier).logout();
@@ -89,38 +82,23 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
   Future<void> _confirmDeleteAccount() async {
     final pwCtrl = TextEditingController();
     final l10n = AppLocalizations.of(context);
-    final password = await showDialog<String>(
+    final password = await showEngrewGlassDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Account'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Enter your password to permanently deactivate your account and revoke all sessions.',
-            ),
-            const SizedBox(height: EngrewSpacing.md),
-            TextField(
-              controller: pwCtrl,
-              obscureText: true,
-              decoration: InputDecoration(labelText: l10n.passwordLabel),
-            ),
-          ],
+      title: 'Delete Account',
+      message: 'Enter your password to permanently deactivate your account and revoke all sessions.',
+      icon: Icons.delete_forever_rounded,
+      isDestructive: true,
+      cancelLabel: l10n.cancel,
+      confirmLabel: 'Delete',
+      content: TextField(
+        controller: pwCtrl,
+        obscureText: true,
+        decoration: InputDecoration(
+          labelText: l10n.passwordLabel,
+          prefixIcon: const Icon(Icons.lock_outline_rounded, size: 18),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-            ),
-            onPressed: () => Navigator.of(ctx).pop(pwCtrl.text),
-            child: const Text('Delete'),
-          ),
-        ],
       ),
+      onConfirm: (ctx) => Navigator.of(ctx).pop(pwCtrl.text),
     );
     pwCtrl.dispose();
     if (password == null || password.isEmpty || !mounted) return;

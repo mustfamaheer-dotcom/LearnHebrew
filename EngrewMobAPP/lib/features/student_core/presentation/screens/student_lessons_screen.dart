@@ -10,6 +10,7 @@ import '../../../../core/theme/liquid_glass.dart';
 import '../../../../core/utils/israel_time.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/glass/engrew_ambient_backdrop.dart';
+import '../../../../shared/glass/engrew_glass_dialog.dart';
 import '../../../../shared/glass/liquid_glass_surface.dart';
 import '../../../../shared/widgets/engrew_button.dart';
 import '../../data/student_extras_repository.dart';
@@ -561,22 +562,14 @@ class _LessonsList extends ConsumerWidget {
     String lessonId,
   ) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
+    final ok = await showEngrewGlassConfirmDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.cancelLessonConfirmTitle),
-        content: Text(l10n.cancelLessonConfirmBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l10n.confirm),
-          ),
-        ],
-      ),
+      title: l10n.cancelLessonConfirmTitle,
+      message: l10n.cancelLessonConfirmBody,
+      confirmLabel: l10n.confirm,
+      cancelLabel: l10n.cancel,
+      icon: Icons.event_busy_rounded,
+      isDestructive: true,
     );
     if (ok != true || !context.mounted) return;
     try {
