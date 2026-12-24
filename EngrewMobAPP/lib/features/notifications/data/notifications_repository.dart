@@ -113,6 +113,16 @@ class NotificationsRepository {
       throw ApiErrorParser.fromDioException(error);
     }
   }
+
+  Future<void> clearRead() async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(
+        ApiEndpoints.notificationsClearRead,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
 }
 
 /// Foreground Server-Sent Events (SSE) client connecting with standard
