@@ -8,6 +8,7 @@ import '../../../../core/theme/engrew_colors.dart';
 import '../../../../core/theme/liquid_glass.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/glass/engrew_ambient_backdrop.dart';
+import '../../../../shared/glass/engrew_glass_dialog.dart';
 import '../../../../shared/glass/liquid_glass_surface.dart';
 import '../../../../shared/media/engrew_adaptive_image.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
@@ -16,9 +17,9 @@ import '../../../student_core/presentation/providers/student_core_providers.dart
 import '../../domain/entities/practice_models.dart';
 import '../providers/practice_providers.dart';
 
-/// Full-parity **Liquid Glass** Rewards Store, My Inventory (Equip/Unequip)
-/// & **Level-Based Olympic Podium Leaderboard** matching the website's exact
-/// league logic and displaying real student names, avatars, streaks, and XP.
+/// Full-parity **Liquid Glass** Rewards Store (live visual Avatar Frame &
+/// Styled Nickname previews, exact redeem/own/equip/afford logic) +
+/// **Level-Based Olympic Podium Leaderboard**.
 class StoreLeaderboardScreen extends ConsumerStatefulWidget {
   const StoreLeaderboardScreen({super.key});
 
@@ -29,9 +30,91 @@ class StoreLeaderboardScreen extends ConsumerStatefulWidget {
 
 class _StoreLeaderboardScreenState
     extends ConsumerState<StoreLeaderboardScreen> {
-  String _storeMode = 'SHOP'; // 'SHOP' | 'INVENTORY'
+  String _storeTypeFilter = 'ALL'; // 'ALL' | 'AVATAR_FRAME' | 'NICKNAME'
+  String _storeRarityFilter =
+      'ALL'; // 'ALL' | 'COMMON' | 'RARE' | 'EPIC' | 'LEGENDARY'
   String _lbPeriod = 'weekly'; // 'weekly' | 'monthly' | 'all_time'
   String? _lbLevelOverride; // null = auto student's enrolled level league
+  String? _busyItemId;
+
+  Color _parseHex(String? hex, Color fallback) {
+    if (hex == null || hex.isEmpty) return fallback;
+    final clean = hex.replaceAll('#', '').trim();
+    if (clean.length == 6) {
+      final v = int.tryParse('FF$clean', radix: 16);
+      if (v != null) return Color(v);
+    } else if (clean.length == 8) {
+      final v = int.tryParse(clean, radix: 16);
+      if (v != null) return Color(v);
+    }
+    return fallback;
+  }
+
+  Color _rarityColor(String rarity) => switch (rarity.toUpperCase()) {
+    'LEGENDARY' => const Color(0xFFF59E0B),
+    'EPIC' => const Color(0xFFA855F7),
+    'RARE' => const Color(0xFF38BDF8),
+    _ => const Color(0xFF94A3B8),
+  };
+
+  Future<void> _handleRedeem({
+    required StoreCosmeticItem item,
+    required String itemName,
+    required int currentCoins,
+  }) async {
+    final after = currentCoins - item.coinCost;
+    final ok = await showEngrewGlassConfirmDialog(
+      context: context,
+      title: 'Redeem $itemName?',
+      message:
+          'Cost: ${item.coinCost} Coins\nBalance after purchase: $after Coins',
+      confirmLabel: 'Redeem',
+      cancelLabel: 'Cancel',
+      icon: Icons.shopping_bag_rounded,
+    );
+    if (ok != true || !mounted) return;
+
+    setState(() => _busyItemId = item.id);
+    try {
+      await ref.read(practiceRepositoryProvider).redeemStoreItem(item.id);
+      ref.invalidate(myCoinsProvider);
+      ref.invalidate(myInventoryProvider);
+      HapticFeedback.mediumImpact();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$itemName unlocked! Tap Equip to wear it.')),
+        );
+      }
+    } on AppFailure catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _busyItemId = null);
+    }
+  }
+
+  Future<void> _handleEquip({
+    required String storeItemId,
+    required bool equip,
+  }) async {
+    setState(() => _busyItemId = storeItemId);
+    try {
+      await ref
+          .read(studentExtrasRepositoryProvider)
+          .equipItem(storeItemId: storeItemId, equip: equip);
+      ref.invalidate(myInventoryProvider);
+      HapticFeedback.selectionClick();
+    } on AppFailure catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _busyItemId = null);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,12 +128,20 @@ class _StoreLeaderboardScreenState
     final authState = ref.watch(authControllerProvider);
     final dashboard = ref.watch(studentDashboardProvider).value;
 
-    final myStudentId = authState is AuthAuthenticated
-        ? authState.user.studentLookupId
-        : null;
+    final user = authState is AuthAuthenticated ? authState.user : null;
+    final myStudentId = user?.studentLookupId;
+    final myName = user?.fullName ?? 'Student';
+    final myAvatar = user?.avatarUrl;
+    final currentCoins = coinsAsync.value ?? 0;
+
+    final inventoryMap = <String, InventoryCosmeticItem>{};
+    for (final owned
+        in inventoryAsync.value ?? const <InventoryCosmeticItem>[]) {
+      inventoryMap[owned.storeItemId] = owned;
+    }
+
     final myLevel = (dashboard?.levelCode ?? 'A1').toUpperCase();
     final activeLevel = _lbLevelOverride ?? myLevel;
-
     final lbFuture = ref
         .watch(studentExtrasRepositoryProvider)
         .fetchLeaderboardFiltered(period: _lbPeriod, level: activeLevel);
@@ -67,14 +158,36 @@ class _StoreLeaderboardScreenState
             Padding(
               padding: const EdgeInsetsDirectional.only(end: EngrewSpacing.md),
               child: Center(
-                child: Chip(
-                  avatar: const Icon(
-                    Icons.monetization_on_rounded,
-                    size: 16,
-                    color: Color(0xFFF6DE96),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
                   ),
-                  label: Text(l10n.coinsBalance(coinsAsync.value ?? 0)),
-                  side: BorderSide.none,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(EngrewRadii.pill),
+                    color: const Color(0xFFD4AF37).withValues(alpha: 0.18),
+                    border: Border.all(
+                      color: const Color(0xFFD4AF37).withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.monetization_on_rounded,
+                        size: 16,
+                        color: Color(0xFFF6DE96),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        l10n.coinsBalance(currentCoins),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: const Color(0xFFF6DE96),
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -93,7 +206,7 @@ class _StoreLeaderboardScreenState
             bottom: false,
             child: TabBarView(
               children: [
-                // TAB 1: SHOP & MY INVENTORY (EQUIP)
+                // TAB 1: MODERN VISUAL COSMETICS STORE (2-Column Grid)
                 Column(
                   children: [
                     Padding(
@@ -101,190 +214,377 @@ class _StoreLeaderboardScreenState
                         EngrewSpacing.lg,
                         EngrewSpacing.sm,
                         EngrewSpacing.lg,
-                        EngrewSpacing.xs,
+                        0,
                       ),
-                      child: Row(
-                        children: [
-                          ChoiceChip(
-                            label: const Text('Shop'),
-                            selected: _storeMode == 'SHOP',
-                            onSelected: (_) =>
-                                setState(() => _storeMode = 'SHOP'),
-                          ),
-                          const SizedBox(width: 8),
-                          ChoiceChip(
-                            label: const Text('My Inventory'),
-                            selected: _storeMode == 'INVENTORY',
-                            onSelected: (_) =>
-                                setState(() => _storeMode = 'INVENTORY'),
-                          ),
-                        ],
+                      child: SizedBox(
+                        height: 36,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            for (final f in const [
+                              ('ALL', 'All'),
+                              ('AVATAR_FRAME', 'Frames'),
+                              ('NICKNAME', 'Nicknames'),
+                            ])
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChoiceChip(
+                                  label: Text(f.$2),
+                                  selected: _storeTypeFilter == f.$1,
+                                  onSelected: (_) =>
+                                      setState(() => _storeTypeFilter = f.$1),
+                                ),
+                              ),
+                            for (final r in const [
+                              'COMMON',
+                              'RARE',
+                              'EPIC',
+                              'LEGENDARY',
+                            ])
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChoiceChip(
+                                  label: Text(
+                                    r[0] + r.substring(1).toLowerCase(),
+                                  ),
+                                  selected: _storeRarityFilter == r,
+                                  onSelected: (_) => setState(
+                                    () => _storeRarityFilter =
+                                        _storeRarityFilter == r ? 'ALL' : r,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                     Expanded(
-                      child: _storeMode == 'SHOP'
-                          ? itemsAsync.when(
-                              loading: () => const Center(
-                                child: CircularProgressIndicator(),
-                              ),
-                              error: (err, _) =>
-                                  Center(child: Text(err.toString())),
-                              data: (items) => ListView.separated(
-                                padding: const EdgeInsets.all(EngrewSpacing.lg),
-                                itemCount: items.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(height: EngrewSpacing.sm),
-                                itemBuilder: (ctx, i) {
-                                  final item = items[i];
-                                  return LiquidGlassSurface(
-                                    forceGlass: true,
-                                    borderRadius: 20,
-                                    padding: EdgeInsets.zero,
-                                    child: ListTile(
-                                      leading: CircleAvatar(
-                                        backgroundColor: _rarityColor(
-                                          item.rarity,
-                                        ).withValues(alpha: 0.16),
-                                        child: Text(
-                                          item.badgeIcon ??
-                                              (item.type == 'AVATAR_FRAME'
-                                                  ? '🖼️'
-                                                  : '✨'),
+                      child: itemsAsync.when(
+                        loading: () =>
+                            const Center(child: CircularProgressIndicator()),
+                        error: (err, _) => Center(child: Text(err.toString())),
+                        data: (allItems) {
+                          final items = allItems
+                              .where((it) {
+                                if (_storeTypeFilter != 'ALL' &&
+                                    it.type != _storeTypeFilter) {
+                                  return false;
+                                }
+                                if (_storeRarityFilter != 'ALL' &&
+                                    it.rarity.toUpperCase() !=
+                                        _storeRarityFilter) {
+                                  return false;
+                                }
+                                return true;
+                              })
+                              .toList(growable: false);
+
+                          if (items.isEmpty) {
+                            return const Center(
+                              child: Text('No items match these filters.'),
+                            );
+                          }
+
+                          return GridView.builder(
+                            padding: const EdgeInsets.fromLTRB(
+                              EngrewSpacing.lg,
+                              EngrewSpacing.md,
+                              EngrewSpacing.lg,
+                              64,
+                            ),
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  mainAxisSpacing: 12,
+                                  crossAxisSpacing: 12,
+                                  childAspectRatio: 0.72,
+                                ),
+                            itemCount: items.length,
+                            itemBuilder: (_, idx) {
+                              final item = items[idx];
+                              final rarityClr = _rarityColor(item.rarity);
+                              final frameClr = _parseHex(
+                                item.borderColor,
+                                rarityClr,
+                              );
+                              final glowClr = _parseHex(
+                                item.glowColor,
+                                frameClr,
+                              );
+                              final nickClr = _parseHex(
+                                item.nicknameColor,
+                                frameClr,
+                              );
+                              final owned = inventoryMap[item.id];
+                              final isOwned = owned != null;
+                              final isEquipped = owned?.isEquipped == true;
+                              final canAfford = currentCoins >= item.coinCost;
+                              final isBusy = _busyItemId == item.id;
+                              final displayName = item.localizedName(
+                                localeCode,
+                              );
+
+                              return LiquidGlassSurface(
+                                forceGlass: true,
+                                borderRadius: 24,
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    // Rarity Badge Pill
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              EngrewRadii.pill,
+                                            ),
+                                            color: rarityClr.withValues(
+                                              alpha: 0.18,
+                                            ),
+                                            border: Border.all(
+                                              color: rarityClr.withValues(
+                                                alpha: 0.55,
+                                              ),
+                                            ),
+                                          ),
+                                          child: Text(
+                                            item.rarity,
+                                            style: TextStyle(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w900,
+                                              color: rarityClr,
+                                              letterSpacing: 0.5,
+                                            ),
+                                          ),
+                                        ),
+                                        if (isEquipped)
+                                          const Icon(
+                                            Icons.check_circle_rounded,
+                                            size: 18,
+                                            color: EngrewColors.liveLight,
+                                          ),
+                                      ],
+                                    ),
+                                    const Spacer(),
+
+                                    // Live Visual Preview Stage (Avatar Frame OR Styled Nickname!)
+                                    Center(
+                                      child: item.type == 'NICKNAME'
+                                          ? Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 8,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                borderRadius:
+                                                    BorderRadius.circular(14),
+                                                color: nickClr.withValues(
+                                                  alpha: 0.14,
+                                                ),
+                                                border: Border.all(
+                                                  color: nickClr.withValues(
+                                                    alpha: 0.45,
+                                                  ),
+                                                ),
+                                              ),
+                                              child: Text(
+                                                '${item.badgeIcon ?? '✨'} ${myName.split(' ').first}',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: nickClr,
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 15,
+                                                  shadows: [
+                                                    Shadow(
+                                                      color: nickClr.withValues(
+                                                        alpha: 0.55,
+                                                      ),
+                                                      blurRadius: 8,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            )
+                                          : Container(
+                                              padding: const EdgeInsets.all(4),
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                gradient: SweepGradient(
+                                                  colors: [
+                                                    frameClr,
+                                                    glowClr,
+                                                    Colors.white.withValues(
+                                                      alpha: 0.85,
+                                                    ),
+                                                    frameClr,
+                                                  ],
+                                                ),
+                                                boxShadow: [
+                                                  BoxShadow(
+                                                    color: glowClr.withValues(
+                                                      alpha: 0.48,
+                                                    ),
+                                                    blurRadius: 18,
+                                                    spreadRadius: 1,
+                                                  ),
+                                                ],
+                                              ),
+                                              child: EngrewAdaptiveImage(
+                                                src: myAvatar,
+                                                size: 64,
+                                                apiOrigin: apiOrigin,
+                                                fallbackName: myName,
+                                              ),
+                                            ),
+                                    ),
+                                    const Spacer(),
+
+                                    // Item Name
+                                    Text(
+                                      displayName,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: theme.textTheme.labelLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 8),
+
+                                    // Exact Website Action Button State
+                                    if (isEquipped)
+                                      SizedBox(
+                                        height: 36,
+                                        child: OutlinedButton(
+                                          style: OutlinedButton.styleFrom(
+                                            shape: const StadiumBorder(),
+                                            side: const BorderSide(
+                                              color: EngrewColors.liveLight,
+                                            ),
+                                          ),
+                                          onPressed: isBusy
+                                              ? null
+                                              : () => _handleEquip(
+                                                  storeItemId: item.id,
+                                                  equip: false,
+                                                ),
+                                          child: const Text(
+                                            'Equipped',
+                                            style: TextStyle(
+                                              color: EngrewColors.liveLight,
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    else if (isOwned)
+                                      SizedBox(
+                                        height: 36,
+                                        child: FilledButton(
+                                          style: FilledButton.styleFrom(
+                                            backgroundColor:
+                                                EngrewColors.teal600,
+                                            shape: const StadiumBorder(),
+                                          ),
+                                          onPressed: isBusy
+                                              ? null
+                                              : () => _handleEquip(
+                                                  storeItemId: item.id,
+                                                  equip: true,
+                                                ),
+                                          child: const Text(
+                                            'Equip',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    else if (canAfford)
+                                      SizedBox(
+                                        height: 36,
+                                        child: FilledButton.icon(
+                                          style: FilledButton.styleFrom(
+                                            backgroundColor:
+                                                EngrewColors.olive500,
+                                            foregroundColor: Colors.white,
+                                            shape: const StadiumBorder(),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                            ),
+                                          ),
+                                          onPressed: isBusy
+                                              ? null
+                                              : () => _handleRedeem(
+                                                  item: item,
+                                                  itemName: displayName,
+                                                  currentCoins: currentCoins,
+                                                ),
+                                          icon: const Icon(
+                                            Icons.monetization_on_rounded,
+                                            size: 14,
+                                            color: Color(0xFFF6DE96),
+                                          ),
+                                          label: Text(
+                                            '${item.coinCost}',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      SizedBox(
+                                        height: 36,
+                                        child: OutlinedButton.icon(
+                                          style: OutlinedButton.styleFrom(
+                                            shape: const StadiumBorder(),
+                                            side: BorderSide(
+                                              color: Colors.white.withValues(
+                                                alpha: 0.14,
+                                              ),
+                                            ),
+                                          ),
+                                          onPressed: null,
+                                          icon: const Icon(
+                                            Icons.lock_outline_rounded,
+                                            size: 13,
+                                          ),
+                                          label: Text(
+                                            '${item.coinCost} Coins',
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                      title: Text(
-                                        item.localizedName(localeCode),
-                                        style: theme.textTheme.titleSmall
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                      ),
-                                      subtitle: Text(
-                                        '${item.rarity} · ${item.coinCost} ${l10n.coinsLabel}',
-                                        style: theme.textTheme.labelSmall,
-                                      ),
-                                      trailing: FilledButton.tonal(
-                                        onPressed: () async {
-                                          try {
-                                            await ref
-                                                .read(
-                                                  practiceRepositoryProvider,
-                                                )
-                                                .redeemStoreItem(item.id);
-                                            ref.invalidate(myCoinsProvider);
-                                            ref.invalidate(myInventoryProvider);
-                                            if (ctx.mounted) {
-                                              ScaffoldMessenger.of(
-                                                ctx,
-                                              ).showSnackBar(
-                                                SnackBar(
-                                                  content: Text(l10n.confirm),
-                                                ),
-                                              );
-                                            }
-                                          } on AppFailure catch (e) {
-                                            if (ctx.mounted) {
-                                              ScaffoldMessenger.of(ctx)
-                                                  .showSnackBar(
-                                                    SnackBar(
-                                                      content: Text(e.message),
-                                                    ),
-                                                  );
-                                            }
-                                          }
-                                        },
-                                        child: Text(l10n.redeemAction),
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            )
-                          : inventoryAsync.when(
-                              loading: () => const Center(
-                                child: CircularProgressIndicator(),
-                              ),
-                              error: (err, _) =>
-                                  Center(child: Text(err.toString())),
-                              data: (owned) => owned.isEmpty
-                                  ? Center(
-                                      child: Text(
-                                        'No items unlocked yet. Redeem coins in the Shop!',
-                                        style: theme.textTheme.bodyMedium,
-                                      ),
-                                    )
-                                  : ListView.separated(
-                                      padding: const EdgeInsets.all(
-                                        EngrewSpacing.lg,
-                                      ),
-                                      itemCount: owned.length,
-                                      separatorBuilder: (_, _) =>
-                                          const SizedBox(
-                                            height: EngrewSpacing.sm,
-                                          ),
-                                      itemBuilder: (ctx, i) {
-                                        final item = owned[i];
-                                        return LiquidGlassSurface(
-                                          forceGlass: true,
-                                          borderRadius: 20,
-                                          padding: EdgeInsets.zero,
-                                          child: ListTile(
-                                            leading: CircleAvatar(
-                                              backgroundColor: _rarityColor(
-                                                item.rarity,
-                                              ).withValues(alpha: 0.16),
-                                              child: Text(
-                                                item.badgeIcon ?? '🏅',
-                                              ),
-                                            ),
-                                            title: Text(item.name),
-                                            subtitle: Text(
-                                              '${item.type} · ${item.rarity}',
-                                            ),
-                                            trailing: FilledButton(
-                                              onPressed: () async {
-                                                try {
-                                                  await ref
-                                                      .read(
-                                                        studentExtrasRepositoryProvider,
-                                                      )
-                                                      .equipItem(
-                                                        storeItemId:
-                                                            item.storeItemId,
-                                                        equip: !item.isEquipped,
-                                                      );
-                                                  ref.invalidate(
-                                                    myInventoryProvider,
-                                                  );
-                                                } on AppFailure catch (e) {
-                                                  if (ctx.mounted) {
-                                                    ScaffoldMessenger.of(ctx)
-                                                        .showSnackBar(
-                                                          SnackBar(
-                                                            content: Text(
-                                                              e.message,
-                                                            ),
-                                                          ),
-                                                        );
-                                                  }
-                                                }
-                                              },
-                                              child: Text(
-                                                item.isEquipped
-                                                    ? 'Unequip'
-                                                    : 'Equip',
-                                              ),
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                            ),
+                                  ],
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      ),
                     ),
                   ],
                 ),
 
-                // TAB 2: MODERN LIQUID GLASS PODIUM LEADERBOARD (Exact Website Logic!)
+                // TAB 2: MODERN LIQUID GLASS PODIUM LEADERBOARD
                 FutureBuilder<List<LeaderboardEntry>>(
                   future: lbFuture,
                   builder: (ctx, snap) {
@@ -306,7 +606,6 @@ class _StoreLeaderboardScreenState
                         64,
                       ),
                       children: [
-                        // Season Switcher Pills (This Week / This Month / All-Time)
                         LiquidGlassSurface(
                           forceGlass: true,
                           borderRadius: EngrewRadii.pill,
@@ -362,8 +661,6 @@ class _StoreLeaderboardScreenState
                           ),
                         ),
                         const SizedBox(height: EngrewSpacing.sm),
-
-                        // League Switcher (My League default + All toggle)
                         SizedBox(
                           height: 36,
                           child: ListView(
@@ -391,8 +688,6 @@ class _StoreLeaderboardScreenState
                           ),
                         ),
                         const SizedBox(height: EngrewSpacing.md),
-
-                        // Current Standing Banner (mirrors website banner)
                         LiquidGlassSurface(
                           forceGlass: true,
                           borderRadius: 22,
@@ -449,7 +744,6 @@ class _StoreLeaderboardScreenState
                           ),
                         ),
                         const SizedBox(height: EngrewSpacing.lg),
-
                         if (snap.connectionState == ConnectionState.waiting)
                           const Padding(
                             padding: EdgeInsets.all(EngrewSpacing.xxxl),
@@ -468,7 +762,6 @@ class _StoreLeaderboardScreenState
                             ),
                           )
                         else ...[
-                          // Olympic Top 3 Podium
                           if (top3.isNotEmpty)
                             _LeaderboardPodium(
                               top3: top3,
@@ -476,8 +769,6 @@ class _StoreLeaderboardScreenState
                               myStudentId: myStudentId,
                             ),
                           const SizedBox(height: EngrewSpacing.lg),
-
-                          // Ranks #4+
                           for (final entry in rest)
                             Padding(
                               padding: const EdgeInsets.only(
@@ -503,13 +794,6 @@ class _StoreLeaderboardScreenState
       ),
     );
   }
-
-  Color _rarityColor(String rarity) => switch (rarity.toUpperCase()) {
-    'LEGENDARY' => const Color(0xFFD97706),
-    'EPIC' => const Color(0xFF9333EA),
-    'RARE' => EngrewColors.teal500,
-    _ => EngrewColors.olive500,
-  };
 }
 
 class _LeaderboardPodium extends StatelessWidget {

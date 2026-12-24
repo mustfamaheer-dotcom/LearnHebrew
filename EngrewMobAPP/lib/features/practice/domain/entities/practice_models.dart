@@ -191,8 +191,11 @@ final class StoreCosmeticItem {
     required this.nameEn,
     required this.nameHe,
     required this.nameAr,
+    this.descriptionEn,
     this.badgeIcon,
     this.borderColor,
+    this.glowColor,
+    this.nicknameColor,
   });
 
   final String id;
@@ -202,8 +205,11 @@ final class StoreCosmeticItem {
   final String nameEn;
   final String nameHe;
   final String nameAr;
+  final String? descriptionEn;
   final String? badgeIcon;
   final String? borderColor;
+  final String? glowColor;
+  final String? nicknameColor;
 
   String localizedName(String languageCode) {
     if (languageCode == 'he' && nameHe.isNotEmpty) return nameHe;
@@ -220,8 +226,12 @@ final class StoreCosmeticItem {
       nameEn: (json['nameEn'] ?? '').toString(),
       nameHe: (json['nameHe'] ?? json['nameEn'] ?? '').toString(),
       nameAr: (json['nameAr'] ?? json['nameEn'] ?? '').toString(),
+      descriptionEn: json['descriptionEn']?.toString(),
       badgeIcon: json['nicknameBadgeIcon']?.toString(),
       borderColor: json['frameBorderColor']?.toString(),
+      glowColor: json['frameGlowColor']?.toString(),
+      nicknameColor: (json['nicknameTextColor'] ?? json['nicknameColor'])
+          ?.toString(),
     );
   }
 }
