@@ -30,9 +30,9 @@ class EngrewAmbientBackdrop extends StatelessWidget {
                         Color(0xFF03141B),
                       ]
                     : const [
-                        Color(0xFFF3F8FA),
-                        Color(0xFFEAF3F6),
-                        Color(0xFFF8F6EF),
+                        Color(0xFFE5F1F5),
+                        Color(0xFFDCECF1),
+                        Color(0xFFF3EFE2),
                       ],
               ),
             ),
@@ -51,7 +51,7 @@ class EngrewAmbientBackdrop extends StatelessWidget {
                 gradient: RadialGradient(
                   colors: [
                     EngrewColors.teal500.withValues(
-                      alpha: isDark ? 0.32 : 0.16,
+                      alpha: isDark ? 0.32 : 0.22,
                     ),
                     Colors.transparent,
                   ],
@@ -73,7 +73,7 @@ class EngrewAmbientBackdrop extends StatelessWidget {
                 gradient: RadialGradient(
                   colors: [
                     EngrewColors.olive500.withValues(
-                      alpha: isDark ? 0.18 : 0.12,
+                      alpha: isDark ? 0.18 : 0.18,
                     ),
                     Colors.transparent,
                   ],

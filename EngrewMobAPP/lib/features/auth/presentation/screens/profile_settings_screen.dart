@@ -209,7 +209,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
                       child: Text(
                         user.role.apiValue,
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: const Color(0xFFF6DE96),
+                          color: EngrewColors.goldText(theme.brightness),
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.6,
                         ),

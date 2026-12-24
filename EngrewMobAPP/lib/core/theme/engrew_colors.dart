@@ -54,4 +54,18 @@ abstract final class EngrewColors {
   static const Color rarityRare = Color(0xFF0EA5E9);
   static const Color rarityEpic = Color(0xFFA855F7);
   static const Color rarityLegendary = Color(0xFFF59E0B);
+
+  // Adaptive Metallic Gold Tokens (high-contrast antique bronze in Light Mode!)
+  static Color goldText(Brightness brightness) => brightness == Brightness.dark
+      ? const Color(0xFFF6DE96)
+      : const Color(0xFF8A620A);
+
+  static Color goldAccent(Brightness brightness) =>
+      brightness == Brightness.dark
+      ? const Color(0xFFD4AF37)
+      : const Color(0xFFB4840C);
+
+  static Color mutedText(Brightness brightness) => brightness == Brightness.dark
+      ? Colors.white.withValues(alpha: 0.68)
+      : slate600;
 }

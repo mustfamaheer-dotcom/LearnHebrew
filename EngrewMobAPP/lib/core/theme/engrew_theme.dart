@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'engrew_colors.dart';
 import 'engrew_typography.dart';
@@ -69,6 +70,44 @@ abstract final class EngrewTheme {
         elevation: 0,
         scrolledUnderElevation: 1.5,
         centerTitle: false,
+        systemOverlayStyle: isDark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
+      ),
+      tabBarTheme: TabBarThemeData(
+        labelColor: isDark ? const Color(0xFFF6DE96) : EngrewColors.teal900,
+        unselectedLabelColor: isDark
+            ? Colors.white.withValues(alpha: 0.64)
+            : EngrewColors.slate600,
+        indicatorColor: isDark
+            ? const Color(0xFFD4AF37)
+            : EngrewColors.olive600,
+        labelStyle: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+        unselectedLabelStyle: textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w500,
+        ),
+        dividerColor: isDark
+            ? Colors.white.withValues(alpha: 0.1)
+            : EngrewColors.teal900.withValues(alpha: 0.12),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: isDark
+            ? Colors.white.withValues(alpha: 0.08)
+            : Colors.white.withValues(alpha: 0.85),
+        selectedColor: isDark ? EngrewColors.olive500 : EngrewColors.teal800,
+        labelStyle: textTheme.labelMedium?.copyWith(
+          color: colorScheme.onSurface,
+          fontWeight: FontWeight.w600,
+        ),
+        secondaryLabelStyle: textTheme.labelMedium?.copyWith(
+          color: Colors.white,
+          fontWeight: FontWeight.w700,
+        ),
+        side: BorderSide(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.14)
+              : EngrewColors.teal900.withValues(alpha: 0.14),
+        ),
       ),
       cardTheme: CardThemeData(
         color: isDark ? EngrewColors.slate900 : Colors.white,

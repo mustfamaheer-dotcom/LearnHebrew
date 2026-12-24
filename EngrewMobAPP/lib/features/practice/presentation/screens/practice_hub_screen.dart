@@ -214,8 +214,6 @@ class _PracticeHubScreenState extends ConsumerState<PracticeHubScreen> {
             ),
           ],
           bottom: TabBar(
-            indicatorColor: const Color(0xFFD4AF37),
-            labelColor: const Color(0xFFF6DE96),
             tabs: [
               Tab(text: l10n.practiceGamesTab),
               Tab(text: l10n.practiceHomeworkTab),
@@ -360,7 +358,10 @@ class _PracticeHubScreenState extends ConsumerState<PracticeHubScreen> {
                                         '+${game.pointsReward} XP',
                                         style: theme.textTheme.labelSmall
                                             ?.copyWith(
-                                              color: const Color(0xFFF6DE96),
+                                              color: EngrewColors.goldText(
+                                                theme.brightness,
+                                              ),
+                                              fontWeight: FontWeight.w700,
                                             ),
                                       ),
                                     ],

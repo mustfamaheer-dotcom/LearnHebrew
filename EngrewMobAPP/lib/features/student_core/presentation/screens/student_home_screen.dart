@@ -199,7 +199,10 @@ class StudentHomeScreen extends ConsumerWidget {
                         onPressed: () => context.push(AppRoutes.studentWallet),
                         child: Text(
                           l10n.walletTitle,
-                          style: const TextStyle(color: Color(0xFFD4AF37)),
+                          style: TextStyle(
+                            color: EngrewColors.goldText(theme.brightness),
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],

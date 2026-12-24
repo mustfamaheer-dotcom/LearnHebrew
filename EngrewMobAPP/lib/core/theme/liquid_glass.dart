@@ -43,8 +43,8 @@ abstract final class LiquidGlassTokens {
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: [
-        Color(0xCCFFFFFF), // 80% White
-        Color(0xA8F0F8FA), // 66% Teal-50
+        Color(0xEBFFFFFF), // 92% Crisp White
+        Color(0xD6F0F8FA), // 84% Soft Teal Mist
       ],
     );
   }
@@ -52,15 +52,15 @@ abstract final class LiquidGlassTokens {
   static Color rimBorderColor(Brightness brightness) =>
       brightness == Brightness.dark
       ? const Color(0x38FFFFFF)
-      : const Color(0xA6FFFFFF);
+      : const Color(0x240C4A60);
 
   static List<BoxShadow> islandShadows(Brightness brightness) => [
     BoxShadow(
       color: brightness == Brightness.dark
           ? const Color(0x40020617)
-          : const Color(0x1F04222D),
-      blurRadius: 28,
-      offset: const Offset(0, 10),
+          : const Color(0x180C4A60),
+      blurRadius: 24,
+      offset: const Offset(0, 8),
     ),
   ];
 }

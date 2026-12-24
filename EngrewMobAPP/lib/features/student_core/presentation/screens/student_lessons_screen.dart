@@ -40,9 +40,9 @@ class StudentLessonsScreen extends ConsumerWidget {
           actions: [
             IconButton(
               tooltip: 'Certificates',
-              icon: const Icon(
+              icon: Icon(
                 Icons.workspace_premium_outlined,
-                color: Color(0xFFF6DE96),
+                color: EngrewColors.goldText(Theme.of(context).brightness),
               ),
               onPressed: () => context.push(AppRoutes.studentCertificates),
             ),
@@ -61,8 +61,6 @@ class StudentLessonsScreen extends ConsumerWidget {
             ),
           ],
           bottom: TabBar(
-            indicatorColor: const Color(0xFFD4AF37),
-            labelColor: const Color(0xFFF6DE96),
             tabs: [
               Tab(text: l10n.tabUpcoming),
               Tab(text: l10n.tabCompleted),

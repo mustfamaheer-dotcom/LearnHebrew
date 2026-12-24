@@ -316,7 +316,7 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
                               'Purchase a lesson package or book a 1-on-1 session to track receipts and refunds here.',
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: Colors.white60,
+                                color: EngrewColors.mutedText(theme.brightness),
                                 height: 1.35,
                               ),
                             ),

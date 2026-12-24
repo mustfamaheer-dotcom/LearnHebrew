@@ -176,13 +176,13 @@ class _StoreLeaderboardScreenState
                       const Icon(
                         Icons.monetization_on_rounded,
                         size: 16,
-                        color: Color(0xFFF6DE96),
+                        color: Color(0xFFD4AF37),
                       ),
                       const SizedBox(width: 5),
                       Text(
                         l10n.coinsBalance(currentCoins),
                         style: theme.textTheme.labelMedium?.copyWith(
-                          color: const Color(0xFFF6DE96),
+                          color: EngrewColors.goldText(theme.brightness),
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -193,8 +193,6 @@ class _StoreLeaderboardScreenState
             ),
           ],
           bottom: TabBar(
-            indicatorColor: const Color(0xFFD4AF37),
-            labelColor: const Color(0xFFF6DE96),
             tabs: [
               Tab(text: l10n.storeTitle),
               Tab(text: l10n.leaderboardTitle),
