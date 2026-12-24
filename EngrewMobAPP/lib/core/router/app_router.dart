@@ -10,6 +10,7 @@ import '../../features/teacher_workspace/presentation/screens/teacher_screens.da
 import '../../features/auth/presentation/screens/force_change_password_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/profile_settings_screen.dart';
+import '../../features/auth/presentation/screens/splash_intro_screen.dart';
 import '../../features/explore/presentation/screens/foundation_home_screen.dart';
 import '../../features/notifications/presentation/screens/notifications_screen.dart';
 import '../../features/placement_test/presentation/screens/placement_test_screen.dart';
@@ -102,11 +103,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
-    initialLocation: AppRoutes.login,
+    initialLocation: AppRoutes.splash,
     refreshListenable: refresh,
     redirect: (context, state) {
+      final introDone = ref.read(introCompletedProvider);
       final authState = ref.read(authControllerProvider);
       final location = state.matchedLocation;
+
+      if (!introDone) {
+        return location == AppRoutes.splash ? null : AppRoutes.splash;
+      }
 
       if (authState is AuthInitializing) {
         return location == AppRoutes.splash ? null : AppRoutes.splash;
@@ -140,8 +146,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: AppRoutes.splash,
-        builder: (_, _) =>
-            const Scaffold(body: Center(child: CircularProgressIndicator())),
+        builder: (_, _) => const SplashIntroScreen(),
       ),
       GoRoute(
         path: AppRoutes.explore,

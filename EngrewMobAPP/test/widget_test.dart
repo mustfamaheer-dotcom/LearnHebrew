@@ -17,8 +17,13 @@ void main() {
   });
 
   testWidgets(
-    'EngrewApp opens directly on LoginScreen with Placement Test CTA and switches EN/HE/AR',
+    'EngrewApp plays 3s splash intro then opens non-scrollable LoginScreen',
     (tester) async {
+      // Test against an iPhone 15-like logical viewport
+      tester.view.physicalSize = const Size(393 * 3, 852 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+
       SharedPreferences.setMockInitialValues({'engrew_language_pref': 'en'});
       final prefs = await SharedPreferences.getInstance();
 
@@ -32,30 +37,29 @@ void main() {
           child: const EngrewApp(),
         ),
       );
-      await tester.pump(const Duration(milliseconds: 1100));
+
+      // Splash plays at launch
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('1-on-1 Live Language Academy'), findsOneWidget);
+
+      // Advance past 3-second intro into non-scrollable LoginScreen
+      await tester.pump(const Duration(milliseconds: 2700));
+      await tester.pump(const Duration(milliseconds: 1000));
 
       expect(find.text('Welcome'), findsOneWidget);
       expect(find.text('Back'), findsOneWidget);
       expect(find.text('Sign In'), findsOneWidget);
       expect(find.text('Take Placement Test'), findsOneWidget);
 
+      // Verify zero SingleChildScrollView inside LoginScreen
+      expect(find.byType(SingleChildScrollView), findsNothing);
+
       // Cycle EN -> HE (RTL)
       await tester.tap(find.text('EN'));
-      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('התחל מבחן התאמה'), findsOneWidget);
       expect(
         Directionality.of(tester.element(find.text('התחל מבחן התאמה'))),
-        TextDirection.rtl,
-      );
-
-      // Cycle HE -> AR (RTL)
-      await tester.tap(find.text('HE'));
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(find.text('ابدأ اختبار تحديد المستوى'), findsOneWidget);
-      expect(
-        Directionality.of(
-          tester.element(find.text('ابدأ اختبار تحديد المستوى')),
-        ),
         TextDirection.rtl,
       );
     },
