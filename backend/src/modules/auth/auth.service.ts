@@ -241,14 +241,25 @@ export async function refreshToken(oldToken: string, ipAddress?: string, userAge
     });
 
     if (recentActiveToken) {
-      // Allow concurrent request within grace period without wiping all sessions
+      // Allow concurrent request within grace period without returning revoked oldToken.
       const newPayload = {
         userId: payload.userId,
         email: payload.email,
         role: payload.role,
       };
       const accessToken = generateAccessToken(newPayload);
-      return { accessToken, refreshToken: oldToken };
+      const graceRefreshToken = generateRefreshToken(newPayload);
+      const graceHash = crypto.createHash('sha256').update(graceRefreshToken).digest('hex');
+      await prisma.refreshToken.create({
+        data: {
+          userId: payload.userId,
+          tokenHash: graceHash,
+          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          ipAddress,
+          userAgent,
+        },
+      });
+      return { accessToken, refreshToken: graceRefreshToken };
     }
 
     // Only if outside the 60s grace window do we log the reuse attempt
@@ -396,5 +407,38 @@ export async function updateProfile(
 
   const { passwordHash: _, ...safeUser } = updatedUser;
   return safeUser;
+}
+
+/**
+ * Self-service account deletion/deactivation (`BE-07`) required for
+ * Apple App Store Guideline 5.1.1(v) & Google Play User Data Policy.
+ */
+export async function deleteMyAccount(userId: string, password: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw { status: 404, message: 'User not found' };
+
+  const valid = await comparePassword(password, user.passwordHash);
+  if (!valid) {
+    throw { status: 400, message: 'Password is incorrect.' };
+  }
+
+  await prisma.$transaction([
+    prisma.refreshToken.updateMany({
+      where: { userId, revoked: false },
+      data: { revoked: true },
+    }),
+    prisma.user.update({
+      where: { id: userId },
+      data: { isActive: false },
+    }),
+  ]);
+
+  await logAuditEvent({
+    userId,
+    action: 'ACCOUNT_DELETION_REQUESTED',
+    entityType: 'User',
+    entityId: userId,
+    metaJson: { source: 'self_service_api' },
+  });
 }
 

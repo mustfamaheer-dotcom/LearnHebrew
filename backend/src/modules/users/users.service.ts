@@ -759,12 +759,22 @@ export async function switchFamilyProfile(currentUserId: string, targetUserId: s
     });
     if (!user) throw { status: 404, message: 'User not found' };
     const { passwordHash: _, ...safeUser } = user;
-    const token = generateAccessToken({
+    const tokenPayload = {
       userId: user.id,
       email: user.email,
       role: user.role,
+    };
+    const token = generateAccessToken(tokenPayload);
+    const refreshToken = generateRefreshToken(tokenPayload);
+    const refreshHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+    await prisma.refreshToken.create({
+      data: {
+        userId: user.id,
+        tokenHash: refreshHash,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      },
     });
-    return { token, user: safeUser };
+    return { token, refreshToken, user: safeUser };
   }
 
   // Verify that current user and target user belong to the same family
@@ -796,14 +806,24 @@ export async function switchFamilyProfile(currentUserId: string, targetUserId: s
     throw { status: 403, message: 'Unauthorized: target user is not part of your family account' };
   }
 
-  const token = generateAccessToken({
+  const tokenPayload = {
     userId: targetUser.id,
     email: targetUser.email,
     role: targetUser.role,
+  };
+  const token = generateAccessToken(tokenPayload);
+  const refreshToken = generateRefreshToken(tokenPayload);
+  const refreshHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+  await prisma.refreshToken.create({
+    data: {
+      userId: targetUser.id,
+      tokenHash: refreshHash,
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    },
   });
 
   const { passwordHash: _, ...safeUser } = targetUser;
-  return { token, user: safeUser };
+  return { token, refreshToken, user: safeUser };
 }
 
 /**

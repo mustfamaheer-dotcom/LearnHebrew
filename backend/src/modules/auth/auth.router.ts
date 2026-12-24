@@ -6,6 +6,7 @@ import {
   changePasswordHandler,
   updateProfileHandler,
   meHandler,
+  deleteMeHandler,
 } from './auth.controller';
 import { authenticate } from '../../middleware/auth';
 import { authLimiter } from '../../middleware/rateLimiter';
@@ -18,6 +19,7 @@ router.post('/logout', authenticate, logoutHandler);
 router.post('/change-password', authenticate, changePasswordHandler);
 router.patch('/profile', authenticate, updateProfileHandler);
 router.get('/me', authenticate, meHandler);
+router.delete('/me', authenticate, deleteMeHandler);
 
 export default router;
 

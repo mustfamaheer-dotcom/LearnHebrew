@@ -1,0 +1,508 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../../../core/providers/core_providers.dart';
+import '../../../../core/router/app_router.dart';
+import '../../../../core/theme/engrew_colors.dart';
+import '../../../../core/theme/liquid_glass.dart';
+import '../../../../core/utils/israel_time.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/media/engrew_adaptive_image.dart';
+import '../../../../shared/widgets/engrew_button.dart';
+import '../../../auth/presentation/providers/auth_controller.dart';
+import '../../../family/presentation/widgets/family_profile_switcher_pill.dart';
+import '../../../notifications/presentation/screens/notifications_screen.dart';
+import '../../domain/entities/student_models.dart';
+import '../providers/student_core_providers.dart';
+
+/// Student Home Dashboard (`S11`) featuring:
+/// - Family Profile Switcher Pill (`S10`)
+/// - Coins, XP & Streak quick metrics
+/// - Live Lesson Countdown Island anchored to `Asia/Jerusalem`
+/// - Per-duration Session Quota Cards (`25m`, `40m`, `55m`)
+/// - Pending Homework summary
+class StudentHomeScreen extends ConsumerWidget {
+  const StudentHomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final authState = ref.watch(authControllerProvider);
+    final dashboardAsync = ref.watch(studentDashboardProvider);
+    final localeCode = ref.watch(localeProvider).languageCode;
+
+    if (authState is! AuthAuthenticated) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    final user = authState.user;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.helloName(user.firstName)),
+        actions: [
+          const FamilyProfileSwitcherPill(),
+          const NotificationBellButton(),
+          IconButton(
+            icon: const Icon(Icons.account_balance_wallet_outlined),
+            tooltip: l10n.walletTitle,
+            onPressed: () => context.push(AppRoutes.studentWallet),
+          ),
+          const SizedBox(width: EngrewSpacing.xs),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(studentDashboardProvider);
+          await ref.read(studentDashboardProvider.future);
+        },
+        child: dashboardAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (err, _) => ListView(
+            padding: const EdgeInsets.all(EngrewSpacing.xl),
+            children: [
+              Text(err.toString(), style: theme.textTheme.bodyMedium),
+              const SizedBox(height: EngrewSpacing.md),
+              EngrewButton(
+                label: l10n.retry,
+                onPressed: () => ref.invalidate(studentDashboardProvider),
+              ),
+            ],
+          ),
+          data: (dashboard) => ListView(
+            padding: const EdgeInsets.fromLTRB(
+              EngrewSpacing.lg,
+              EngrewSpacing.sm,
+              EngrewSpacing.lg,
+              120,
+            ),
+            children: [
+              if (dashboard.fromCache)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: EngrewSpacing.sm),
+                  child: Chip(
+                    avatar: const Icon(Icons.offline_bolt_outlined, size: 16),
+                    label: Text(l10n.offlineStatus),
+                  ),
+                ),
+
+              // Quick Gamification Metrics Strip
+              Row(
+                children: [
+                  Expanded(
+                    child: _MetricTile(
+                      label: l10n.xpLabel,
+                      value: '${dashboard.totalPoints}',
+                      icon: Icons.bolt_rounded,
+                      color: EngrewColors.teal500,
+                    ),
+                  ),
+                  const SizedBox(width: EngrewSpacing.sm),
+                  Expanded(
+                    child: _MetricTile(
+                      label: l10n.coinsLabel,
+                      value: '${dashboard.coins}',
+                      icon: Icons.monetization_on_rounded,
+                      color: EngrewColors.warningLight,
+                    ),
+                  ),
+                  const SizedBox(width: EngrewSpacing.sm),
+                  Expanded(
+                    child: _MetricTile(
+                      label: l10n.streakLabel,
+                      value: '${dashboard.streakDays}d',
+                      icon: Icons.local_fire_department_rounded,
+                      color: EngrewColors.olive500,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: EngrewSpacing.lg),
+
+              // Hero Live Lesson Countdown Island
+              _LiveLessonCountdownIsland(
+                lesson: dashboard.nextLesson,
+                onBookTap: () => context.push(AppRoutes.studentBook),
+              ),
+              const SizedBox(height: EngrewSpacing.xl),
+
+              // Session Balances Section
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    l10n.sessionBalancesTitle,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  TextButton(
+                    onPressed: () => context.push(AppRoutes.studentWallet),
+                    child: Text(l10n.walletTitle),
+                  ),
+                ],
+              ),
+              const SizedBox(height: EngrewSpacing.xs),
+              if (dashboard.sessionBalances.isEmpty)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(EngrewSpacing.lg),
+                    child: Text(
+                      l10n.creditsLeft(0),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                )
+              else
+                Wrap(
+                  spacing: EngrewSpacing.sm,
+                  runSpacing: EngrewSpacing.sm,
+                  children: [
+                    for (final b in dashboard.sessionBalances)
+                      _QuotaBadge(
+                        label: b.labelForLocale(localeCode),
+                        credits: b.balance,
+                        creditsLabel: l10n.creditsLeft(b.balance),
+                      ),
+                  ],
+                ),
+              const SizedBox(height: EngrewSpacing.xl),
+
+              // Pending Homework
+              Text(
+                l10n.pendingHomeworkTitle,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: EngrewSpacing.sm),
+              if (dashboard.pendingHomework.isEmpty)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(EngrewSpacing.lg),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.check_circle_rounded,
+                          color: EngrewColors.liveLight,
+                        ),
+                        const SizedBox(width: EngrewSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            l10n.noPendingHomework,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                for (final hw in dashboard.pendingHomework.take(3))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: EngrewSpacing.sm),
+                    child: Card(
+                      child: ListTile(
+                        leading: const Icon(
+                          Icons.assignment_outlined,
+                          color: EngrewColors.teal600,
+                        ),
+                        title: Text(
+                          hw.title,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        subtitle: Text(
+                          hw.status,
+                          style: theme.textTheme.labelSmall,
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                      ),
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LiveLessonCountdownIsland extends ConsumerStatefulWidget {
+  const _LiveLessonCountdownIsland({
+    required this.lesson,
+    required this.onBookTap,
+  });
+
+  final LessonSummary? lesson;
+  final VoidCallback onBookTap;
+
+  @override
+  ConsumerState<_LiveLessonCountdownIsland> createState() =>
+      _LiveLessonCountdownIslandState();
+}
+
+class _LiveLessonCountdownIslandState
+    extends ConsumerState<_LiveLessonCountdownIsland> {
+  Timer? _timer;
+  Duration _remaining = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateRemaining();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) _updateRemaining();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _LiveLessonCountdownIsland oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.lesson?.id != widget.lesson?.id) {
+      _updateRemaining();
+    }
+  }
+
+  void _updateRemaining() {
+    final lesson = widget.lesson;
+    if (lesson == null) return;
+    final diff = lesson.scheduledAt.difference(DateTime.now().toUtc());
+    setState(() => _remaining = diff.isNegative ? Duration.zero : diff);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  String _formatCountdown(Duration d) {
+    if (d.inHours >= 24) {
+      return '${d.inDays}d ${d.inHours.remainder(24)}h';
+    }
+    final h = d.inHours.toString().padLeft(2, '0');
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$h:$m:$s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final apiOrigin = ref.watch(appEnvironmentProvider).apiOrigin;
+    final lesson = widget.lesson;
+
+    return Container(
+      padding: const EdgeInsets.all(EngrewSpacing.xl),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(EngrewRadii.xl),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [EngrewColors.teal800, EngrewColors.teal950],
+        ),
+      ),
+      child: lesson == null
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.nextLessonTitle,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: EngrewColors.olive300,
+                  ),
+                ),
+                const SizedBox(height: EngrewSpacing.xs),
+                Text(
+                  l10n.noUpcomingLesson,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: EngrewSpacing.lg),
+                EngrewButton(
+                  label: l10n.bookLesson,
+                  icon: Icons.add_rounded,
+                  variant: EngrewButtonVariant.accent,
+                  onPressed: widget.onBookTap,
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    EngrewAdaptiveImage(
+                      src: lesson.teacherAvatarUrl,
+                      size: 44,
+                      apiOrigin: apiOrigin,
+                      fallbackName: lesson.teacherName,
+                    ),
+                    const SizedBox(width: EngrewSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.nextLessonTitle,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: EngrewColors.olive300,
+                            ),
+                          ),
+                          Text(
+                            lesson.teacherName,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Chip(
+                      label: Text('${lesson.durationMinutes}m'),
+                      side: BorderSide.none,
+                      backgroundColor: Colors.white.withValues(alpha: 0.16),
+                      labelStyle: const TextStyle(color: Colors.white),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: EngrewSpacing.md),
+                Text(
+                  '${IsraelTime.formatDateShort(lesson.scheduledAt)} · '
+                  '${IsraelTime.format12h(lesson.scheduledAt)} '
+                  '${IsraelTime.abbreviation(lesson.scheduledAt)}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: EngrewColors.teal100,
+                  ),
+                ),
+                const SizedBox(height: EngrewSpacing.xs),
+                Text(
+                  l10n.startsIn(_formatCountdown(_remaining)),
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: EngrewSpacing.lg),
+                Wrap(
+                  spacing: EngrewSpacing.sm,
+                  runSpacing: EngrewSpacing.sm,
+                  children: [
+                    EngrewButton(
+                      label: l10n.joinZoomClass,
+                      icon: Icons.videocam_rounded,
+                      variant: EngrewButtonVariant.accent,
+                      onPressed: () async {
+                        final zoom = lesson.zoomLink;
+                        final uri = zoom != null && zoom.isNotEmpty
+                            ? Uri.tryParse(zoom)
+                            : null;
+                        if (uri != null &&
+                            await launchUrl(
+                              uri,
+                              mode: LaunchMode.externalApplication,
+                            )) {
+                          return;
+                        }
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Zoom link pending from teacher.'),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                    EngrewButton(
+                      label: l10n.bookLesson,
+                      icon: Icons.add_rounded,
+                      variant: EngrewButtonVariant.tonal,
+                      onPressed: widget.onBookTap,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _MetricTile extends StatelessWidget {
+  const _MetricTile({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: EngrewSpacing.sm,
+          vertical: EngrewSpacing.md,
+        ),
+        child: Column(
+          children: [
+            Icon(icon, color: color, size: 22),
+            const SizedBox(height: 4),
+            Text(value, style: theme.textTheme.titleMedium),
+            Text(label, style: theme.textTheme.labelSmall),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuotaBadge extends StatelessWidget {
+  const _QuotaBadge({
+    required this.label,
+    required this.credits,
+    required this.creditsLabel,
+  });
+
+  final String label;
+  final int credits;
+  final String creditsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final active = credits > 0;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: EngrewSpacing.md,
+        vertical: EngrewSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: active
+            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.65)
+            : theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(EngrewRadii.md),
+        border: Border.all(
+          color: active
+              ? theme.colorScheme.primary.withValues(alpha: 0.4)
+              : theme.colorScheme.outline,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, style: theme.textTheme.labelLarge),
+          Text(creditsLabel, style: theme.textTheme.labelSmall),
+        ],
+      ),
+    );
+  }
+}

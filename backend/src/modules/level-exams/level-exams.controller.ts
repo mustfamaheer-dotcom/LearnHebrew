@@ -1,44 +1,45 @@
 import { Response } from 'express';
 import { AuthRequest } from '../../middleware/auth';
+import { asyncHandler } from '../../utils/asyncHandler';
 import * as service from './level-exams.service';
 
-export async function listExams(req: AuthRequest, res: Response) {
+export const listExams = asyncHandler<AuthRequest>(async (req, res) => {
   const exams = await service.listExams();
   res.json(exams);
-}
+});
 
-export async function createExam(req: AuthRequest, res: Response) {
+export const createExam = asyncHandler<AuthRequest>(async (req, res) => {
   const exam = await service.createExam(req.body);
   res.status(201).json(exam);
-}
+});
 
-export async function openExam(req: AuthRequest, res: Response) {
+export const openExam = asyncHandler<AuthRequest>(async (req, res) => {
   const attempt = await service.openExamForStudent(
     req.params.examId,
     req.params.studentId,
     req.user!.userId
   );
   res.json(attempt);
-}
+});
 
-export async function getMyExams(req: AuthRequest, res: Response) {
+export const getMyExams = asyncHandler<AuthRequest>(async (req, res) => {
   const attempts = await service.getStudentExams(req.user!.userId);
   res.json(attempts);
-}
+});
 
-export async function submitExam(req: AuthRequest, res: Response) {
+export const submitExam = asyncHandler<AuthRequest>(async (req, res) => {
   const result = await service.submitExamAttempt(
     req.params.id,
     req.user!.userId,
     req.body.answers
   );
   res.json(result);
-}
+});
 
-export async function adminReset(req: AuthRequest, res: Response) {
+export const adminReset = asyncHandler<AuthRequest>(async (req, res) => {
   const result = await service.adminResetExam(req.params.id);
   res.json(result);
-}
+});
 
 export async function deleteExam(req: AuthRequest, res: Response) {
   try {

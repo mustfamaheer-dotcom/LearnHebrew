@@ -16,6 +16,10 @@ const changePasswordSchema = z.object({
   newPassword: z.string().min(8),
 });
 
+const deleteAccountSchema = z.object({
+  password: z.string().min(1),
+});
+
 const updateProfileSchema = z.object({
   firstName: z.string().min(1).optional(),
   lastName: z.string().min(1).optional(),
@@ -136,6 +140,17 @@ export async function meHandler(req: AuthRequest, res: Response, next: NextFunct
   try {
     const user = await authService.getCurrentUser(req.user!.userId);
     res.json({ user });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteMeHandler(req: AuthRequest, res: Response, next: NextFunction) {
+  try {
+    const { password } = deleteAccountSchema.parse(req.body);
+    await authService.deleteMyAccount(req.user!.userId, password);
+    res.clearCookie('refreshToken');
+    res.json({ message: 'Account deleted successfully.' });
   } catch (error) {
     next(error);
   }
