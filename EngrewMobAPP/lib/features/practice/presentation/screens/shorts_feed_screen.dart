@@ -11,6 +11,7 @@ import '../../../../core/theme/engrew_colors.dart';
 import '../../../../core/theme/liquid_glass.dart';
 import '../../../../core/utils/drive_url_utils.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/glass/engrew_ambient_backdrop.dart';
 import '../../../../shared/media/engrew_adaptive_image.dart';
 import '../../domain/entities/practice_models.dart';
 import '../providers/practice_providers.dart';
@@ -154,299 +155,321 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final localeCode = ref.watch(localeProvider).languageCode;
     final apiOrigin = ref.watch(appEnvironmentProvider).apiOrigin;
     final shortsAsync = ref.watch(shortsFeedProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF020C11),
-      body: shortsAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: Color(0xFFD4AF37)),
-        ),
-        error: (err, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(EngrewSpacing.xl),
-            child: Text(
-              err.toString(),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white70),
+      backgroundColor: Colors.transparent,
+      body: EngrewAmbientBackdrop(
+        child: shortsAsync.when(
+          loading: () => Center(
+            child: CircularProgressIndicator(
+              color: EngrewColors.goldAccent(theme.brightness),
             ),
           ),
-        ),
-        data: (shorts) {
-          if (shorts.isEmpty) {
-            return Center(
+          error: (err, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(EngrewSpacing.xl),
               child: Text(
-                l10n.shortsEmpty,
-                style: const TextStyle(color: Colors.white70),
+                err.toString(),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: EngrewColors.mutedText(theme.brightness),
+                ),
               ),
-            );
-          }
+            ),
+          ),
+          data: (shorts) {
+            if (shorts.isEmpty) {
+              return Center(
+                child: Text(
+                  l10n.shortsEmpty,
+                  style: TextStyle(
+                    color: EngrewColors.mutedText(theme.brightness),
+                  ),
+                ),
+              );
+            }
 
-          return PageView.builder(
-            scrollDirection: Axis.vertical,
-            itemCount: shorts.length,
-            onPageChanged: (index) {
-              _stopPlayback();
-              _trackView(shorts[index].id);
-            },
-            itemBuilder: (context, index) {
-              final rawItem = shorts[index];
-              final item = _optimistic[rawItem.id] ?? rawItem;
-              final thumb = item.resolvedThumbnail;
-              final isPlaying =
-                  _playingShortId == item.id && _webController != null;
+            return PageView.builder(
+              scrollDirection: Axis.vertical,
+              itemCount: shorts.length,
+              onPageChanged: (index) {
+                _stopPlayback();
+                _trackView(shorts[index].id);
+              },
+              itemBuilder: (context, index) {
+                final rawItem = shorts[index];
+                final item = _optimistic[rawItem.id] ?? rawItem;
+                final thumb = item.resolvedThumbnail;
+                final isPlaying =
+                    _playingShortId == item.id && _webController != null;
 
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  // Base Mediterranean obsidian gradient
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0xFF04222D),
-                          Color(0xFF020C11),
-                          Color(0xFF020C11),
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Live inline video OR crisp uncropped thumbnail preview
+                    if (isPlaying)
+                      SafeArea(
+                        bottom: false,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 52, bottom: 165),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              WebViewWidget(controller: _webController!),
+                              if (_playerLoading)
+                                const Center(
+                                  child: CircularProgressIndicator(
+                                    color: Color(0xFFD4AF37),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else ...[
+                      if (thumb != null)
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 84,
+                            ),
+                            child: EngrewAdaptiveImage(
+                              src: thumb,
+                              size: MediaQuery.sizeOf(context).width,
+                              apiOrigin: apiOrigin,
+                              fallbackName: item.title,
+                              fit: BoxFit.contain,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                          ),
+                        ),
+                      // Center Liquid Glass Play Button
+                      Center(
+                        child: GestureDetector(
+                          onTap: () => _startPlayback(item),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                              child: Container(
+                                width: 78,
+                                height: 78,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      Color(0xCC0E5A73),
+                                      Color(0xCC04222D),
+                                    ],
+                                  ),
+                                  border: Border.all(
+                                    color: const Color(0xFFE5C158),
+                                    width: 2,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFFD4AF37)
+                                          .withValues(alpha: 0.35),
+                                      blurRadius: 24,
+                                    ),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.play_arrow_rounded,
+                                  color: Colors.white,
+                                  size: 46,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    // Top translucent header pill
+                    PositionedDirectional(
+                      top: 0,
+                      start: EngrewSpacing.lg,
+                      end: EngrewSpacing.lg,
+                      child: SafeArea(
+                        bottom: false,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              _GlassPillBadge(
+                                icon: Icons.play_circle_filled_rounded,
+                                label:
+                                    '${index + 1} / ${shorts.length} · ${l10n.navShorts}',
+                              ),
+                              if (isPlaying)
+                                _GlassPillBadge(
+                                  icon: Icons.close_rounded,
+                                  label: 'Stop',
+                                  onTap: _stopPlayback,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Right-side Liquid Glass Action Rail
+                    PositionedDirectional(
+                      end: EngrewSpacing.md,
+                      bottom: 120,
+                      child: Column(
+                        children: [
+                          _GlassRailButton(
+                            icon: item.isLiked
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            color: item.isLiked
+                                ? Colors.redAccent
+                                : (isDark
+                                      ? Colors.white
+                                      : EngrewColors.teal900),
+                            label: '${item.likeCount}',
+                            onTap: () => _toggleLike(item),
+                          ),
+                          const SizedBox(height: EngrewSpacing.md),
+                          _GlassRailButton(
+                            icon: item.isSaved
+                                ? Icons.bookmark_rounded
+                                : Icons.bookmark_border_rounded,
+                            color: item.isSaved
+                                ? EngrewColors.goldAccent(theme.brightness)
+                                : (isDark
+                                      ? Colors.white
+                                      : EngrewColors.teal900),
+                            label: l10n.shortsSave,
+                            onTap: () => _toggleSave(item),
+                          ),
+                          const SizedBox(height: EngrewSpacing.md),
+                          _GlassRailButton(
+                            icon: Icons.open_in_new_rounded,
+                            color: isDark ? Colors.white : EngrewColors.teal900,
+                            label: 'Open',
+                            onTap: () {
+                              final uri = Uri.tryParse(item.videoUrl);
+                              if (uri != null) {
+                                launchUrl(
+                                  uri,
+                                  mode: LaunchMode.externalApplication,
+                                );
+                              }
+                            },
+                          ),
                         ],
                       ),
                     ),
-                  ),
 
-                  // Live inline video OR crisp uncropped thumbnail preview
-                  if (isPlaying)
-                    SafeArea(
-                      bottom: false,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 52, bottom: 165),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            WebViewWidget(controller: _webController!),
-                            if (_playerLoading)
-                              const Center(
-                                child: CircularProgressIndicator(
-                                  color: Color(0xFFD4AF37),
-                                ),
+                    // Bottom Liquid Glass Metadata Card
+                    PositionedDirectional(
+                      start: EngrewSpacing.md,
+                      end: 84,
+                      bottom: 112,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                          child: Container(
+                            padding: const EdgeInsets.all(EngrewSpacing.md),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(20),
+                              color: isDark
+                                  ? const Color(0x8804222D)
+                                  : Colors.white.withValues(alpha: 0.88),
+                              border: Border.all(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.2)
+                                    : EngrewColors.teal900.withValues(
+                                        alpha: 0.14,
+                                      ),
                               ),
-                          ],
-                        ),
-                      ),
-                    )
-                  else ...[
-                    if (thumb != null)
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 84,
-                          ),
-                          child: EngrewAdaptiveImage(
-                            src: thumb,
-                            size: MediaQuery.sizeOf(context).width,
-                            apiOrigin: apiOrigin,
-                            fallbackName: item.title,
-                            fit: BoxFit.contain,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                        ),
-                      ),
-                    // Center Liquid Glass Play Button
-                    Center(
-                      child: GestureDetector(
-                        onTap: () => _startPlayback(item),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: BackdropFilter(
-                            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                            child: Container(
-                              width: 78,
-                              height: 78,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    Color(0xCC0E5A73),
-                                    Color(0xCC04222D),
-                                  ],
+                              boxShadow: isDark
+                                  ? null
+                                  : [
+                                      BoxShadow(
+                                        color: EngrewColors.teal900.withValues(
+                                          alpha: 0.08,
+                                        ),
+                                        blurRadius: 16,
+                                        offset: const Offset(0, 6),
+                                      ),
+                                    ],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (item.levelCode != null)
+                                  Container(
+                                    margin: const EdgeInsets.only(bottom: 6),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: EngrewColors.olive500.withValues(
+                                        alpha: 0.9,
+                                      ),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      item.levelCode!,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                Text(
+                                  item.localizedTitle(localeCode),
+                                  style: TextStyle(
+                                    color: isDark
+                                        ? Colors.white
+                                        : EngrewColors.slate900,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                                border: Border.all(
-                                  color: const Color(0xFFE5C158),
-                                  width: 2,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFFD4AF37)
-                                        .withValues(alpha: 0.35),
-                                    blurRadius: 24,
+                                if ((item.description ?? '').isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    item.description!,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: isDark
+                                          ? Colors.white70
+                                          : EngrewColors.slate600,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                 ],
-                              ),
-                              child: const Icon(
-                                Icons.play_arrow_rounded,
-                                color: Colors.white,
-                                size: 46,
-                              ),
+                              ],
                             ),
                           ),
                         ),
                       ),
                     ),
                   ],
-
-                  // Top translucent header pill
-                  PositionedDirectional(
-                    top: 0,
-                    start: EngrewSpacing.lg,
-                    end: EngrewSpacing.lg,
-                    child: SafeArea(
-                      bottom: false,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            _GlassPillBadge(
-                              icon: Icons.play_circle_filled_rounded,
-                              label:
-                                  '${index + 1} / ${shorts.length} · ${l10n.navShorts}',
-                            ),
-                            if (isPlaying)
-                              _GlassPillBadge(
-                                icon: Icons.close_rounded,
-                                label: 'Stop',
-                                onTap: _stopPlayback,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Right-side Liquid Glass Action Rail
-                  PositionedDirectional(
-                    end: EngrewSpacing.md,
-                    bottom: 120,
-                    child: Column(
-                      children: [
-                        _GlassRailButton(
-                          icon: item.isLiked
-                              ? Icons.favorite_rounded
-                              : Icons.favorite_border_rounded,
-                          color: item.isLiked ? Colors.redAccent : Colors.white,
-                          label: '${item.likeCount}',
-                          onTap: () => _toggleLike(item),
-                        ),
-                        const SizedBox(height: EngrewSpacing.md),
-                        _GlassRailButton(
-                          icon: item.isSaved
-                              ? Icons.bookmark_rounded
-                              : Icons.bookmark_border_rounded,
-                          color: item.isSaved
-                              ? const Color(0xFFF6DE96)
-                              : Colors.white,
-                          label: l10n.shortsSave,
-                          onTap: () => _toggleSave(item),
-                        ),
-                        const SizedBox(height: EngrewSpacing.md),
-                        _GlassRailButton(
-                          icon: Icons.open_in_new_rounded,
-                          color: Colors.white,
-                          label: 'Open',
-                          onTap: () {
-                            final uri = Uri.tryParse(item.videoUrl);
-                            if (uri != null) {
-                              launchUrl(
-                                uri,
-                                mode: LaunchMode.externalApplication,
-                              );
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Bottom Liquid Glass Metadata Card
-                  PositionedDirectional(
-                    start: EngrewSpacing.md,
-                    end: 84,
-                    bottom: 112,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(20),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                        child: Container(
-                          padding: const EdgeInsets.all(EngrewSpacing.md),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(20),
-                            color: const Color(0x8804222D),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.2),
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (item.levelCode != null)
-                                Container(
-                                  margin: const EdgeInsets.only(bottom: 6),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: EngrewColors.olive500.withValues(
-                                      alpha: 0.9,
-                                    ),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    item.levelCode!,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              Text(
-                                item.localizedTitle(localeCode),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              if ((item.description ?? '').isNotEmpty) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  item.description!,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          );
-        },
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }
@@ -461,6 +484,7 @@ class _GlassPillBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return GestureDetector(
       onTap: onTap,
       child: ClipRRect(
@@ -470,21 +494,31 @@ class _GlassPillBadge extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.42),
+              color: isDark
+                  ? Colors.black.withValues(alpha: 0.42)
+                  : Colors.white.withValues(alpha: 0.88),
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.22)
+                    : EngrewColors.teal900.withValues(alpha: 0.14),
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, color: const Color(0xFFF6DE96), size: 16),
+                Icon(
+                  icon,
+                  color: EngrewColors.goldText(Theme.of(context).brightness),
+                  size: 16,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   label,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : EngrewColors.teal900,
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
@@ -511,6 +545,7 @@ class _GlassRailButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return GestureDetector(
       onTap: onTap,
       child: Column(
@@ -523,11 +558,24 @@ class _GlassRailButton extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0x8804222D),
+                  color: isDark
+                      ? const Color(0x8804222D)
+                      : Colors.white.withValues(alpha: 0.88),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.25),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.25)
+                        : EngrewColors.teal900.withValues(alpha: 0.16),
                   ),
+                  boxShadow: isDark
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: EngrewColors.teal900.withValues(alpha: 0.12),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                 ),
                 child: Icon(icon, color: color, size: 24),
               ),
@@ -536,11 +584,13 @@ class _GlassRailButton extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             label,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: isDark ? Colors.white : EngrewColors.teal900,
               fontSize: 11,
-              fontWeight: FontWeight.w600,
-              shadows: [Shadow(color: Colors.black, blurRadius: 6)],
+              fontWeight: FontWeight.w700,
+              shadows: isDark
+                  ? const [Shadow(color: Colors.black, blurRadius: 6)]
+                  : null,
             ),
           ),
         ],
