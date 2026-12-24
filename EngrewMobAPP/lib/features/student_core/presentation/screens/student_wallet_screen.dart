@@ -57,26 +57,14 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: Text(l10n.walletTitle),
+        title: const Text('Wallet & Receipts'),
         actions: [
           IconButton(
             tooltip: 'Level Exams',
             icon: const Icon(Icons.quiz_outlined),
             onPressed: () => context.push(AppRoutes.studentExams),
           ),
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: EngrewSpacing.md),
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: EngrewColors.olive500,
-                foregroundColor: Colors.white,
-                visualDensity: VisualDensity.compact,
-              ),
-              onPressed: _openBuyPackageSheet,
-              icon: const Icon(Icons.add_card_rounded, size: 16),
-              label: const Text('Packages'),
-            ),
-          ),
+          const SizedBox(width: EngrewSpacing.xs),
         ],
       ),
       body: EngrewAmbientBackdrop(
@@ -124,6 +112,7 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
                       children: [
                         Expanded(
                           child: _SummaryStat(
+                            icon: Icons.south_west_rounded,
                             label: l10n.walletSummaryDeposited,
                             value: '${wallet.deposited}',
                             color: EngrewColors.liveLight,
@@ -132,6 +121,7 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
                         const SizedBox(width: EngrewSpacing.sm),
                         Expanded(
                           child: _SummaryStat(
+                            icon: Icons.north_east_rounded,
                             label: l10n.walletSummarySpent,
                             value: '${wallet.spent}',
                             color: EngrewColors.teal400,
@@ -140,9 +130,55 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
                         const SizedBox(width: EngrewSpacing.sm),
                         Expanded(
                           child: _SummaryStat(
+                            icon: Icons.replay_rounded,
                             label: l10n.walletSummaryRefunded,
                             value: '${wallet.refunded}',
                             color: const Color(0xFFF6DE96),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: EngrewSpacing.md),
+
+                    // Primary Quick Actions Row (zero AppBar crowding!)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: EngrewButton(
+                            label: 'Buy Packages',
+                            icon: Icons.add_card_rounded,
+                            variant: EngrewButtonVariant.accent,
+                            onPressed: _openBuyPackageSheet,
+                          ),
+                        ),
+                        const SizedBox(width: EngrewSpacing.sm),
+                        Expanded(
+                          child: SizedBox(
+                            height: 50,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                side: BorderSide(
+                                  color: Colors.white.withValues(alpha: 0.2),
+                                ),
+                                backgroundColor: Colors.white.withValues(
+                                  alpha: 0.06,
+                                ),
+                              ),
+                              onPressed: () =>
+                                  context.push(AppRoutes.studentExams),
+                              icon: const Icon(
+                                Icons.quiz_outlined,
+                                size: 18,
+                                color: Color(0xFFF6DE96),
+                              ),
+                              label: const Text(
+                                'Level Exams',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -159,19 +195,39 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
                         prefixIcon: const Icon(Icons.search_rounded),
                         filled: true,
                         fillColor: Colors.white.withValues(alpha: 0.08),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(EngrewRadii.pill),
-                          borderSide: BorderSide.none,
+                          borderSide: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.12),
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(EngrewRadii.pill),
+                          borderSide: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.12),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(EngrewRadii.pill),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFD4AF37),
+                            width: 1.3,
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(height: EngrewSpacing.sm),
 
-                    // Type Filter Chips
-                    SizedBox(
-                      height: 38,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
+                    // Balanced 4-Column Frosted Segmented Filter (no clipping!)
+                    LiquidGlassSurface(
+                      forceGlass: true,
+                      borderRadius: EngrewRadii.pill,
+                      padding: const EdgeInsets.all(4),
+                      child: Row(
                         children: [
                           for (final f in const [
                             ('ALL', 'All'),
@@ -179,29 +235,110 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
                             ('DEPOSITS', 'Deposits'),
                             ('REFUNDS', 'Refunds'),
                           ])
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(f.$2),
-                                selected: _filter == f.$1,
-                                onSelected: (_) =>
-                                    setState(() => _filter = f.$1),
+                            Expanded(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => setState(() => _filter = f.$1),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 9,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(
+                                      EngrewRadii.pill,
+                                    ),
+                                    color: _filter == f.$1
+                                        ? EngrewColors.olive500
+                                        : Colors.transparent,
+                                  ),
+                                  child: Text(
+                                    f.$2,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          fontSize: 12,
+                                          fontWeight: _filter == f.$1
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                          color: _filter == f.$1
+                                              ? Colors.white
+                                              : null,
+                                        ),
+                                  ),
+                                ),
                               ),
                             ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: EngrewSpacing.md),
+                    const SizedBox(height: EngrewSpacing.lg),
 
                     if (filtered.isEmpty)
                       LiquidGlassSurface(
                         forceGlass: true,
-                        borderRadius: 22,
-                        padding: const EdgeInsets.all(EngrewSpacing.xl),
-                        child: Text(
-                          l10n.transactionsEmpty,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium,
+                        borderRadius: 26,
+                        padding: const EdgeInsets.all(EngrewSpacing.xxl),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 60,
+                              height: 60,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: EngrewColors.teal500.withValues(
+                                  alpha: 0.16,
+                                ),
+                                border: Border.all(
+                                  color: EngrewColors.teal400.withValues(
+                                    alpha: 0.35,
+                                  ),
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.receipt_long_outlined,
+                                color: EngrewColors.teal400,
+                                size: 28,
+                              ),
+                            ),
+                            const SizedBox(height: EngrewSpacing.md),
+                            Text(
+                              l10n.transactionsEmpty,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Purchase a lesson package or book a 1-on-1 session to track receipts and refunds here.',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: Colors.white60,
+                                height: 1.35,
+                              ),
+                            ),
+                            const SizedBox(height: EngrewSpacing.lg),
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: EngrewColors.teal600,
+                                foregroundColor: Colors.white,
+                                shape: const StadiumBorder(),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 12,
+                                ),
+                              ),
+                              onPressed: _openBuyPackageSheet,
+                              icon: const Icon(
+                                Icons.add_card_rounded,
+                                size: 18,
+                              ),
+                              label: const Text('Browse Packages'),
+                            ),
+                          ],
                         ),
                       )
                     else
@@ -266,11 +403,13 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
 
 class _SummaryStat extends StatelessWidget {
   const _SummaryStat({
+    required this.icon,
     required this.label,
     required this.value,
     required this.color,
   });
 
+  final IconData icon;
   final String label;
   final String value;
   final Color color;
@@ -281,9 +420,14 @@ class _SummaryStat extends StatelessWidget {
     return LiquidGlassSurface(
       forceGlass: true,
       borderRadius: 20,
-      padding: const EdgeInsets.all(EngrewSpacing.md),
+      padding: const EdgeInsets.symmetric(
+        horizontal: EngrewSpacing.sm,
+        vertical: EngrewSpacing.md,
+      ),
       child: Column(
         children: [
+          Icon(icon, color: color, size: 16),
+          const SizedBox(height: 4),
           Text(
             value,
             style: theme.textTheme.titleLarge?.copyWith(
@@ -296,6 +440,7 @@ class _SummaryStat extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
             style: theme.textTheme.labelSmall,
           ),
         ],
