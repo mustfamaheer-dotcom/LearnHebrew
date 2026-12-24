@@ -13,7 +13,7 @@ import '../../../../shared/glass/liquid_glass_surface.dart';
 import '../../../../shared/widgets/engrew_button.dart';
 import '../../../student_core/data/student_extras_repository.dart';
 import '../../../student_core/presentation/providers/student_core_providers.dart';
-import '../providers/practice_providers.dart';
+import '../../domain/entities/practice_models.dart';
 
 /// Full-parity **Liquid Glass** Practice Hub (`S17` Homework + `S20` Games Arcade)
 /// with level/language filters and manual homework note submission.
@@ -185,8 +185,13 @@ class _PracticeHubScreenState extends ConsumerState<PracticeHubScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final localeCode = ref.watch(localeProvider).languageCode;
-    final gamesAsync = ref.watch(gamesCatalogProvider);
     final dashboardAsync = ref.watch(studentDashboardProvider);
+    final gamesFuture = ref
+        .watch(studentExtrasRepositoryProvider)
+        .fetchGamesFiltered(
+          targetLanguage: _langFilter == 'ALL' ? null : _langFilter,
+          level: _levelFilter == 'ALL' ? null : _levelFilter,
+        );
 
     return DefaultTabController(
       length: 2,
@@ -225,13 +230,76 @@ class _PracticeHubScreenState extends ConsumerState<PracticeHubScreen> {
             bottom: false,
             child: TabBarView(
               children: [
-                // Games Tab with Language & Level Filter Chips
+                // Games Tab matching exact website backend targetLanguage/level logic
                 Column(
                   children: [
+                    // Row 1: Crisp 3-Column Frosted Language Selector (zero clipping!)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
                         EngrewSpacing.lg,
                         EngrewSpacing.sm,
+                        EngrewSpacing.lg,
+                        0,
+                      ),
+                      child: LiquidGlassSurface(
+                        forceGlass: true,
+                        borderRadius: EngrewRadii.pill,
+                        padding: const EdgeInsets.all(4),
+                        child: Row(
+                          children: [
+                            for (final lang in const [
+                              ('ALL', 'All Languages'),
+                              ('he', 'Hebrew'),
+                              ('en', 'English'),
+                            ])
+                              Expanded(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () =>
+                                      setState(() => _langFilter = lang.$1),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(
+                                        EngrewRadii.pill,
+                                      ),
+                                      color: _langFilter == lang.$1
+                                          ? (theme.brightness == Brightness.dark
+                                                ? EngrewColors.olive500
+                                                : EngrewColors.teal800)
+                                          : Colors.transparent,
+                                    ),
+                                    child: Text(
+                                      lang.$2,
+                                      textAlign: TextAlign.center,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelMedium
+                                          ?.copyWith(
+                                            fontSize: 12,
+                                            fontWeight: _langFilter == lang.$1
+                                                ? FontWeight.w800
+                                                : FontWeight.w600,
+                                            color: _langFilter == lang.$1
+                                                ? Colors.white
+                                                : null,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    // Row 2: Dedicated Clean CEFR Level Pills
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        EngrewSpacing.lg,
+                        8,
                         EngrewSpacing.lg,
                         0,
                       ),
@@ -240,20 +308,6 @@ class _PracticeHubScreenState extends ConsumerState<PracticeHubScreen> {
                         child: ListView(
                           scrollDirection: Axis.horizontal,
                           children: [
-                            for (final lang in const [
-                              ('ALL', 'All Lang'),
-                              ('he', 'Hebrew'),
-                              ('en', 'English'),
-                            ])
-                              Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: ChoiceChip(
-                                  label: Text(lang.$2),
-                                  selected: _langFilter == lang.$1,
-                                  onSelected: (_) =>
-                                      setState(() => _langFilter = lang.$1),
-                                ),
-                              ),
                             for (final lvl in const [
                               'ALL',
                               'A1',
@@ -267,7 +321,10 @@ class _PracticeHubScreenState extends ConsumerState<PracticeHubScreen> {
                               Padding(
                                 padding: const EdgeInsets.only(right: 6),
                                 child: ChoiceChip(
-                                  label: Text(lvl == 'ALL' ? 'All Lvl' : lvl),
+                                  visualDensity: VisualDensity.compact,
+                                  label: Text(
+                                    lvl == 'ALL' ? 'All Levels' : lvl,
+                                  ),
                                   selected: _levelFilter == lvl,
                                   onSelected: (_) =>
                                       setState(() => _levelFilter = lvl),
@@ -278,35 +335,37 @@ class _PracticeHubScreenState extends ConsumerState<PracticeHubScreen> {
                       ),
                     ),
                     Expanded(
-                      child: gamesAsync.when(
-                        loading: () =>
-                            const Center(child: CircularProgressIndicator()),
-                        error: (err, _) => Center(child: Text(err.toString())),
-                        data: (allGames) {
-                          final games = allGames
-                              .where((g) {
-                                if (_levelFilter != 'ALL' &&
-                                    g.levelCode.toUpperCase() != _levelFilter) {
-                                  return false;
-                                }
-                                if (_langFilter != 'ALL') {
-                                  final hay =
-                                      '${g.title} ${g.levelCode} ${g.gameType}'
-                                          .toLowerCase();
-                                  if (_langFilter == 'he' &&
-                                      !hay.contains('hebrew') &&
-                                      !RegExp(r'[\u0590-\u05FF]')
-                                          .hasMatch(g.title)) {
-                                    // Keep game if backend didn't specify language text
-                                    return true;
-                                  }
-                                }
-                                return true;
-                              })
-                              .toList(growable: false);
+                      child: FutureBuilder<List<GameItem>>(
+                        future: gamesFuture,
+                        builder: (ctx, snap) {
+                          if (snap.connectionState == ConnectionState.waiting) {
+                            return const Center(
+                              child: CircularProgressIndicator(),
+                            );
+                          }
+                          if (snap.hasError) {
+                            return Center(child: Text(snap.error.toString()));
+                          }
+                          final games = snap.data ?? const <GameItem>[];
 
                           if (games.isEmpty) {
-                            return Center(child: Text(l10n.gamesEmpty));
+                            return Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(EngrewSpacing.xl),
+                                child: LiquidGlassSurface(
+                                  forceGlass: true,
+                                  borderRadius: 22,
+                                  padding: const EdgeInsets.all(
+                                    EngrewSpacing.xl,
+                                  ),
+                                  child: Text(
+                                    l10n.gamesEmpty,
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.bodyMedium,
+                                  ),
+                                ),
+                              ),
+                            );
                           }
                           return ListView.separated(
                             padding: const EdgeInsets.fromLTRB(
