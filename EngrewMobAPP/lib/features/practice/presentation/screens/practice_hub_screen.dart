@@ -28,13 +28,82 @@ class _PracticeHubScreenState extends ConsumerState<PracticeHubScreen> {
   String _levelFilter = 'ALL';
   String _langFilter = 'ALL';
 
-  (IconData, Color) _gameVisual(String gameType) {
+  (IconData, Color) _gameVisual(String gameType, String title) {
+    final t = title.toLowerCase();
+
+    // Match specific game title/mechanic first so every card feels unique.
+    if (t.contains('falling') || t.contains('נופלות')) {
+      return (Icons.arrow_downward_rounded, const Color(0xFF14B8A6));
+    }
+    if (t.contains('missing letter') || t.contains('אותיות חסרות')) {
+      return (Icons.abc_rounded, const Color(0xFFF472B6));
+    }
+    if (t.contains('odd one out') || t.contains('יוצא דופן')) {
+      return (Icons.filter_center_focus_rounded, const Color(0xFFFB7185));
+    }
+    if (t.contains('speed') || t.contains('sprint') || t.contains('מהיר')) {
+      return (Icons.bolt_rounded, const Color(0xFFF59E0B));
+    }
+    if (t.contains('travel') || t.contains('נסיעות') || t.contains('טיול')) {
+      return (Icons.flight_takeoff_rounded, const Color(0xFF38BDF8));
+    }
+    if (t.contains('technology') ||
+        t.contains('tech') ||
+        t.contains('טכנולוג')) {
+      return (Icons.memory_rounded, const Color(0xFF6366F1));
+    }
+    if (t.contains('restaurant') ||
+        t.contains('cafe') ||
+        t.contains('food') ||
+        t.contains('מסעדה') ||
+        t.contains('אוכל')) {
+      return (Icons.restaurant_rounded, const Color(0xFFFB923C));
+    }
+    if (t.contains('apartment') ||
+        t.contains('home') ||
+        t.contains('דירה') ||
+        t.contains('בית')) {
+      return (Icons.home_work_rounded, const Color(0xFF2DD4BF));
+    }
+    if (t.contains('work') ||
+        t.contains('business') ||
+        t.contains('עבודה') ||
+        t.contains('hi-tech')) {
+      return (Icons.work_rounded, const Color(0xFFFBBF24));
+    }
+    if (t.contains('alphabet') ||
+        t.contains('alef') ||
+        t.contains('letters') ||
+        t.contains('א-ב')) {
+      return (Icons.translate_rounded, const Color(0xFF34D399));
+    }
+    if (t.contains('number') || t.contains('מספרים')) {
+      return (Icons.pin_rounded, const Color(0xFF818CF8));
+    }
+    if (t.contains('shopping') || t.contains('market') || t.contains('קניות')) {
+      return (Icons.shopping_bag_rounded, const Color(0xFFEC4899));
+    }
+    if (t.contains('greeting') || t.contains('intro') || t.contains('שלום')) {
+      return (Icons.waving_hand_rounded, const Color(0xFFFDE047));
+    }
+    if (t.contains('verb') ||
+        t.contains('tense') ||
+        t.contains('פועל') ||
+        t.contains('זמן')) {
+      return (Icons.history_edu_rounded, const Color(0xFF60A5FA));
+    }
+
+    // Fallback by game type.
     return switch (gameType) {
       'SPEED_ROUND' => (Icons.bolt_rounded, const Color(0xFFF59E0B)),
       'MATCHING' => (Icons.grid_view_rounded, const Color(0xFF0EA5E9)),
       'QUIZ' => (Icons.quiz_rounded, const Color(0xFFA855F7)),
       'SENTENCE_BUILDER' => (Icons.view_week_rounded, EngrewColors.teal400),
       'WORD_SCRAMBLE' => (Icons.spellcheck_rounded, const Color(0xFFEC4899)),
+      'PRONUNCIATION' => (
+        Icons.record_voice_over_rounded,
+        const Color(0xFF22D3EE),
+      ),
       _ => (Icons.style_rounded, EngrewColors.olive400),
     };
   }
@@ -253,7 +322,10 @@ class _PracticeHubScreenState extends ConsumerState<PracticeHubScreen> {
                                 const SizedBox(height: EngrewSpacing.sm),
                             itemBuilder: (ctx, i) {
                               final game = games[i];
-                              final (icon, color) = _gameVisual(game.gameType);
+                              final (icon, color) = _gameVisual(
+                                game.gameType,
+                                '${game.title} ${game.titleHe}',
+                              );
                               return LiquidGlassSurface(
                                 forceGlass: true,
                                 borderRadius: 20,
