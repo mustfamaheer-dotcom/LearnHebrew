@@ -155,5 +155,9 @@
   "gameXpAwarded": "הרווחת +{xp} XP!",
   "@gameXpAwarded": {
     "placeholders": { "xp": { "type": "int" } }
-  }
+  },
+  "welcomeWord": "ברוכים",
+  "backWord": "השבים",
+  "orDivider": "או",
+  "takePlacementTest": "התחל מבחן התאמה"
 }

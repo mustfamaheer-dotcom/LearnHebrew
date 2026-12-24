@@ -155,5 +155,9 @@
   "gameXpAwarded": "ربحت +{xp} XP!",
   "@gameXpAwarded": {
     "placeholders": { "xp": { "type": "int" } }
-  }
+  },
+  "welcomeWord": "مرحباً",
+  "backWord": "بعودتك",
+  "orDivider": "أو",
+  "takePlacementTest": "ابدأ اختبار تحديد المستوى"
 }

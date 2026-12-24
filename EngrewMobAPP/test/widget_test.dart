@@ -17,9 +17,9 @@ void main() {
   });
 
   testWidgets(
-    'EngrewApp renders and switches locale between EN, HE (RTL), and AR (RTL)',
+    'EngrewApp opens directly on LoginScreen with Placement Test CTA and switches EN/HE/AR',
     (tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'engrew_language_pref': 'en'});
       final prefs = await SharedPreferences.getInstance();
 
       await tester.pumpWidget(
@@ -32,25 +32,29 @@ void main() {
           child: const EngrewApp(),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 1100));
 
-      expect(find.text('Engrew'), findsOneWidget);
-      expect(find.text('Phase 1 Foundation Ready'), findsOneWidget);
+      expect(find.text('Welcome'), findsOneWidget);
+      expect(find.text('Back'), findsOneWidget);
+      expect(find.text('Sign In'), findsOneWidget);
+      expect(find.text('Take Placement Test'), findsOneWidget);
 
-      await tester.tap(find.text('עברית'));
-      await tester.pumpAndSettle();
-      expect(find.text('תשתית שלב 1 מוכנה'), findsOneWidget);
+      // Cycle EN -> HE (RTL)
+      await tester.tap(find.text('EN'));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('התחל מבחן התאמה'), findsOneWidget);
       expect(
-        Directionality.of(tester.element(find.text('תשתית שלב 1 מוכנה'))),
+        Directionality.of(tester.element(find.text('התחל מבחן התאמה'))),
         TextDirection.rtl,
       );
 
-      await tester.tap(find.text('العربية'));
-      await tester.pumpAndSettle();
-      expect(find.text('تأسيس المرحلة الأولى جاهز'), findsOneWidget);
+      // Cycle HE -> AR (RTL)
+      await tester.tap(find.text('HE'));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('ابدأ اختبار تحديد المستوى'), findsOneWidget);
       expect(
         Directionality.of(
-          tester.element(find.text('تأسيس المرحلة الأولى جاهز')),
+          tester.element(find.text('ابدأ اختبار تحديد المستوى')),
         ),
         TextDirection.rtl,
       );

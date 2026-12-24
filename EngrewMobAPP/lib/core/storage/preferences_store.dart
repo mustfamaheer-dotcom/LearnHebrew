@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -29,7 +31,8 @@ class PreferencesStore {
   }
 
   Locale get locale {
-    final code = _prefs.getString(StorageKeys.languagePref);
+    final saved = _prefs.getString(StorageKeys.languagePref);
+    final code = saved ?? PlatformDispatcher.instance.locale.languageCode;
     return switch (code) {
       'he' => const Locale('he'),
       'ar' => const Locale('ar'),

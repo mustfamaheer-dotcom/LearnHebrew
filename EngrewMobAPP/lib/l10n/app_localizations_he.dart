@@ -416,4 +416,16 @@ class AppLocalizationsHe extends AppLocalizations {
   String gameXpAwarded(int xp) {
     return 'הרווחת +$xp XP!';
   }
+
+  @override
+  String get welcomeWord => 'ברוכים';
+
+  @override
+  String get backWord => 'השבים';
+
+  @override
+  String get orDivider => 'או';
+
+  @override
+  String get takePlacementTest => 'התחל מבחן התאמה';
 }

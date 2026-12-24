@@ -155,5 +155,9 @@
   "gameXpAwarded": "Earned +{xp} XP!",
   "@gameXpAwarded": {
     "placeholders": { "xp": { "type": "int" } }
-  }
+  },
+  "welcomeWord": "Welcome",
+  "backWord": "Back",
+  "orDivider": "or",
+  "takePlacementTest": "Take Placement Test"
 }

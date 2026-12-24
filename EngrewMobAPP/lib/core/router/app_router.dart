@@ -102,7 +102,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
-    initialLocation: AppRoutes.explore,
+    initialLocation: AppRoutes.login,
     refreshListenable: refresh,
     redirect: (context, state) {
       final authState = ref.read(authControllerProvider);

@@ -867,6 +867,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Earned +{xp} XP!'**
   String gameXpAwarded(int xp);
+
+  /// No description provided for @welcomeWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome'**
+  String get welcomeWord;
+
+  /// No description provided for @backWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get backWord;
+
+  /// No description provided for @orDivider.
+  ///
+  /// In en, this message translates to:
+  /// **'or'**
+  String get orDivider;
+
+  /// No description provided for @takePlacementTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Take Placement Test'**
+  String get takePlacementTest;
 }
 
 class _AppLocalizationsDelegate
