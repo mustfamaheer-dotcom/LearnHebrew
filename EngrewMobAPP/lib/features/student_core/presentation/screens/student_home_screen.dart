@@ -11,6 +11,8 @@ import '../../../../core/theme/engrew_colors.dart';
 import '../../../../core/theme/liquid_glass.dart';
 import '../../../../core/utils/israel_time.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/glass/engrew_ambient_backdrop.dart';
+import '../../../../shared/glass/liquid_glass_surface.dart';
 import '../../../../shared/media/engrew_adaptive_image.dart';
 import '../../../../shared/widgets/engrew_button.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
@@ -19,12 +21,7 @@ import '../../../notifications/presentation/screens/notifications_screen.dart';
 import '../../domain/entities/student_models.dart';
 import '../providers/student_core_providers.dart';
 
-/// Student Home Dashboard (`S11`) featuring:
-/// - Family Profile Switcher Pill (`S10`)
-/// - Coins, XP & Streak quick metrics
-/// - Live Lesson Countdown Island anchored to `Asia/Jerusalem`
-/// - Per-duration Session Quota Cards (`25m`, `40m`, `55m`)
-/// - Pending Homework summary
+/// Modern **Liquid Glass** Student Home Dashboard (`S11`).
 class StudentHomeScreen extends ConsumerWidget {
   const StudentHomeScreen({super.key});
 
@@ -43,8 +40,14 @@ class StudentHomeScreen extends ConsumerWidget {
     final user = authState.user;
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: Text(l10n.helloName(user.firstName)),
+        backgroundColor: Colors.transparent,
+        title: Text(
+          l10n.helloName(user.firstName),
+          style: theme.textTheme.titleLarge,
+        ),
         actions: [
           const FamilyProfileSwitcherPill(),
           const NotificationBellButton(),
@@ -56,171 +59,198 @@ class StudentHomeScreen extends ConsumerWidget {
           const SizedBox(width: EngrewSpacing.xs),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(studentDashboardProvider);
-          await ref.read(studentDashboardProvider.future);
-        },
-        child: dashboardAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (err, _) => ListView(
-            padding: const EdgeInsets.all(EngrewSpacing.xl),
-            children: [
-              Text(err.toString(), style: theme.textTheme.bodyMedium),
-              const SizedBox(height: EngrewSpacing.md),
-              EngrewButton(
-                label: l10n.retry,
-                onPressed: () => ref.invalidate(studentDashboardProvider),
-              ),
-            ],
-          ),
-          data: (dashboard) => ListView(
-            padding: const EdgeInsets.fromLTRB(
-              EngrewSpacing.lg,
-              EngrewSpacing.sm,
-              EngrewSpacing.lg,
-              120,
-            ),
-            children: [
-              if (dashboard.fromCache)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: EngrewSpacing.sm),
-                  child: Chip(
-                    avatar: const Icon(Icons.offline_bolt_outlined, size: 16),
-                    label: Text(l10n.offlineStatus),
-                  ),
-                ),
-
-              // Quick Gamification Metrics Strip
-              Row(
+      body: EngrewAmbientBackdrop(
+        child: SafeArea(
+          bottom: false,
+          child: RefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(studentDashboardProvider);
+              await ref.read(studentDashboardProvider.future);
+            },
+            child: dashboardAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (err, _) => ListView(
+                padding: const EdgeInsets.all(EngrewSpacing.xl),
                 children: [
-                  Expanded(
-                    child: _MetricTile(
-                      label: l10n.xpLabel,
-                      value: '${dashboard.totalPoints}',
-                      icon: Icons.bolt_rounded,
-                      color: EngrewColors.teal500,
-                    ),
-                  ),
-                  const SizedBox(width: EngrewSpacing.sm),
-                  Expanded(
-                    child: _MetricTile(
-                      label: l10n.coinsLabel,
-                      value: '${dashboard.coins}',
-                      icon: Icons.monetization_on_rounded,
-                      color: EngrewColors.warningLight,
-                    ),
-                  ),
-                  const SizedBox(width: EngrewSpacing.sm),
-                  Expanded(
-                    child: _MetricTile(
-                      label: l10n.streakLabel,
-                      value: '${dashboard.streakDays}d',
-                      icon: Icons.local_fire_department_rounded,
-                      color: EngrewColors.olive500,
-                    ),
+                  Text(err.toString(), style: theme.textTheme.bodyMedium),
+                  const SizedBox(height: EngrewSpacing.md),
+                  EngrewButton(
+                    label: l10n.retry,
+                    onPressed: () => ref.invalidate(studentDashboardProvider),
                   ),
                 ],
               ),
-              const SizedBox(height: EngrewSpacing.lg),
-
-              // Hero Live Lesson Countdown Island
-              _LiveLessonCountdownIsland(
-                lesson: dashboard.nextLesson,
-                onBookTap: () => context.push(AppRoutes.studentBook),
-              ),
-              const SizedBox(height: EngrewSpacing.xl),
-
-              // Session Balances Section
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              data: (dashboard) => ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  EngrewSpacing.lg,
+                  EngrewSpacing.sm,
+                  EngrewSpacing.lg,
+                  128,
+                ),
                 children: [
+                  if (dashboard.fromCache)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: EngrewSpacing.sm),
+                      child: Chip(
+                        avatar: const Icon(
+                          Icons.offline_bolt_outlined,
+                          size: 16,
+                        ),
+                        label: Text(l10n.offlineStatus),
+                      ),
+                    ),
+
+                  // Liquid Glass Bento Metric Tiles
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _GlassMetricTile(
+                          label: l10n.xpLabel,
+                          value: '${dashboard.totalPoints}',
+                          icon: Icons.bolt_rounded,
+                          color: EngrewColors.teal400,
+                        ),
+                      ),
+                      const SizedBox(width: EngrewSpacing.sm),
+                      Expanded(
+                        child: _GlassMetricTile(
+                          label: l10n.coinsLabel,
+                          value: '${dashboard.coins}',
+                          icon: Icons.monetization_on_rounded,
+                          color: const Color(0xFFF6DE96),
+                        ),
+                      ),
+                      const SizedBox(width: EngrewSpacing.sm),
+                      Expanded(
+                        child: _GlassMetricTile(
+                          label: l10n.streakLabel,
+                          value: '${dashboard.streakDays}d',
+                          icon: Icons.local_fire_department_rounded,
+                          color: EngrewColors.olive400,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: EngrewSpacing.lg),
+
+                  // Hero Live Lesson Countdown Island
+                  _LiveLessonCountdownIsland(
+                    lesson: dashboard.nextLesson,
+                    onBookTap: () => context.push(AppRoutes.studentBook),
+                  ),
+                  const SizedBox(height: EngrewSpacing.xl),
+
+                  // Session Credits
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        l10n.sessionBalancesTitle,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      TextButton(
+                        onPressed: () => context.push(AppRoutes.studentWallet),
+                        child: Text(
+                          l10n.walletTitle,
+                          style: const TextStyle(color: Color(0xFFD4AF37)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: EngrewSpacing.xs),
+                  LiquidGlassSurface(
+                    forceGlass: true,
+                    borderRadius: EngrewRadii.lg,
+                    padding: const EdgeInsets.all(EngrewSpacing.lg),
+                    child: dashboard.sessionBalances.isEmpty
+                        ? Row(
+                            children: [
+                              const Icon(
+                                Icons.confirmation_number_outlined,
+                                color: EngrewColors.teal400,
+                                size: 20,
+                              ),
+                              const SizedBox(width: EngrewSpacing.sm),
+                              Text(
+                                l10n.creditsLeft(0),
+                                style: theme.textTheme.bodyMedium,
+                              ),
+                            ],
+                          )
+                        : Wrap(
+                            spacing: EngrewSpacing.sm,
+                            runSpacing: EngrewSpacing.sm,
+                            children: [
+                              for (final b in dashboard.sessionBalances)
+                                _QuotaBadge(
+                                  label: b.labelForLocale(localeCode),
+                                  credits: b.balance,
+                                  creditsLabel: l10n.creditsLeft(b.balance),
+                                ),
+                            ],
+                          ),
+                  ),
+                  const SizedBox(height: EngrewSpacing.xl),
+
+                  // Pending Homework
                   Text(
-                    l10n.sessionBalancesTitle,
+                    l10n.pendingHomeworkTitle,
                     style: theme.textTheme.titleMedium,
                   ),
-                  TextButton(
-                    onPressed: () => context.push(AppRoutes.studentWallet),
-                    child: Text(l10n.walletTitle),
-                  ),
-                ],
-              ),
-              const SizedBox(height: EngrewSpacing.xs),
-              if (dashboard.sessionBalances.isEmpty)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(EngrewSpacing.lg),
-                    child: Text(
-                      l10n.creditsLeft(0),
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ),
-                )
-              else
-                Wrap(
-                  spacing: EngrewSpacing.sm,
-                  runSpacing: EngrewSpacing.sm,
-                  children: [
-                    for (final b in dashboard.sessionBalances)
-                      _QuotaBadge(
-                        label: b.labelForLocale(localeCode),
-                        credits: b.balance,
-                        creditsLabel: l10n.creditsLeft(b.balance),
+                  const SizedBox(height: EngrewSpacing.sm),
+                  if (dashboard.pendingHomework.isEmpty)
+                    LiquidGlassSurface(
+                      forceGlass: true,
+                      borderRadius: EngrewRadii.lg,
+                      padding: const EdgeInsets.all(EngrewSpacing.lg),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.check_circle_rounded,
+                            color: EngrewColors.liveDark,
+                          ),
+                          const SizedBox(width: EngrewSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              l10n.noPendingHomework,
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                          ),
+                        ],
                       ),
-                  ],
-                ),
-              const SizedBox(height: EngrewSpacing.xl),
-
-              // Pending Homework
-              Text(
-                l10n.pendingHomeworkTitle,
-                style: theme.textTheme.titleMedium,
-              ),
-              const SizedBox(height: EngrewSpacing.sm),
-              if (dashboard.pendingHomework.isEmpty)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(EngrewSpacing.lg),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.check_circle_rounded,
-                          color: EngrewColors.liveLight,
+                    )
+                  else
+                    for (final hw in dashboard.pendingHomework.take(3))
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: EngrewSpacing.sm,
                         ),
-                        const SizedBox(width: EngrewSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            l10n.noPendingHomework,
-                            style: theme.textTheme.bodyMedium,
+                        child: LiquidGlassSurface(
+                          forceGlass: true,
+                          borderRadius: EngrewRadii.lg,
+                          padding: EdgeInsets.zero,
+                          child: ListTile(
+                            leading: const Icon(
+                              Icons.assignment_outlined,
+                              color: EngrewColors.teal400,
+                            ),
+                            title: Text(
+                              hw.title,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            subtitle: Text(
+                              hw.status,
+                              style: theme.textTheme.labelSmall,
+                            ),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: () =>
+                                context.push(AppRoutes.homeworkSolve(hw.id)),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                for (final hw in dashboard.pendingHomework.take(3))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: EngrewSpacing.sm),
-                    child: Card(
-                      child: ListTile(
-                        leading: const Icon(
-                          Icons.assignment_outlined,
-                          color: EngrewColors.teal600,
-                        ),
-                        title: Text(
-                          hw.title,
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        subtitle: Text(
-                          hw.status,
-                          style: theme.textTheme.labelSmall,
-                        ),
-                        trailing: const Icon(Icons.chevron_right_rounded),
                       ),
-                    ),
-                  ),
-            ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -297,12 +327,23 @@ class _LiveLessonCountdownIslandState
     return Container(
       padding: const EdgeInsets.all(EngrewSpacing.xl),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(EngrewRadii.xl),
+        borderRadius: BorderRadius.circular(26),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [EngrewColors.teal800, EngrewColors.teal950],
+          colors: [Color(0xFF0E5A73), Color(0xFF062C3A), Color(0xFF031922)],
         ),
+        border: Border.all(
+          color: const Color(0xFFD4AF37).withValues(alpha: 0.45),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF04222D).withValues(alpha: 0.45),
+            blurRadius: 24,
+            offset: const Offset(0, 12),
+          ),
+        ],
       ),
       child: lesson == null
           ? Column(
@@ -311,10 +352,10 @@ class _LiveLessonCountdownIslandState
                 Text(
                   l10n.nextLessonTitle,
                   style: theme.textTheme.labelLarge?.copyWith(
-                    color: EngrewColors.olive300,
+                    color: const Color(0xFFF6DE96),
                   ),
                 ),
-                const SizedBox(height: EngrewSpacing.xs),
+                const SizedBox(height: 6),
                 Text(
                   l10n.noUpcomingLesson,
                   style: theme.textTheme.titleLarge?.copyWith(
@@ -337,7 +378,7 @@ class _LiveLessonCountdownIslandState
                   children: [
                     EngrewAdaptiveImage(
                       src: lesson.teacherAvatarUrl,
-                      size: 44,
+                      size: 46,
                       apiOrigin: apiOrigin,
                       fallbackName: lesson.teacherName,
                     ),
@@ -349,7 +390,7 @@ class _LiveLessonCountdownIslandState
                           Text(
                             l10n.nextLessonTitle,
                             style: theme.textTheme.labelSmall?.copyWith(
-                              color: EngrewColors.olive300,
+                              color: const Color(0xFFF6DE96),
                             ),
                           ),
                           Text(
@@ -378,7 +419,7 @@ class _LiveLessonCountdownIslandState
                     color: EngrewColors.teal100,
                   ),
                 ),
-                const SizedBox(height: EngrewSpacing.xs),
+                const SizedBox(height: 2),
                 Text(
                   l10n.startsIn(_formatCountdown(_remaining)),
                   style: theme.textTheme.headlineMedium?.copyWith(
@@ -429,8 +470,8 @@ class _LiveLessonCountdownIslandState
   }
 }
 
-class _MetricTile extends StatelessWidget {
-  const _MetricTile({
+class _GlassMetricTile extends StatelessWidget {
+  const _GlassMetricTile({
     required this.label,
     required this.value,
     required this.icon,
@@ -445,20 +486,28 @@ class _MetricTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: EngrewSpacing.sm,
-          vertical: EngrewSpacing.md,
-        ),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 22),
-            const SizedBox(height: 4),
-            Text(value, style: theme.textTheme.titleMedium),
-            Text(label, style: theme.textTheme.labelSmall),
-          ],
-        ),
+    return LiquidGlassSurface(
+      forceGlass: true,
+      borderRadius: 20,
+      padding: const EdgeInsets.symmetric(
+        horizontal: EngrewSpacing.sm,
+        vertical: EngrewSpacing.md,
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: color, size: 19),
+          ),
+          const SizedBox(height: 6),
+          Text(value, style: theme.textTheme.titleMedium),
+          Text(label, style: theme.textTheme.labelSmall),
+        ],
       ),
     );
   }
@@ -486,13 +535,13 @@ class _QuotaBadge extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: active
-            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.65)
-            : theme.colorScheme.surfaceContainerHighest,
+            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.72)
+            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(EngrewRadii.md),
         border: Border.all(
           color: active
-              ? theme.colorScheme.primary.withValues(alpha: 0.4)
-              : theme.colorScheme.outline,
+              ? const Color(0xFFD4AF37).withValues(alpha: 0.5)
+              : theme.colorScheme.outline.withValues(alpha: 0.4),
         ),
       ),
       child: Column(
