@@ -98,179 +98,182 @@ class _ForceChangePasswordScreenState
         backgroundColor: Colors.transparent,
         title: Text(l10n.changePassword),
       ),
-      body: EngrewAmbientBackdrop(
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              EngrewSpacing.lg,
-              EngrewSpacing.md,
-              EngrewSpacing.lg,
-              EngrewSpacing.xxxl,
-            ),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: EngrewSpacing.sm),
+      body: SizedBox.expand(
+        child: EngrewAmbientBackdrop(
+          child: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                EngrewSpacing.lg,
+                EngrewSpacing.md,
+                EngrewSpacing.lg,
+                EngrewSpacing.xxxl,
+              ),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: EngrewSpacing.sm),
 
-                  // Glowing Shield Hero Badge
-                  Center(
-                    child: Container(
-                      width: 88,
-                      height: 88,
-                      padding: const EdgeInsets.all(3),
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Color(0xFFF6DE96),
-                            Color(0xFFD4AF37),
-                            EngrewColors.olive500,
+                    // Glowing Shield Hero Badge
+                    Center(
+                      child: Container(
+                        width: 88,
+                        height: 88,
+                        padding: const EdgeInsets.all(3),
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color(0xFFF6DE96),
+                              Color(0xFFD4AF37),
+                              EngrewColors.olive500,
+                            ],
+                          ),
+                        ),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: isDark
+                                ? const Color(0xFF0A222C)
+                                : const Color(0xFFF0F8FA),
+                          ),
+                          child: const Icon(
+                            Icons.shield_rounded,
+                            size: 42,
+                            color: Color(0xFFD4AF37),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: EngrewSpacing.lg),
+
+                    Text(
+                      l10n.changePassword,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: EngrewSpacing.xs),
+                    Text(
+                      'Keep your account secure with a strong personal password.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.72)
+                            : EngrewColors.slate600,
+                      ),
+                    ),
+                    const SizedBox(height: EngrewSpacing.xl),
+
+                    if (_error != null) ...[
+                      LiquidGlassSurface(
+                        forceGlass: true,
+                        borderRadius: 16,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: EngrewSpacing.md,
+                          vertical: EngrewSpacing.sm,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.error_outline_rounded,
+                              color: theme.colorScheme.error,
+                              size: 20,
+                            ),
+                            const SizedBox(width: EngrewSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                _error!,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.error,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: isDark
-                              ? const Color(0xFF0A222C)
-                              : const Color(0xFFF0F8FA),
-                        ),
-                        child: const Icon(
-                          Icons.shield_rounded,
-                          size: 42,
-                          color: Color(0xFFD4AF37),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: EngrewSpacing.lg),
+                      const SizedBox(height: EngrewSpacing.md),
+                    ],
 
-                  Text(
-                    l10n.changePassword,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: EngrewSpacing.xs),
-                  Text(
-                    l10n.forceChangePwSubtitle,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.72)
-                          : EngrewColors.slate600,
-                    ),
-                  ),
-                  const SizedBox(height: EngrewSpacing.xl),
-
-                  if (_error != null) ...[
+                    // Frosted Glass Form Card
                     LiquidGlassSurface(
                       forceGlass: true,
-                      borderRadius: 16,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: EngrewSpacing.md,
-                        vertical: EngrewSpacing.sm,
-                      ),
-                      child: Row(
+                      borderRadius: 26,
+                      padding: const EdgeInsets.all(EngrewSpacing.xl),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Icon(
-                            Icons.error_outline_rounded,
-                            color: theme.colorScheme.error,
-                            size: 20,
+                          _GlassPasswordField(
+                            controller: _currentController,
+                            label: 'Current Password',
+                            obscureText: _hideCurrent,
+                            icon: Icons.key_rounded,
+                            onToggleObscure: () =>
+                                setState(() => _hideCurrent = !_hideCurrent),
+                            validator: (v) => (v ?? '').isEmpty
+                                ? l10n.passwordRequired
+                                : null,
                           ),
-                          const SizedBox(width: EngrewSpacing.sm),
-                          Expanded(
-                            child: Text(
-                              _error!,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.error,
-                                fontWeight: FontWeight.w600,
+                          const SizedBox(height: EngrewSpacing.md),
+                          _GlassPasswordField(
+                            controller: _newController,
+                            label: 'New Password',
+                            obscureText: _hideNew,
+                            icon: Icons.lock_outline_rounded,
+                            onToggleObscure: () =>
+                                setState(() => _hideNew = !_hideNew),
+                            validator: (v) => (v ?? '').length < 8
+                                ? l10n.passwordTooShort
+                                : null,
+                          ),
+                          const SizedBox(height: EngrewSpacing.md),
+                          _GlassPasswordField(
+                            controller: _confirmController,
+                            label: 'Confirm Password',
+                            obscureText: _hideConfirm,
+                            icon: Icons.verified_user_outlined,
+                            onToggleObscure: () =>
+                                setState(() => _hideConfirm = !_hideConfirm),
+                            validator: (v) => v != _newController.text
+                                ? l10n.passwordsDoNotMatch
+                                : null,
+                          ),
+                          const SizedBox(height: EngrewSpacing.lg),
+
+                          // Compact requirement pills
+                          Wrap(
+                            spacing: EngrewSpacing.sm,
+                            runSpacing: EngrewSpacing.xs,
+                            children: [
+                              _RequirementPill(
+                                label: '8+ characters',
+                                met: hasLength,
                               ),
-                            ),
+                              _RequirementPill(
+                                label: 'Passwords match',
+                                met: matches,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: EngrewSpacing.xl),
+
+                          EngrewButton(
+                            label: l10n.save,
+                            icon: Icons.check_circle_outline_rounded,
+                            variant: EngrewButtonVariant.accent,
+                            isLoading: _submitting,
+                            onPressed: _submit,
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: EngrewSpacing.md),
                   ],
-
-                  // Frosted Glass Form Card
-                  LiquidGlassSurface(
-                    forceGlass: true,
-                    borderRadius: 26,
-                    padding: const EdgeInsets.all(EngrewSpacing.xl),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _GlassPasswordField(
-                          controller: _currentController,
-                          label: l10n.currentPasswordLabel,
-                          obscureText: _hideCurrent,
-                          icon: Icons.key_rounded,
-                          onToggleObscure: () =>
-                              setState(() => _hideCurrent = !_hideCurrent),
-                          validator: (v) =>
-                              (v ?? '').isEmpty ? l10n.passwordRequired : null,
-                        ),
-                        const SizedBox(height: EngrewSpacing.md),
-                        _GlassPasswordField(
-                          controller: _newController,
-                          label: l10n.newPasswordLabel,
-                          obscureText: _hideNew,
-                          icon: Icons.lock_outline_rounded,
-                          onToggleObscure: () =>
-                              setState(() => _hideNew = !_hideNew),
-                          validator: (v) => (v ?? '').length < 8
-                              ? l10n.passwordTooShort
-                              : null,
-                        ),
-                        const SizedBox(height: EngrewSpacing.md),
-                        _GlassPasswordField(
-                          controller: _confirmController,
-                          label: l10n.confirmPasswordLabel,
-                          obscureText: _hideConfirm,
-                          icon: Icons.verified_user_outlined,
-                          onToggleObscure: () =>
-                              setState(() => _hideConfirm = !_hideConfirm),
-                          validator: (v) => v != _newController.text
-                              ? l10n.passwordsDoNotMatch
-                              : null,
-                        ),
-                        const SizedBox(height: EngrewSpacing.lg),
-
-                        // Compact requirement pills
-                        Wrap(
-                          spacing: EngrewSpacing.sm,
-                          runSpacing: EngrewSpacing.xs,
-                          children: [
-                            _RequirementPill(
-                              label: '8+ characters',
-                              met: hasLength,
-                            ),
-                            _RequirementPill(
-                              label: 'Passwords match',
-                              met: matches,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: EngrewSpacing.xl),
-
-                        EngrewButton(
-                          label: l10n.save,
-                          icon: Icons.check_circle_outline_rounded,
-                          variant: EngrewButtonVariant.accent,
-                          isLoading: _submitting,
-                          onPressed: _submit,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -367,23 +370,27 @@ class _RequirementPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeColor = EngrewColors.olive400;
+    final activeColor = isDark ? EngrewColors.olive400 : EngrewColors.olive700;
     final inactiveColor = isDark
-        ? Colors.white.withValues(alpha: 0.5)
-        : EngrewColors.slate400;
+        ? Colors.white.withValues(alpha: 0.62)
+        : EngrewColors.slate600;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(EngrewRadii.pill),
         color: met
-            ? activeColor.withValues(alpha: 0.16)
-            : Colors.white.withValues(alpha: isDark ? 0.05 : 0.45),
+            ? activeColor.withValues(alpha: isDark ? 0.16 : 0.12)
+            : (isDark
+                  ? Colors.white.withValues(alpha: 0.05)
+                  : EngrewColors.teal900.withValues(alpha: 0.05)),
         border: Border.all(
           color: met
               ? activeColor.withValues(alpha: 0.55)
-              : Colors.white.withValues(alpha: isDark ? 0.12 : 0.5),
+              : (isDark
+                    ? Colors.white.withValues(alpha: 0.14)
+                    : EngrewColors.teal900.withValues(alpha: 0.14)),
         ),
       ),
       child: Row(
