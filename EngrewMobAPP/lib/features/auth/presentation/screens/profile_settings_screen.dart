@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/errors/app_failure.dart';
 import '../../../../core/providers/core_providers.dart';
+import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/engrew_colors.dart';
 import '../../../../core/theme/liquid_glass.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -276,6 +278,12 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
             ),
           ),
           const SizedBox(height: EngrewSpacing.xl),
+          OutlinedButton.icon(
+            onPressed: () => context.push(AppRoutes.forceChangePassword),
+            icon: const Icon(Icons.lock_reset_rounded),
+            label: Text(l10n.changePassword),
+          ),
+          const SizedBox(height: EngrewSpacing.sm),
           OutlinedButton.icon(
             onPressed: _confirmSignOut,
             icon: Icon(Icons.logout_rounded, color: theme.colorScheme.error),

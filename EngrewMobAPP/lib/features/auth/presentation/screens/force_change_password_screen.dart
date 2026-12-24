@@ -71,16 +71,7 @@ class _ForceChangePasswordScreenState
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: Text(l10n.forceChangePwTitle),
-        actions: [
-          TextButton(
-            onPressed: () => ref.read(authControllerProvider.notifier).logout(),
-            child: Text(l10n.signOut),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: Text(l10n.changePassword)),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(EngrewSpacing.lg),

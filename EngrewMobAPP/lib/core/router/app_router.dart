@@ -128,15 +128,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       if (authState is AuthAuthenticated) {
         final user = authState.user;
-        if (user.mustChangePw) {
-          return location == AppRoutes.forceChangePassword
-              ? null
-              : AppRoutes.forceChangePassword;
-        }
         if (location == AppRoutes.splash ||
             location == AppRoutes.login ||
-            location == AppRoutes.explore ||
-            location == AppRoutes.forceChangePassword) {
+            location == AppRoutes.explore) {
           return AppRoutes.homeForRole(user.role);
         }
       }

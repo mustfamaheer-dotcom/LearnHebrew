@@ -63,11 +63,7 @@ class _SplashIntroScreenState extends ConsumerState<SplashIntroScreen>
     ref.read(introCompletedProvider.notifier).markDone();
     final authState = ref.read(authControllerProvider);
     if (authState is AuthAuthenticated) {
-      context.go(
-        authState.user.mustChangePw
-            ? AppRoutes.forceChangePassword
-            : AppRoutes.homeForRole(authState.user.role),
-      );
+      context.go(AppRoutes.homeForRole(authState.user.role));
     } else {
       context.go(AppRoutes.login);
     }
