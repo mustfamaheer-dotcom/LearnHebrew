@@ -25,8 +25,12 @@ import '../../features/practice/presentation/screens/speed_round_game_screen.dar
 import '../../features/practice/presentation/screens/store_leaderboard_screen.dart';
 import '../../features/practice/presentation/screens/word_games_screen.dart';
 import '../../features/student_core/presentation/screens/student_booking_screen.dart';
+import '../../features/student_core/presentation/screens/student_certificates_screen.dart';
 import '../../features/student_core/presentation/screens/student_home_screen.dart';
 import '../../features/student_core/presentation/screens/student_lessons_screen.dart';
+import '../../features/student_core/presentation/screens/student_level_exams_screen.dart';
+import '../../features/student_core/presentation/screens/student_progress_screen.dart';
+import '../../features/student_core/presentation/screens/student_recordings_screen.dart';
 import '../../features/student_core/presentation/screens/student_wallet_screen.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/adaptive/adaptive_shell_scaffold.dart';
@@ -50,6 +54,10 @@ abstract final class AppRoutes {
   static const String studentWallet = '/student/wallet';
   static const String studentBook = '/student/book';
   static const String studentStore = '/student/store';
+  static const String studentRecordings = '/student/recordings';
+  static const String studentProgress = '/student/progress';
+  static const String studentExams = '/student/exams';
+  static const String studentCertificates = '/student/certificates';
   static const String gamePlayer = '/student/game';
   static const String quizPlayer = '/student/quiz';
   static const String matchingPlayer = '/student/matching';
@@ -167,6 +175,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.studentStore,
         builder: (_, _) => const StoreLeaderboardScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.studentRecordings,
+        builder: (_, _) => const StudentRecordingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.studentProgress,
+        builder: (_, _) => const StudentProgressScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.studentExams,
+        builder: (_, _) => const StudentLevelExamsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.studentCertificates,
+        builder: (_, _) => const StudentCertificatesScreen(),
       ),
       GoRoute(
         path: AppRoutes.gamePlayer,

@@ -138,6 +138,53 @@ class StudentHomeScreen extends ConsumerWidget {
                     lesson: dashboard.nextLesson,
                     onBookTap: () => context.push(AppRoutes.studentBook),
                   ),
+                  const SizedBox(height: EngrewSpacing.lg),
+
+                  // Quick Access Hub (all website student modules 1 tap away)
+                  SizedBox(
+                    height: 84,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        _QuickHubChip(
+                          icon: Icons.insights_rounded,
+                          label: 'Progress',
+                          color: EngrewColors.teal400,
+                          onTap: () => context.push(AppRoutes.studentProgress),
+                        ),
+                        const SizedBox(width: EngrewSpacing.sm),
+                        _QuickHubChip(
+                          icon: Icons.video_library_rounded,
+                          label: 'Recordings',
+                          color: EngrewColors.olive400,
+                          onTap: () =>
+                              context.push(AppRoutes.studentRecordings),
+                        ),
+                        const SizedBox(width: EngrewSpacing.sm),
+                        _QuickHubChip(
+                          icon: Icons.quiz_rounded,
+                          label: 'Exams',
+                          color: const Color(0xFFF6DE96),
+                          onTap: () => context.push(AppRoutes.studentExams),
+                        ),
+                        const SizedBox(width: EngrewSpacing.sm),
+                        _QuickHubChip(
+                          icon: Icons.workspace_premium_rounded,
+                          label: 'Certificates',
+                          color: const Color(0xFFD4AF37),
+                          onTap: () =>
+                              context.push(AppRoutes.studentCertificates),
+                        ),
+                        const SizedBox(width: EngrewSpacing.sm),
+                        _QuickHubChip(
+                          icon: Icons.storefront_rounded,
+                          label: 'Store',
+                          color: EngrewColors.teal300,
+                          onTap: () => context.push(AppRoutes.studentStore),
+                        ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: EngrewSpacing.xl),
 
                   // Session Credits
@@ -551,6 +598,49 @@ class _QuotaBadge extends StatelessWidget {
           Text(label, style: theme.textTheme.labelLarge),
           Text(creditsLabel, style: theme.textTheme.labelSmall),
         ],
+      ),
+    );
+  }
+}
+
+class _QuickHubChip extends StatelessWidget {
+  const _QuickHubChip({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        width: 92,
+        child: LiquidGlassSurface(
+          forceGlass: true,
+          borderRadius: 20,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 24),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

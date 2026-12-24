@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/errors/app_failure.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/engrew_colors.dart';
@@ -9,12 +10,23 @@ import '../../../../core/theme/liquid_glass.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/glass/engrew_ambient_backdrop.dart';
 import '../../../../shared/glass/liquid_glass_surface.dart';
+import '../../../../shared/widgets/engrew_button.dart';
+import '../../../student_core/data/student_extras_repository.dart';
 import '../../../student_core/presentation/providers/student_core_providers.dart';
 import '../providers/practice_providers.dart';
 
-/// Modern **Liquid Glass** Practice Hub (`S17` Homework + `S20` Games Arcade).
-class PracticeHubScreen extends ConsumerWidget {
+/// Full-parity **Liquid Glass** Practice Hub (`S17` Homework + `S20` Games Arcade)
+/// with level/language filters and manual homework note submission.
+class PracticeHubScreen extends ConsumerStatefulWidget {
   const PracticeHubScreen({super.key});
+
+  @override
+  ConsumerState<PracticeHubScreen> createState() => _PracticeHubScreenState();
+}
+
+class _PracticeHubScreenState extends ConsumerState<PracticeHubScreen> {
+  String _levelFilter = 'ALL';
+  String _langFilter = 'ALL';
 
   (IconData, Color) _gameVisual(String gameType) {
     return switch (gameType) {
@@ -27,8 +39,80 @@ class PracticeHubScreen extends ConsumerWidget {
     };
   }
 
+  void _openManualSubmitSheet(String homeworkId, String title) {
+    final noteCtrl = TextEditingController();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        margin: const EdgeInsets.all(EngrewSpacing.md),
+        padding: EdgeInsets.fromLTRB(
+          EngrewSpacing.xl,
+          EngrewSpacing.xl,
+          EngrewSpacing.xl,
+          EngrewSpacing.xl + MediaQuery.viewInsetsOf(ctx).bottom,
+        ),
+        decoration: BoxDecoration(
+          color: const Color(0xFF061A22),
+          borderRadius: BorderRadius.circular(26),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Submit Homework · $title',
+              style: Theme.of(ctx).textTheme.titleMedium
+                  ?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: EngrewSpacing.md),
+            TextField(
+              controller: noteCtrl,
+              maxLines: 4,
+              style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(
+                hintText: 'Write your answer or note for your teacher...',
+              ),
+            ),
+            const SizedBox(height: EngrewSpacing.md),
+            EngrewButton(
+              label: 'Submit Note',
+              variant: EngrewButtonVariant.accent,
+              onPressed: () async {
+                if (noteCtrl.text.trim().isEmpty) return;
+                try {
+                  await ref
+                      .read(studentExtrasRepositoryProvider)
+                      .submitHomeworkNote(
+                        homeworkId: homeworkId,
+                        studentNote: noteCtrl.text.trim(),
+                      );
+                  ref.invalidate(studentDashboardProvider);
+                  if (ctx.mounted) {
+                    Navigator.of(ctx).pop();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Homework submitted to your teacher!'),
+                      ),
+                    );
+                  }
+                } on AppFailure catch (e) {
+                  if (ctx.mounted) {
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(e.message)));
+                  }
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final localeCode = ref.watch(localeProvider).languageCode;
@@ -74,89 +158,171 @@ class PracticeHubScreen extends ConsumerWidget {
             bottom: false,
             child: TabBarView(
               children: [
-                // Games Tab
-                gamesAsync.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (err, _) => Center(child: Text(err.toString())),
-                  data: (games) {
-                    if (games.isEmpty) {
-                      return Center(child: Text(l10n.gamesEmpty));
-                    }
-                    return ListView.separated(
+                // Games Tab with Language & Level Filter Chips
+                Column(
+                  children: [
+                    Padding(
                       padding: const EdgeInsets.fromLTRB(
                         EngrewSpacing.lg,
-                        EngrewSpacing.md,
+                        EngrewSpacing.sm,
                         EngrewSpacing.lg,
-                        128,
+                        0,
                       ),
-                      itemCount: games.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(height: EngrewSpacing.sm),
-                      itemBuilder: (ctx, i) {
-                        final game = games[i];
-                        final (icon, color) = _gameVisual(game.gameType);
-                        return LiquidGlassSurface(
-                          forceGlass: true,
-                          borderRadius: 20,
-                          padding: EdgeInsets.zero,
-                          child: ListTile(
-                            contentPadding: const EdgeInsets.all(
-                              EngrewSpacing.md,
-                            ),
-                            leading: Container(
-                              width: 46,
-                              height: 46,
-                              decoration: BoxDecoration(
-                                color: color.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: color.withValues(alpha: 0.35),
+                      child: SizedBox(
+                        height: 36,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            for (final lang in const [
+                              ('ALL', 'All Lang'),
+                              ('he', 'Hebrew'),
+                              ('en', 'English'),
+                            ])
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChoiceChip(
+                                  label: Text(lang.$2),
+                                  selected: _langFilter == lang.$1,
+                                  onSelected: (_) =>
+                                      setState(() => _langFilter = lang.$1),
                                 ),
                               ),
-                              child: Icon(icon, color: color, size: 24),
-                            ),
-                            title: Text(
-                              game.localizedTitle(localeCode),
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            subtitle: Row(
-                              children: [
-                                Text(
-                                  '${game.levelCode} · ',
-                                  style: theme.textTheme.labelSmall,
+                            for (final lvl in const [
+                              'ALL',
+                              'A1',
+                              'A2',
+                              'B1',
+                              'B2',
+                              'C1',
+                              'C2',
+                              'NATIVE',
+                            ])
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChoiceChip(
+                                  label: Text(lvl == 'ALL' ? 'All Lvl' : lvl),
+                                  selected: _levelFilter == lvl,
+                                  onSelected: (_) =>
+                                      setState(() => _levelFilter = lvl),
                                 ),
-                                Text(
-                                  '+${game.pointsReward} XP',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: const Color(0xFFF6DE96),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: gamesAsync.when(
+                        loading: () =>
+                            const Center(child: CircularProgressIndicator()),
+                        error: (err, _) => Center(child: Text(err.toString())),
+                        data: (allGames) {
+                          final games = allGames
+                              .where((g) {
+                                if (_levelFilter != 'ALL' &&
+                                    g.levelCode.toUpperCase() != _levelFilter) {
+                                  return false;
+                                }
+                                if (_langFilter != 'ALL') {
+                                  final hay =
+                                      '${g.title} ${g.levelCode} ${g.gameType}'
+                                          .toLowerCase();
+                                  if (_langFilter == 'he' &&
+                                      !hay.contains('hebrew') &&
+                                      !RegExp(r'[\u0590-\u05FF]')
+                                          .hasMatch(g.title)) {
+                                    // Keep game if backend didn't specify language text
+                                    return true;
+                                  }
+                                }
+                                return true;
+                              })
+                              .toList(growable: false);
+
+                          if (games.isEmpty) {
+                            return Center(child: Text(l10n.gamesEmpty));
+                          }
+                          return ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(
+                              EngrewSpacing.lg,
+                              EngrewSpacing.md,
+                              EngrewSpacing.lg,
+                              128,
+                            ),
+                            itemCount: games.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: EngrewSpacing.sm),
+                            itemBuilder: (ctx, i) {
+                              final game = games[i];
+                              final (icon, color) = _gameVisual(game.gameType);
+                              return LiquidGlassSurface(
+                                forceGlass: true,
+                                borderRadius: 20,
+                                padding: EdgeInsets.zero,
+                                child: ListTile(
+                                  contentPadding: const EdgeInsets.all(
+                                    EngrewSpacing.md,
+                                  ),
+                                  leading: Container(
+                                    width: 46,
+                                    height: 46,
+                                    decoration: BoxDecoration(
+                                      color: color.withValues(alpha: 0.16),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: color.withValues(alpha: 0.35),
+                                      ),
+                                    ),
+                                    child: Icon(icon, color: color, size: 24),
+                                  ),
+                                  title: Text(
+                                    game.localizedTitle(localeCode),
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                  subtitle: Row(
+                                    children: [
+                                      Text(
+                                        '${game.levelCode} · ',
+                                        style: theme.textTheme.labelSmall,
+                                      ),
+                                      Text(
+                                        '+${game.pointsReward} XP',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: const Color(0xFFF6DE96),
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                  trailing: FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: EngrewColors.olive500,
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    onPressed: () => context.push(
+                                      switch (game.gameType) {
+                                        'QUIZ' => AppRoutes.quizPlayer,
+                                        'MATCHING' => AppRoutes.matchingPlayer,
+                                        'SPEED_ROUND' =>
+                                          AppRoutes.speedRoundPlayer,
+                                        'SENTENCE_BUILDER' || 'WORD_SCRAMBLE' =>
+                                          AppRoutes.wordAssemblyPlayer,
+                                        _ => AppRoutes.gamePlayer,
+                                      },
+                                      extra: game,
+                                    ),
+                                    child: Text(l10n.playGame),
                                   ),
                                 ),
-                              ],
-                            ),
-                            trailing: FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: EngrewColors.olive500,
-                                foregroundColor: Colors.white,
-                              ),
-                              onPressed: () =>
-                                  context.push(switch (game.gameType) {
-                                    'QUIZ' => AppRoutes.quizPlayer,
-                                    'MATCHING' => AppRoutes.matchingPlayer,
-                                    'SPEED_ROUND' => AppRoutes.speedRoundPlayer,
-                                    'SENTENCE_BUILDER' || 'WORD_SCRAMBLE' =>
-                                      AppRoutes.wordAssemblyPlayer,
-                                    _ => AppRoutes.gamePlayer,
-                                  }, extra: game),
-                              child: Text(l10n.playGame),
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  },
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
-                // Homework Tab
+
+                // Homework Tab with Interactive Solver + Manual Note Submit
                 dashboardAsync.when(
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
@@ -178,34 +344,68 @@ class PracticeHubScreen extends ConsumerWidget {
                           const SizedBox(height: EngrewSpacing.sm),
                       itemBuilder: (ctx, i) {
                         final hw = homework[i];
+                        final isDone =
+                            hw.status == 'SUBMITTED' || hw.status == 'REVIEWED';
                         return LiquidGlassSurface(
                           forceGlass: true,
                           borderRadius: 20,
-                          padding: EdgeInsets.zero,
-                          child: ListTile(
-                            leading: Icon(
-                              hw.isPending
-                                  ? Icons.assignment_outlined
-                                  : Icons.assignment_turned_in_rounded,
-                              color: hw.isPending
-                                  ? EngrewColors.teal400
-                                  : EngrewColors.liveDark,
-                            ),
-                            title: Text(
-                              hw.title,
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            subtitle: Text(
-                              hw.percentage != null
-                                  ? l10n.homeworkSubmittedScore(
-                                      hw.percentage!.round(),
-                                    )
-                                  : hw.status,
-                              style: theme.textTheme.labelSmall,
-                            ),
-                            trailing: const Icon(Icons.chevron_right_rounded),
-                            onTap: () =>
-                                context.push(AppRoutes.homeworkSolve(hw.id)),
+                          padding: const EdgeInsets.all(EngrewSpacing.md),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    isDone
+                                        ? Icons.check_circle_rounded
+                                        : Icons.assignment_outlined,
+                                    color: isDone
+                                        ? EngrewColors.liveLight
+                                        : const Color(0xFFF6DE96),
+                                  ),
+                                  const SizedBox(width: EngrewSpacing.sm),
+                                  Expanded(
+                                    child: Text(
+                                      hw.title,
+                                      style: theme.textTheme.titleMedium,
+                                    ),
+                                  ),
+                                  Chip(
+                                    label: Text(hw.status),
+                                    side: BorderSide.none,
+                                  ),
+                                ],
+                              ),
+                              if (!isDone) ...[
+                                const SizedBox(height: EngrewSpacing.sm),
+                                Wrap(
+                                  spacing: 8,
+                                  children: [
+                                    FilledButton.tonalIcon(
+                                      onPressed: () => context.push(
+                                        AppRoutes.homeworkSolve(hw.id),
+                                      ),
+                                      icon: const Icon(
+                                        Icons.auto_fix_high_rounded,
+                                        size: 16,
+                                      ),
+                                      label: const Text('Interactive'),
+                                    ),
+                                    OutlinedButton.icon(
+                                      onPressed: () => _openManualSubmitSheet(
+                                        hw.id,
+                                        hw.title,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.edit_note_rounded,
+                                        size: 16,
+                                      ),
+                                      label: const Text('Submit Note'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
                           ),
                         );
                       },

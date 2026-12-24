@@ -14,6 +14,7 @@ import '../../../../shared/glass/liquid_glass_surface.dart';
 import '../../../../shared/media/engrew_adaptive_image.dart';
 import '../../../../shared/widgets/engrew_button.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
+import '../../data/student_extras_repository.dart';
 import '../../domain/entities/student_models.dart';
 import '../providers/student_core_providers.dart';
 
@@ -37,6 +38,8 @@ class StudentBookingScreen extends ConsumerStatefulWidget {
 
 class _StudentBookingScreenState extends ConsumerState<StudentBookingScreen> {
   int _selectedDuration = 25;
+  bool _isRecurring = false;
+  int _weeksCount = 4;
   String? _selectedTeacherId;
   int? _selectedDayOfWeek;
   TeacherOpenSlot? _selectedSlot;
@@ -59,15 +62,29 @@ class _StudentBookingScreenState extends ConsumerState<StudentBookingScreen> {
 
     setState(() => _submitting = true);
     try {
-      await ref
-          .read(studentCoreRepositoryProvider)
-          .bookOneTimeLesson(
-            studentId: authState.user.studentLookupId,
-            teacherId: slot.teacherId,
-            scheduledAtUtc: scheduledUtc,
-            durationMinutes: _selectedDuration,
-            timeSlotId: slot.id,
-          );
+      if (_isRecurring) {
+        await ref
+            .read(studentExtrasRepositoryProvider)
+            .bookRegularLessons(
+              studentId: authState.user.studentLookupId,
+              teacherId: slot.teacherId,
+              durationMinutes: _selectedDuration,
+              weeksCount: _weeksCount,
+              recurringSlots: [
+                {'dayOfWeek': slot.dayOfWeek, 'startTime': slot.startTime},
+              ],
+            );
+      } else {
+        await ref
+            .read(studentCoreRepositoryProvider)
+            .bookOneTimeLesson(
+              studentId: authState.user.studentLookupId,
+              teacherId: slot.teacherId,
+              scheduledAtUtc: scheduledUtc,
+              durationMinutes: _selectedDuration,
+              timeSlotId: slot.id,
+            );
+      }
       ref.invalidate(studentDashboardProvider);
       ref.invalidate(studentLessonsProvider);
       ref.invalidate(studentWalletProvider);
@@ -199,6 +216,99 @@ class _StudentBookingScreenState extends ConsumerState<StudentBookingScreen> {
                       _selectedSlot != null ? 168 : 64,
                     ),
                     children: [
+                      // Booking Mode Toggle: One-Time vs Weekly Recurring
+                      LiquidGlassSurface(
+                        forceGlass: true,
+                        borderRadius: EngrewRadii.pill,
+                        padding: const EdgeInsets.all(4),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () =>
+                                    setState(() => _isRecurring = false),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(
+                                      EngrewRadii.pill,
+                                    ),
+                                    color: !_isRecurring
+                                        ? EngrewColors.teal600
+                                        : Colors.transparent,
+                                  ),
+                                  child: Text(
+                                    'One-Time Lesson',
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          color: !_isRecurring
+                                              ? Colors.white
+                                              : null,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () =>
+                                    setState(() => _isRecurring = true),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(
+                                      EngrewRadii.pill,
+                                    ),
+                                    color: _isRecurring
+                                        ? EngrewColors.olive500
+                                        : Colors.transparent,
+                                  ),
+                                  child: Text(
+                                    'Weekly Recurring',
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          color: _isRecurring
+                                              ? Colors.white
+                                              : null,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_isRecurring) ...[
+                        const SizedBox(height: EngrewSpacing.sm),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Text('Repeat for: '),
+                            for (final w in const [4, 8, 12])
+                              Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: ChoiceChip(
+                                  label: Text('$w wks'),
+                                  selected: _weeksCount == w,
+                                  onSelected: (_) =>
+                                      setState(() => _weeksCount = w),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: EngrewSpacing.lg),
+
                       // STEP 1: Duration Segmented Pill
                       _StepHeader(
                         step: '1',
