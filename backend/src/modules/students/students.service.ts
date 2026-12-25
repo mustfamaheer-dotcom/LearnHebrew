@@ -17,7 +17,19 @@ export async function listStudents() {
       },
       packages: {
         where: { status: 'ACTIVE' },
-        include: { package: true },
+        include: {
+          package: {
+            include: {
+              sessionItems: {
+                include: { sessionType: true },
+              },
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+      },
+      sessionBalances: {
+        include: { sessionType: true },
       },
       _count: {
         select: { lessons: true, homeworks: true },

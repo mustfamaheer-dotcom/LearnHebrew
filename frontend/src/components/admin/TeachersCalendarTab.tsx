@@ -50,6 +50,115 @@ const DAYS_HEADER = [
   { dayIndex: 0, labelEn: 'Sun', labelHe: 'ראשון', labelAr: 'الأحد', fullEn: 'Sunday', fullHe: 'יום ראשון', fullAr: 'يوم الأحد' },
 ];
 
+/** Format a local Date as YYYY-MM-DD without UTC midnight shift */
+function formatLocalDateStr(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/** Parse YYYY-MM-DD as local midnight (prevents off-by-one weekday shifts) */
+function parseLocalDateStr(dStr: string): Date {
+  const [y, m, day] = dStr.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, day || 1);
+}
+
+/** Convert an ISO timestamp to Israel (Asia/Jerusalem) date & HH:mm */
+function getIsraelDateAndTime(isoStr: string): { dateStr: string; timeStr: string; startMins: number } {
+  const date = new Date(isoStr);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jerusalem',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value || '00';
+  const hh = get('hour') === '24' ? '00' : get('hour');
+  const mm = get('minute');
+  return {
+    dateStr: `${get('year')}-${get('month')}-${get('day')}`,
+    timeStr: `${hh}:${mm}`,
+    startMins: Number(hh) * 60 + Number(mm),
+  };
+}
+
+function timeToMinutes(t: string): number {
+  const [h, m] = t.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+function addMinutesToTime(t: string, add: number): string {
+  const total = timeToMinutes(t) + add;
+  const h = Math.floor(total / 60) % 24;
+  const m = total % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+function normalizeDuration(raw?: number | null): 25 | 40 | 55 {
+  if (raw === 55) return 55;
+  if (raw === 40) return 40;
+  return 25;
+}
+
+export interface StudentPackageSummary {
+  durationMinutes: 25 | 40 | 55;
+  sessionTypeId?: string;
+  packageName: string | null;
+  remainingLessons: number;
+  totalLessons: number;
+  usedLessons: number;
+  maxWeeklyRegular: number;
+  hasActivePackage: boolean;
+}
+
+function extractStudentPackageInfo(student: any): StudentPackageSummary {
+  const balances: any[] = Array.isArray(student?.sessionBalances) ? student.sessionBalances : [];
+  const activeBalances = balances.filter((sb) => Number(sb.balance || 0) > 0);
+  const activePkg = Array.isArray(student?.packages) ? student.packages[0] : null;
+  const pkgItems: any[] = Array.isArray(activePkg?.package?.sessionItems) ? activePkg.package.sessionItems : [];
+
+  // Resolve duration: active positive session balance -> active package session item -> default 25
+  const primaryBalance = activeBalances[0] || balances[0];
+  const primaryPkgItem = pkgItems[0];
+  const rawDuration =
+    primaryBalance?.sessionType?.durationMinutes ??
+    primaryPkgItem?.sessionType?.durationMinutes ??
+    25;
+  const durationMinutes = normalizeDuration(Number(rawDuration));
+  const sessionTypeId = primaryBalance?.sessionType?.id || primaryPkgItem?.sessionType?.id;
+
+  const totalBalanceCredits = balances.reduce((sum, sb) => sum + Number(sb.balance || 0), 0);
+  const pkgTotal = Number(activePkg?.lessonsTotal || activePkg?.package?.totalLessons || 0);
+  const pkgUsed = Number(activePkg?.lessonsUsed || 0);
+  const pkgRemaining = Math.max(0, pkgTotal - pkgUsed);
+
+  const remainingLessons = totalBalanceCredits > 0 ? totalBalanceCredits : pkgRemaining;
+  const totalLessons = pkgTotal > 0 ? pkgTotal : remainingLessons;
+  const usedLessons = pkgTotal > 0 ? Math.min(pkgTotal, pkgUsed) : 0;
+
+  let maxWeeklyRegular = 1;
+  if (totalLessons >= 16) maxWeeklyRegular = 4;
+  else if (totalLessons >= 12) maxWeeklyRegular = 3;
+  else if (totalLessons >= 8) maxWeeklyRegular = 2;
+  else if (totalLessons >= 4) maxWeeklyRegular = 1;
+  else maxWeeklyRegular = Math.min(4, Math.max(1, Math.floor(remainingLessons / 4)));
+
+  return {
+    durationMinutes,
+    sessionTypeId,
+    packageName: activePkg?.package?.name || null,
+    remainingLessons,
+    totalLessons,
+    usedLessons,
+    maxWeeklyRegular,
+    hasActivePackage: Boolean(activePkg || remainingLessons > 0),
+  };
+}
+
 export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
   initialTeacherId,
   isTeacherSelfView = false,
@@ -86,6 +195,13 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
   // Modal state for viewing booked lesson details
   const [selectedLessonModal, setSelectedLessonModal] = useState<any | null>(null);
 
+  // Top-level Student Configuration (filters teacher availability dynamically to student's package duration)
+  const [configStudentId, setConfigStudentId] = useState<string>('');
+  const [configStudentSearch, setConfigStudentSearch] = useState<string>('');
+  const [isConfigStudentOpen, setIsConfigStudentOpen] = useState<boolean>(false);
+  const [highlightedConfigIdx, setHighlightedConfigIdx] = useState<number>(0);
+  const configStudentRef = React.useRef<HTMLDivElement>(null);
+
   // Quick-booking state inside the 4-Week Slot Breakdown Modal
   const [bookingStudentId, setBookingStudentId] = useState<string>('');
   const [bookingStudentSearch, setBookingStudentSearch] = useState<string>('');
@@ -96,7 +212,19 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
   const [bookingDuration, setBookingDuration] = useState<25 | 40 | 55>(25);
   const [bookingSingleDateStr, setBookingSingleDateStr] = useState<string>('');
 
-  // Close student combobox on outside click
+  // Close top-level student combobox on outside click
+  React.useEffect(() => {
+    if (!isConfigStudentOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (configStudentRef.current && !configStudentRef.current.contains(e.target as Node)) {
+        setIsConfigStudentOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    return () => document.removeEventListener('mousedown', onMouseDown);
+  }, [isConfigStudentOpen]);
+
+  // Close modal student combobox on outside click
   React.useEffect(() => {
     if (!isStudentDropdownOpen) return;
     const onMouseDown = (e: MouseEvent) => {
@@ -108,34 +236,71 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
     return () => document.removeEventListener('mousedown', onMouseDown);
   }, [isStudentDropdownOpen]);
 
-  // Reset booking selection whenever a new slot popover opens
-  React.useEffect(() => {
-    if (activePopover) {
-      const openWeeks = activePopover.targetDates.filter((w) => !w.isBooked);
-      setBookingType(openWeeks.length === 4 ? 'REGULAR' : 'ONE_TIME');
-      setBookingSingleDateStr(openWeeks[0]?.dateStr || '');
-      setBookingStudentSearch('');
-      setBookingStudentId('');
-      setIsStudentDropdownOpen(false);
-      setHighlightedStudentIdx(0);
-    }
-  }, [activePopover]);
-
-  // Fetch students list for Admin quick-booking
+  // Fetch students list for Admin Student Configuration + quick-booking
   const { data: studentsForBooking = [], isLoading: isLoadingStudentsForBooking } = useQuery({
     queryKey: ['adminStudentsForCalendarBooking'],
     queryFn: async () => {
       const res = await api.get('/students');
       return res.data?.students || res.data || [];
     },
-    enabled: !isTeacherSelfView && Boolean(activePopover),
+    enabled: !isTeacherSelfView,
     staleTime: 60 * 1000,
   });
+
+  const selectedConfigStudent = useMemo(() => {
+    const list = Array.isArray(studentsForBooking) ? studentsForBooking : [];
+    return list.find((s: any) => s.id === configStudentId) || null;
+  }, [studentsForBooking, configStudentId]);
+
+  const selectedConfigPkgInfo = useMemo(() => {
+    return selectedConfigStudent ? extractStudentPackageInfo(selectedConfigStudent) : null;
+  }, [selectedConfigStudent]);
+
+  // Active schedule duration: automatically adapts to the selected student's package duration (25m / 40m / 55m)
+  const activeDurationMinutes: 25 | 40 | 55 = selectedConfigPkgInfo?.durationMinutes || 25;
+
+  const filteredConfigStudents = useMemo(() => {
+    const q = configStudentSearch.trim().toLowerCase();
+    const list = Array.isArray(studentsForBooking) ? studentsForBooking : [];
+    if (!q) return list.slice(0, 30);
+    return list
+      .filter((s: any) => {
+        const name = `${s.user?.firstName || ''} ${s.user?.lastName || ''}`.toLowerCase();
+        const email = (s.user?.email || '').toLowerCase();
+        const phone = (s.user?.phone || '').toLowerCase();
+        return name.includes(q) || email.includes(q) || phone.includes(q);
+      })
+      .slice(0, 30);
+  }, [studentsForBooking, configStudentSearch]);
+
+  // Reset booking selection whenever a new slot popover opens (pre-filling top-level selected student & package duration)
+  React.useEffect(() => {
+    if (activePopover) {
+      const openWeeks = activePopover.targetDates.filter((w) => !w.isBooked);
+      const preferredType: 'REGULAR' | 'ONE_TIME' =
+        categoryFilter === 'ONE_TIME'
+          ? 'ONE_TIME'
+          : openWeeks.length === 4
+          ? 'REGULAR'
+          : 'ONE_TIME';
+      setBookingType(preferredType);
+      setBookingSingleDateStr(openWeeks[0]?.dateStr || '');
+      setBookingStudentSearch('');
+      setBookingStudentId(configStudentId || '');
+      setBookingDuration(selectedConfigPkgInfo?.durationMinutes || 25);
+      setIsStudentDropdownOpen(false);
+      setHighlightedStudentIdx(0);
+    }
+  }, [activePopover, configStudentId, selectedConfigPkgInfo, categoryFilter]);
 
   const selectedBookingStudent = useMemo(() => {
     const list = Array.isArray(studentsForBooking) ? studentsForBooking : [];
     return list.find((s: any) => s.id === bookingStudentId) || null;
   }, [studentsForBooking, bookingStudentId]);
+
+  const selectedBookingPkgInfo = useMemo(() => {
+    return selectedBookingStudent ? extractStudentPackageInfo(selectedBookingStudent) : null;
+  }, [selectedBookingStudent]);
 
   const filteredStudentsForBooking = useMemo(() => {
     const q = bookingStudentSearch.trim().toLowerCase();
@@ -161,7 +326,10 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
           teacherId: activeTeacher.id,
           studentId: bookingStudentId,
           durationMinutes: bookingDuration,
-          slots: [
+          ...(selectedBookingPkgInfo?.durationMinutes === bookingDuration && selectedBookingPkgInfo?.sessionTypeId
+            ? { sessionTypeId: selectedBookingPkgInfo.sessionTypeId }
+            : {}),
+          recurringSlots: [
             {
               dayOfWeek: activePopover.dayIndex,
               startTime: activePopover.time,
@@ -259,7 +427,7 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
     });
   }, [lessons, categoryFilter]);
 
-  // Calculate 4 upcoming dates for each dayOfWeek (Next 30 Days Window)
+  // Calculate 4 upcoming dates for each dayOfWeek (Next 30 Days Window) using local calendar dates (no UTC off-by-one shift)
   const day4WeekDates = useMemo(() => {
     const map: Record<number, string[]> = {};
     const now = new Date();
@@ -277,7 +445,7 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
       for (let w = 0; w < 4; w++) {
         const d = new Date(base);
         d.setDate(base.getDate() + w * 7);
-        dates.push(d.toISOString().split('T')[0]);
+        dates.push(formatLocalDateStr(d));
       }
       map[dayIndex] = dates;
     });
@@ -304,47 +472,67 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
     return Array.from(timeSet).sort();
   }, [slots, hideInactiveRows]);
 
-  // Helper to check 4-week availability for a slot (Time & Day)
-  const getSlot4WeekBreakdown = (dayIndex: number, timeStr: string) => {
-    const targetDates = day4WeekDates[dayIndex] || [];
-    
-    // Check if teacher has an active slot at this day/time
-    const hasSlotConfigured = slots.some((s: any) => {
-      const matchTime = s.startTime === timeStr;
-      if (!matchTime) return false;
+  // Helper to check if a teacher has a configured slot at (dayIndex, targetDateStr, timeStr)
+  const hasTeacherSlotAt = (dayIndex: number, targetDates: string[], checkTime: string) => {
+    return slots.some((s: any) => {
+      if (s.startTime !== checkTime) return false;
       if (s.dayOfWeek === dayIndex) return true;
       if (s.date) {
-        const dStr = new Date(s.date).toISOString().split('T')[0];
+        const dStr = formatLocalDateStr(new Date(s.date));
         return targetDates.includes(dStr);
       }
       return false;
     });
+  };
 
-    if (!hasSlotConfigured) {
+  // Helper to check 4-week availability for a slot (Time & Day), dynamically adapting to activeDurationMinutes (25m / 40m / 55m)
+  const getSlot4WeekBreakdown = (dayIndex: number, timeStr: string) => {
+    const targetDates = day4WeekDates[dayIndex] || [];
+    const needsTwoBlocks = activeDurationMinutes > 30;
+    const nextBlockTime = addMinutesToTime(timeStr, 30);
+
+    // Check if teacher has an active slot at this day/time
+    const hasFirstBlock = hasTeacherSlotAt(dayIndex, targetDates, timeStr);
+    if (!hasFirstBlock) {
       return null;
     }
 
+    // For 40m / 55m packages, the teacher must also have the consecutive 30-min block configured
+    const hasSecondBlock = !needsTwoBlocks || hasTeacherSlotAt(dayIndex, targetDates, nextBlockTime);
+    if (selectedConfigStudent && needsTwoBlocks && !hasSecondBlock) {
+      return null;
+    }
+
+    const slotStartMins = timeToMinutes(timeStr);
+    const slotEndMins = slotStartMins + activeDurationMinutes;
+
     // Breakdown for each of the 4 dates
     const weekDetails = targetDates.map((dStr) => {
-      // Find matching lesson on this date & time
+      // Find any active lesson overlapping [slotStartMins, slotEndMins) in Asia/Jerusalem timezone
       const bookedLesson = activeLessons.find((l: any) => {
-        const lDateStr = new Date(l.scheduledAt).toISOString().split('T')[0];
-        const [lh, lm] = [new Date(l.scheduledAt).getUTCHours(), new Date(l.scheduledAt).getUTCMinutes()];
-        // Note: scheduledAt can be matched or checked against slot time
-        const lTimeStr = `${String(lh).padStart(2, '0')}:${String(lm).padStart(2, '0')}`;
-        return lDateStr === dStr && (lTimeStr === timeStr || l.timeSlot?.startTime === timeStr);
+        const { dateStr: lDateStr, startMins: lStartMins } = getIsraelDateAndTime(l.scheduledAt);
+        if (lDateStr !== dStr) return false;
+        const lDur = Number(l.durationMinutes || 25);
+        const lEndMins = lStartMins + lDur;
+        return slotStartMins < lEndMins && slotEndMins > lStartMins;
       });
 
-      // Also check if timeSlot on this exact date is marked isBooked
-      const slotForDate = slots.find((s: any) => {
-        if (s.startTime !== timeStr) return false;
-        if (!s.date) return false;
-        return new Date(s.date).toISOString().split('T')[0] === dStr;
-      });
+      // Also check if timeSlot on this exact date is marked isBooked/unavailable (for block 1 or block 2)
+      const isDateSlotBlocked = (checkTime: string) => {
+        const slotForDate = slots.find((s: any) => {
+          if (s.startTime !== checkTime) return false;
+          if (!s.date) return false;
+          return formatLocalDateStr(new Date(s.date)) === dStr;
+        });
+        return slotForDate?.isBooked === true || slotForDate?.isAvailable === false;
+      };
 
-      const isBooked = !!bookedLesson || slotForDate?.isBooked === true || slotForDate?.isAvailable === false;
+      const isBooked =
+        !!bookedLesson ||
+        isDateSlotBlocked(timeStr) ||
+        (needsTwoBlocks && (!hasSecondBlock || isDateSlotBlocked(nextBlockTime)));
 
-      const dateObj = new Date(dStr);
+      const dateObj = parseLocalDateStr(dStr);
       const formattedDate = dateObj.toLocaleDateString(isAr ? 'ar-EG' : isHe ? 'he-IL' : 'en-US', {
         weekday: 'short',
         month: 'short',
@@ -400,7 +588,7 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
     for (let i = 0; i < 7; i++) {
       const d = new Date(monday);
       d.setDate(monday.getDate() + i);
-      const dStr = d.toISOString().split('T')[0];
+      const dStr = formatLocalDateStr(d);
       const isToday = d.toDateString() === new Date().toDateString();
 
       weekDays.push({
@@ -668,6 +856,243 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
         </div>
       </div>
 
+      {/* STUDENT CONFIGURATION CARD (Filters schedule dynamically by Student's Package Duration) */}
+      {!isTeacherSelfView && (
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <User className="w-4 h-4 text-brand-teal-700 dark:text-brand-teal-400" />
+                <span>
+                  {isAr ? 'اختيار الطالب وتصفية الجدول حسب الباقة' : isHe ? 'בחירת תלמיד וסינון הלוח לפי החבילה' : 'Student Configuration (Package-Based Schedule)'}
+                </span>
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                {isAr
+                  ? 'اختر الطالب لإعادة عرض فترات المعلم تلقائياً وفقاً لمدة باقة الطالب (25 / 40 / 55 دقيقة) ورصيده المتبقي.'
+                  : isHe
+                  ? 'בחר תלמיד כדי לסנן את זמינות המורה אוטומטית לפי אורך השיעור בחבילה (25 / 40 / 55 דק׳) והיתרה.'
+                  : 'Select a student to automatically recalculate the teacher’s schedule for their package duration (25m / 40m / 55m) and remaining credits.'}
+              </p>
+            </div>
+            {selectedConfigStudent && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-teal-50 dark:bg-brand-teal-950/70 border border-brand-teal-200 dark:border-brand-teal-800 text-brand-teal-800 dark:text-brand-teal-300 text-[11px] font-black self-start sm:self-auto">
+                <Clock className="w-3.5 h-3.5" />
+                <span>
+                  {isAr
+                    ? `عرض الفترات المناسبة لـ ${activeDurationMinutes} دقيقة`
+                    : isHe
+                    ? `מציג זמינות ל-${activeDurationMinutes} דק׳`
+                    : `Filtered for ${activeDurationMinutes}-min package`}
+                </span>
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* Searchable Student Selector */}
+            <div className="lg:col-span-5 relative" ref={configStudentRef}>
+              {selectedConfigStudent ? (
+                <div className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl border-2 border-brand-teal-600 dark:border-brand-teal-500 bg-brand-teal-50/30 dark:bg-brand-teal-950/30 shadow-2xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-[#062934] text-brand-olive-300 text-xs font-black flex items-center justify-center shrink-0 uppercase">
+                      {`${selectedConfigStudent.user?.firstName?.[0] || ''}${selectedConfigStudent.user?.lastName?.[0] || ''}` || 'S'}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-slate-900 dark:text-white truncate">
+                        {`${selectedConfigStudent.user?.firstName || ''} ${selectedConfigStudent.user?.lastName || ''}`.trim() || 'Student'}
+                      </p>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                        {selectedConfigStudent.user?.email || '—'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfigStudentId('');
+                      setConfigStudentSearch('');
+                      setActivePopover(null);
+                    }}
+                    title={isAr ? 'مسح اختيار الطالب' : isHe ? 'נקה בחירת תלמיד' : 'Clear selected student'}
+                    className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={configStudentSearch}
+                    onFocus={() => setIsConfigStudentOpen(true)}
+                    onChange={(e) => {
+                      setConfigStudentSearch(e.target.value);
+                      setIsConfigStudentOpen(true);
+                      setHighlightedConfigIdx(0);
+                    }}
+                    onKeyDown={(e) => {
+                      if (!isConfigStudentOpen && (e.key === 'ArrowDown' || e.key === 'Enter')) {
+                        setIsConfigStudentOpen(true);
+                        return;
+                      }
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        setHighlightedConfigIdx((prev) =>
+                          Math.min(prev + 1, Math.max(0, filteredConfigStudents.length - 1))
+                        );
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setHighlightedConfigIdx((prev) => Math.max(prev - 1, 0));
+                      } else if (e.key === 'Enter' && filteredConfigStudents[highlightedConfigIdx]) {
+                        e.preventDefault();
+                        setConfigStudentId(filteredConfigStudents[highlightedConfigIdx].id);
+                        setConfigStudentSearch('');
+                        setIsConfigStudentOpen(false);
+                        setActivePopover(null);
+                      } else if (e.key === 'Escape') {
+                        setIsConfigStudentOpen(false);
+                      }
+                    }}
+                    placeholder={
+                      isAr
+                        ? 'ابحث واختر الطالب لعرض الجدول حسب باقته...'
+                        : isHe
+                        ? 'חפש ובחר תלמיד לסינון הלוח לפי החבילה...'
+                        : 'Select student by name or email to match their package...'
+                    }
+                    className="w-full ps-10 pe-9 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-teal-500/30 focus:border-brand-teal-500 transition-all"
+                  />
+                  <ChevronDown
+                    className={`w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 end-3 pointer-events-none transition-transform ${
+                      isConfigStudentOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+
+                  {isConfigStudentOpen && (
+                    <div className="absolute z-40 mt-1.5 w-full max-h-64 overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl py-1.5 divide-y divide-slate-100/80 dark:divide-slate-800/80">
+                      {isLoadingStudentsForBooking ? (
+                        <div className="px-3 py-4 text-center text-xs text-slate-400">
+                          {isAr ? 'جارٍ تحميل الطلاب...' : isHe ? 'טוען תלמידים...' : 'Loading students...'}
+                        </div>
+                      ) : filteredConfigStudents.length === 0 ? (
+                        <div className="px-3 py-4 text-center text-xs text-slate-400">
+                          {isAr ? 'لا يوجد طلاب مطابقون' : isHe ? 'לא נמצאו תלמידים' : 'No matching students'}
+                        </div>
+                      ) : (
+                        filteredConfigStudents.map((s: any, idx: number) => {
+                          const fullName = `${s.user?.firstName || ''} ${s.user?.lastName || ''}`.trim() || 'Student';
+                          const initials = `${s.user?.firstName?.[0] || ''}${s.user?.lastName?.[0] || ''}` || 'S';
+                          const pkgInfo = extractStudentPackageInfo(s);
+                          const isHighlighted = idx === highlightedConfigIdx;
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onMouseEnter={() => setHighlightedConfigIdx(idx)}
+                              onClick={() => {
+                                setConfigStudentId(s.id);
+                                setConfigStudentSearch('');
+                                setIsConfigStudentOpen(false);
+                                setActivePopover(null);
+                              }}
+                              className={`w-full px-3 py-2.5 text-start flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                                isHighlighted
+                                  ? 'bg-brand-teal-50 dark:bg-brand-teal-950/60'
+                                  : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-brand-teal-800 dark:text-brand-teal-300 text-[11px] font-black flex items-center justify-center shrink-0 uppercase">
+                                  {initials}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{fullName}</p>
+                                  {s.user?.email && (
+                                    <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{s.user.email}</p>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="px-2 py-0.5 rounded-full bg-brand-teal-50 dark:bg-brand-teal-950/70 border border-brand-teal-200 dark:border-brand-teal-800 text-brand-teal-800 dark:text-brand-teal-300 text-[10px] font-black">
+                                  {pkgInfo.durationMinutes}m
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                                    pkgInfo.remainingLessons > 0
+                                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                                      : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500'
+                                  }`}
+                                >
+                                  {pkgInfo.remainingLessons} {isAr ? 'حصة' : isHe ? 'שיעורים' : 'left'}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Selected Student Package Eligibility Strip */}
+            <div className="lg:col-span-7">
+              {selectedConfigStudent && selectedConfigPkgInfo ? (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-850 border border-slate-200/80 dark:border-slate-800">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      {isAr ? 'الباقة' : isHe ? 'חבילה' : 'Package'}
+                    </p>
+                    <p className="text-xs font-black text-slate-900 dark:text-white truncate mt-0.5">
+                      {selectedConfigPkgInfo.packageName || (isAr ? 'بدون باقة نشطة' : isHe ? 'ללא חבילה פעילה' : 'No Active Pkg')}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-2xl bg-brand-teal-50/70 dark:bg-brand-teal-950/40 border border-brand-teal-200/80 dark:border-brand-teal-800">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-brand-teal-700 dark:text-brand-teal-300">
+                      {isAr ? 'مدة الحصة' : isHe ? 'אורך שיעור' : 'Duration'}
+                    </p>
+                    <p className="text-sm font-black text-brand-teal-900 dark:text-brand-teal-200 mt-0.5">
+                      {selectedConfigPkgInfo.durationMinutes} {isAr ? 'دقيقة' : isHe ? 'דק׳' : 'min'}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/70">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                      {isAr ? 'الرصيد المتبقي' : isHe ? 'יתרה' : 'Remaining'}
+                    </p>
+                    <p className="text-sm font-black text-emerald-800 dark:text-emerald-200 mt-0.5">
+                      {selectedConfigPkgInfo.remainingLessons}
+                      {selectedConfigPkgInfo.totalLessons > 0 ? ` / ${selectedConfigPkgInfo.totalLessons}` : ''}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/70">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                      {isAr ? 'أسبوعي منتظم' : isHe ? 'קבועים/שבוע' : 'Max Regular'}
+                    </p>
+                    <p className="text-sm font-black text-indigo-800 dark:text-indigo-200 mt-0.5">
+                      {selectedConfigPkgInfo.maxWeeklyRegular} {isAr ? '/ أسبوع' : isHe ? '/ שבוע' : '/ week'}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-850 border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2.5">
+                  <Info className="w-4 h-4 text-brand-teal-600 shrink-0" />
+                  <span>
+                    {isAr
+                      ? 'الجدول يعرض حالياً المواعيد الافتراضية (25 دقيقة). اختر طالباً لضبط الجدول تلقائياً على مدة باقته (25 / 40 / 55 دقيقة).'
+                      : isHe
+                      ? 'הלוח מציג כרגע זמינות ברירת מחדל (25 דק׳). בחר תלמיד כדי להתאים אוטומטית לאורך השיעור בחבילה שלו.'
+                      : 'Showing default 25-minute slots. Pick a student above to automatically filter availability to their package duration (25m / 40m / 55m).'}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* VIEW 1: 4-WEEK AVAILABILITY MATRIX (IMAGE 1 & IMAGE 3) */}
       {viewMode === 'matrix' && (
         <div className="space-y-4">
@@ -720,7 +1145,7 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
                         <Clock className="w-4 h-4 text-brand-teal-700 dark:text-brand-teal-400 mb-0.5" />
                         <span>{isAr ? 'الوقت' : isHe ? 'שעה' : 'Time'}</span>
                         <span className="text-[10px] text-slate-400 font-medium lowercase">
-                          {isAr ? '25 دقيقة' : isHe ? '25 דק׳' : '25 min'}
+                          {activeDurationMinutes} {isAr ? 'دقيقة' : isHe ? 'דק׳' : 'min'}
                         </span>
                       </div>
                     </th>
@@ -749,10 +1174,10 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
                               {timeStr}
                             </span>
                             <span className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">
-                              – {calculateSlotEndTime(timeStr, 25)}
+                              – {calculateSlotEndTime(timeStr, activeDurationMinutes)}
                             </span>
                             <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-brand-teal-50 dark:bg-brand-teal-950/60 text-brand-teal-800 dark:text-brand-teal-300 border border-brand-teal-200/60 dark:border-brand-teal-800">
-                              25m
+                              {activeDurationMinutes}m
                             </span>
                           </div>
                         </td>
@@ -952,23 +1377,27 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
 
                         {/* 7 Day Slot Cells (Pill Buttons as in Image 2) */}
                         {detailedWeekDates.map((d) => {
-                          // Check if there is an active lesson on this specific date & time
+                          const slotStartMins = timeToMinutes(timeStr);
+                          const slotEndMins = slotStartMins + activeDurationMinutes;
+                          // Check if there is an active lesson overlapping this slot window in Asia/Jerusalem
                           const matchingLesson = activeLessons.find((l: any) => {
-                            const lDateStr = new Date(l.scheduledAt).toISOString().split('T')[0];
-                            const [lh, lm] = [new Date(l.scheduledAt).getUTCHours(), new Date(l.scheduledAt).getUTCMinutes()];
-                            const lTimeStr = `${String(lh).padStart(2, '0')}:${String(lm).padStart(2, '0')}`;
-                            return lDateStr === d.dateStr && (lTimeStr === timeStr || l.timeSlot?.startTime === timeStr);
+                            const { dateStr: lDateStr, startMins: lStartMins } = getIsraelDateAndTime(l.scheduledAt);
+                            if (lDateStr !== d.dateStr) return false;
+                            const lEndMins = lStartMins + Number(l.durationMinutes || 25);
+                            return slotStartMins < lEndMins && slotEndMins > lStartMins;
                           });
 
-                          // Check if teacher has an open slot configured on this day & time
-                          const hasSlot = slots.some((s: any) => {
-                            if (s.startTime !== timeStr) return false;
-                            if (s.dayOfWeek === d.dayIndex) return true;
-                            if (s.date) {
-                              return new Date(s.date).toISOString().split('T')[0] === d.dateStr;
-                            }
-                            return false;
-                          });
+                          // Check if teacher has an open slot configured on this day & time (and next 30m block for 40m/55m)
+                          const checkConfigured = (t: string) =>
+                            slots.some((s: any) => {
+                              if (s.startTime !== t) return false;
+                              if (s.dayOfWeek === d.dayIndex) return true;
+                              if (s.date) return formatLocalDateStr(new Date(s.date)) === d.dateStr;
+                              return false;
+                            });
+                          const hasSlot =
+                            checkConfigured(timeStr) &&
+                            (activeDurationMinutes <= 30 || checkConfigured(addMinutesToTime(timeStr, 30)));
 
                           return (
                             <td
@@ -1142,7 +1571,7 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
                       {activePopover.dayLabel} • {activePopover.time}
                     </h3>
                     <span className="font-mono text-xs px-3 py-1 rounded-full bg-brand-teal-50 dark:bg-brand-teal-950/70 text-brand-teal-800 dark:text-brand-teal-300 font-extrabold border border-brand-teal-200 dark:border-brand-teal-800">
-                      {activePopover.time} – {calculateSlotEndTime(activePopover.time, 25)} (25m)
+                      {activePopover.time} – {calculateSlotEndTime(activePopover.time, bookingDuration)} ({bookingDuration}m)
                     </span>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1.5 flex flex-wrap items-center gap-2">
@@ -1257,7 +1686,7 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
                           <span>{w.formattedDate}</span>
                         </div>
                         <p className="text-[11px] font-mono font-bold text-slate-600 dark:text-slate-400 ps-5">
-                          {activePopover.time} – {calculateSlotEndTime(activePopover.time, w.lesson?.durationMinutes || 25)}
+                          {activePopover.time} – {calculateSlotEndTime(activePopover.time, w.lesson?.durationMinutes || bookingDuration)}
                         </p>
                       </div>
 
@@ -1427,7 +1856,9 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
                             } else if (e.key === 'Enter' && filteredStudentsForBooking[highlightedStudentIdx]) {
                               e.preventDefault();
                               const picked = filteredStudentsForBooking[highlightedStudentIdx];
+                              const pkg = extractStudentPackageInfo(picked);
                               setBookingStudentId(picked.id);
+                              setBookingDuration(pkg.durationMinutes);
                               setBookingStudentSearch('');
                               setIsStudentDropdownOpen(false);
                             } else if (e.key === 'Escape') {
@@ -1457,10 +1888,7 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
                               filteredStudentsForBooking.map((s: any, idx: number) => {
                                 const fullName = `${s.user?.firstName || ''} ${s.user?.lastName || ''}`.trim() || 'Student';
                                 const initials = `${s.user?.firstName?.[0] || ''}${s.user?.lastName?.[0] || ''}` || 'S';
-                                const credits = (s.sessionBalances || []).reduce(
-                                  (sum: number, sb: any) => sum + Number(sb.balance || 0),
-                                  0
-                                );
+                                const pkgInfo = extractStudentPackageInfo(s);
                                 const isHighlighted = idx === highlightedStudentIdx;
                                 return (
                                   <button
@@ -1469,6 +1897,7 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
                                     onMouseEnter={() => setHighlightedStudentIdx(idx)}
                                     onClick={() => {
                                       setBookingStudentId(s.id);
+                                      setBookingDuration(pkgInfo.durationMinutes);
                                       setBookingStudentSearch('');
                                       setIsStudentDropdownOpen(false);
                                     }}
@@ -1493,11 +1922,16 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
                                         )}
                                       </div>
                                     </div>
-                                    {credits > 0 && (
-                                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold shrink-0">
-                                        {credits} {isHe ? 'שיעורים' : isAr ? 'حصة' : 'left'}
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <span className="px-1.5 py-0.5 rounded-full bg-brand-teal-50 dark:bg-brand-teal-950/60 border border-brand-teal-200 dark:border-brand-teal-800 text-brand-teal-800 dark:text-brand-teal-300 text-[10px] font-black">
+                                        {pkgInfo.durationMinutes}m
                                       </span>
-                                    )}
+                                      {pkgInfo.remainingLessons > 0 && (
+                                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold">
+                                          {pkgInfo.remainingLessons} {isHe ? 'שיעורים' : isAr ? 'حصة' : 'left'}
+                                        </span>
+                                      )}
+                                    </div>
                                   </button>
                                 );
                               })
