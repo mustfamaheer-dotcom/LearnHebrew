@@ -14,20 +14,27 @@ const bookLessonSchema = z.object({
   zoomLink: z.string().optional(),
 });
 
-const bookRegularLessonsSchema = z.object({
-  studentId: z.string(),
-  teacherId: z.string(),
-  sessionTypeId: z.string().optional(),
-  durationMinutes: z.number().int().optional(),
-  recurringSlots: z.array(
-    z.object({
-      dayOfWeek: z.number().int().min(0).max(6),
-      startTime: z.string(),
-    })
-  ).min(1),
-  zoomLink: z.string().optional(),
-  weeksCount: z.number().int().min(1).max(12).optional(),
+const recurringSlotItemSchema = z.object({
+  dayOfWeek: z.number().int().min(0).max(6),
+  startTime: z.string(),
 });
+
+const bookRegularLessonsSchema = z
+  .object({
+    studentId: z.string(),
+    teacherId: z.string(),
+    sessionTypeId: z.string().optional(),
+    durationMinutes: z.number().int().optional(),
+    recurringSlots: z.array(recurringSlotItemSchema).min(1).optional(),
+    // Backward-compatible alias for any cached frontend bundles sending `slots`
+    slots: z.array(recurringSlotItemSchema).min(1).optional(),
+    zoomLink: z.string().optional(),
+    weeksCount: z.number().int().min(1).max(12).optional(),
+  })
+  .refine((data) => (data.recurringSlots && data.recurringSlots.length > 0) || (data.slots && data.slots.length > 0), {
+    message: 'At least one weekly recurring slot is required',
+    path: ['recurringSlots'],
+  });
 
 const updateLessonSchema = z.object({
   teacherNotes: z.string().nullable().optional(),
@@ -90,12 +97,13 @@ export async function bookLessonHandler(req: AuthRequest, res: Response, next: N
 export async function bookRegularLessonsHandler(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const data = bookRegularLessonsSchema.parse(req.body);
+    const resolvedSlots = data.recurringSlots && data.recurringSlots.length > 0 ? data.recurringSlots : data.slots!;
     const result = await lessonsService.bookRegularLessons({
       studentId: data.studentId,
       teacherId: data.teacherId,
       sessionTypeId: data.sessionTypeId,
       durationMinutes: data.durationMinutes,
-      recurringSlots: data.recurringSlots,
+      recurringSlots: resolvedSlots,
       zoomLink: data.zoomLink,
       weeksCount: data.weeksCount,
       bookedById: req.user!.userId,
