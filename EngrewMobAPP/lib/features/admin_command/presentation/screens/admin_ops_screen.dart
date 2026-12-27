@@ -13,6 +13,7 @@ import '../../../../shared/glass/liquid_glass_surface.dart';
 import '../../../../shared/widgets/engrew_button.dart';
 import '../../../staff_crm/presentation/screens/free_trials_crm_screen.dart';
 import '../../data/admin_command_repository.dart';
+import 'admin_teachers_calendar_screen.dart';
 
 /// Full-parity **Liquid Glass** Admin Operations Hub (`Ops` tab).
 ///
@@ -45,15 +46,10 @@ class AdminOpsScreen extends ConsumerWidget {
       ),
       (
         title: 'Teachers & Slots',
-        subtitle: 'Instructors & open weekly schedules',
+        subtitle: 'Weekly calendar, slots, Zoom & booking',
         icon: Icons.cast_for_education_rounded,
         color: const Color(0xFF0EA5E9),
-        page: const _GenericAdminDirectoryScreen(
-          title: 'Teachers & Calendar Slots',
-          endpoint: ApiEndpoints.teachers,
-          wrapKey: 'teachers',
-          emptyLabel: 'No teachers found.',
-        ),
+        page: const AdminTeachersCalendarScreen(),
       ),
       (
         title: 'Free Trials CRM',
