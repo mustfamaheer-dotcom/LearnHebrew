@@ -92,34 +92,48 @@ abstract final class EngrewTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: isDark
-            ? Colors.white.withValues(alpha: 0.08)
-            : Colors.white.withValues(alpha: 0.90),
-        selectedColor: isDark ? EngrewColors.olive500 : EngrewColors.teal800,
+            ? Colors.white.withValues(alpha: 0.10)
+            : Colors.white.withValues(alpha: 0.92),
+        selectedColor: isDark ? EngrewColors.teal500 : EngrewColors.teal800,
+        secondarySelectedColor: isDark
+            ? EngrewColors.teal500
+            : EngrewColors.teal800,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.transparent,
+        selectedShadowColor: Colors.transparent,
+        elevation: 0,
+        pressElevation: 0,
+        showCheckmark: false,
         checkmarkColor: Colors.white,
-        labelStyle: WidgetStateTextStyle.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return (textTheme.labelMedium ?? const TextStyle(fontSize: 13))
-              .copyWith(
-                color: selected ? Colors.white : colorScheme.onSurface,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-              );
-        }),
-        secondaryLabelStyle: WidgetStateTextStyle.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return (textTheme.labelMedium ?? const TextStyle(fontSize: 13))
-              .copyWith(
-                color: selected ? Colors.white : colorScheme.onSurface,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-              );
-        }),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+        shape: const StadiumBorder(),
+        labelStyle: (textTheme.labelMedium ?? const TextStyle(fontSize: 13))
+            .copyWith(
+              color: WidgetStateColor.resolveWith((states) {
+                if (states.contains(WidgetState.selected)) {
+                  return Colors.white;
+                }
+                return isDark ? EngrewColors.slate100 : EngrewColors.teal950;
+              }),
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.1,
+            ),
+        secondaryLabelStyle:
+            (textTheme.labelMedium ?? const TextStyle(fontSize: 13)).copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.1,
+            ),
         side: WidgetStateBorderSide.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return BorderSide(
             color: selected
-                ? (isDark ? EngrewColors.olive400 : EngrewColors.teal800)
+                ? (isDark ? EngrewColors.teal400 : EngrewColors.teal800)
                 : (isDark
-                      ? Colors.white.withValues(alpha: 0.14)
-                      : EngrewColors.teal900.withValues(alpha: 0.14)),
+                      ? Colors.white.withValues(alpha: 0.18)
+                      : EngrewColors.teal800.withValues(alpha: 0.22)),
+            width: selected ? 1.2 : 1.0,
           );
         }),
       ),
