@@ -64,23 +64,32 @@ function parseLocalDateStr(dStr: string): Date {
   return new Date(y, (m || 1) - 1, day || 1);
 }
 
+/** Hoisted single Intl.DateTimeFormat instance (avoids 1,000+ slow constructor calls per render) */
+const ISRAEL_DTF = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jerusalem',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
 /** Convert an ISO timestamp to Israel (Asia/Jerusalem) date & HH:mm */
 function getIsraelDateAndTime(isoStr: string): { dateStr: string; timeStr: string; startMins: number } {
   const date = new Date(isoStr);
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jerusalem',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(date);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value || '00';
-  const hh = get('hour') === '24' ? '00' : get('hour');
-  const mm = get('minute');
+  const parts = ISRAEL_DTF.formatToParts(date);
+  let y = '0000', mo = '01', d = '01', hh = '00', mm = '00';
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (p.type === 'year') y = p.value;
+    else if (p.type === 'month') mo = p.value;
+    else if (p.type === 'day') d = p.value;
+    else if (p.type === 'hour') hh = p.value === '24' ? '00' : p.value;
+    else if (p.type === 'minute') mm = p.value;
+  }
   return {
-    dateStr: `${get('year')}-${get('month')}-${get('day')}`,
+    dateStr: `${y}-${mo}-${d}`,
     timeStr: `${hh}:${mm}`,
     startMins: Number(hh) * 60 + Number(mm),
   };
@@ -141,11 +150,11 @@ function extractStudentPackageInfo(student: any): StudentPackageSummary {
   const usedLessons = pkgTotal > 0 ? Math.min(pkgTotal, pkgUsed) : 0;
 
   let maxWeeklyRegular = 1;
-  if (totalLessons >= 16) maxWeeklyRegular = 4;
-  else if (totalLessons >= 12) maxWeeklyRegular = 3;
-  else if (totalLessons >= 8) maxWeeklyRegular = 2;
-  else if (totalLessons >= 4) maxWeeklyRegular = 1;
-  else maxWeeklyRegular = Math.min(4, Math.max(1, Math.floor(remainingLessons / 4)));
+  if (totalLessons >= 4) {
+    maxWeeklyRegular = Math.min(7, Math.max(1, Math.floor(totalLessons / 4)));
+  } else {
+    maxWeeklyRegular = Math.min(7, Math.max(1, Math.floor(remainingLessons / 4)));
+  }
 
   return {
     durationMinutes,
@@ -201,6 +210,11 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
   const [isConfigStudentOpen, setIsConfigStudentOpen] = useState<boolean>(false);
   const [highlightedConfigIdx, setHighlightedConfigIdx] = useState<number>(0);
   const configStudentRef = React.useRef<HTMLDivElement>(null);
+
+  // Multi-slot Regular Weekly Selection (allows picking up to student's package weekly limit in one booking!)
+  const [selectedRegularSlots, setSelectedRegularSlots] = useState<
+    Array<{ dayOfWeek: number; startTime: string; dayLabel: string }>
+  >([]);
 
   // Quick-booking state inside the 4-Week Slot Breakdown Modal
   const [bookingStudentId, setBookingStudentId] = useState<string>('');
@@ -403,6 +417,73 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
     return teachers.find((t: any) => t.id === selectedTeacherId || t.userId === selectedTeacherId) || teachers[0];
   }, [teachers, selectedTeacherId]);
 
+  // Clear multi-slot selection when switching teacher or student
+  React.useEffect(() => {
+    setSelectedRegularSlots([]);
+  }, [selectedTeacherId, configStudentId]);
+
+  const maxWeeklyAllowedForConfig = selectedConfigPkgInfo?.maxWeeklyRegular || 1;
+
+  const toggleRegularSlot = (dayIndex: number, startTime: string, dayLabel: string) => {
+    setSelectedRegularSlots((prev) => {
+      const exists = prev.some((s) => s.dayOfWeek === dayIndex && s.startTime === startTime);
+      if (exists) {
+        return prev.filter((s) => !(s.dayOfWeek === dayIndex && s.startTime === startTime));
+      }
+      if (prev.length >= maxWeeklyAllowedForConfig) {
+        toast.error(
+          isAr
+            ? `باقة الطالب تسمح بحد أقصى ${maxWeeklyAllowedForConfig} موعد أسبوعي منتظم في المرة الواحدة.`
+            : isHe
+            ? `חבילת התלמיד מאפשרת עד ${maxWeeklyAllowedForConfig} מועדים קבועים בשבוע.`
+            : `This student's package allows up to ${maxWeeklyAllowedForConfig} weekly regular slot${maxWeeklyAllowedForConfig > 1 ? 's' : ''} at a time.`
+        );
+        return prev;
+      }
+      return [...prev, { dayOfWeek: dayIndex, startTime, dayLabel }];
+    });
+  };
+
+  const confirmMultiRegularBookingMutation = useMutation({
+    mutationFn: async () => {
+      if (!activeTeacher?.id || !configStudentId || selectedRegularSlots.length === 0) {
+        throw new Error('Please select a student and at least one weekly slot.');
+      }
+      return api.post('/lessons/regular', {
+        teacherId: activeTeacher.id,
+        studentId: configStudentId,
+        durationMinutes: activeDurationMinutes,
+        ...(selectedConfigPkgInfo?.sessionTypeId ? { sessionTypeId: selectedConfigPkgInfo.sessionTypeId } : {}),
+        recurringSlots: selectedRegularSlots.map((s) => ({
+          dayOfWeek: s.dayOfWeek,
+          startTime: s.startTime,
+        })),
+      });
+    },
+    onSuccess: () => {
+      const count = selectedRegularSlots.length;
+      queryClient.invalidateQueries({ queryKey: ['teacherCalendarData'] });
+      queryClient.invalidateQueries({ queryKey: ['lessons'] });
+      queryClient.invalidateQueries({ queryKey: ['adminStudentsForCalendarBooking'] });
+      toast.success(
+        isAr
+          ? `تم تأكيد الحجز المنتظم لـ ${count} موعد أسبوعي (${count * 4} حصة) بنجاح!`
+          : isHe
+          ? `נקבעו בהצלחה ${count} מועדים שבועיים קבועים (${count * 4} שיעורים)!`
+          : `Confirmed ${count} weekly regular slot${count > 1 ? 's' : ''} (${count * 4} lessons across 4 weeks)!`
+      );
+      setSelectedRegularSlots([]);
+    },
+    onError: (err: any) => {
+      const msg =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.message ||
+        (isAr ? 'فشل تأكيد الحجز المنتظم' : isHe ? 'שגיאה בביצוע ההזמנה הקבועה' : 'Failed to confirm regular booking');
+      toast.error(msg);
+    },
+  });
+
   // 3. Fetch Selected Teacher's Calendar (slots & lessons)
   const { data: calendarData, isLoading: isLoadingCalendar } = useQuery({
     queryKey: ['teacherCalendarData', activeTeacher?.id],
@@ -427,17 +508,20 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
     });
   }, [lessons, categoryFilter]);
 
-  // Calculate 4 upcoming dates for each dayOfWeek (Next 30 Days Window) using local calendar dates (no UTC off-by-one shift)
+  // Pre-calculate 4 upcoming dates + formatted labels ONCE per language (zero per-cell Date formatting)
   const day4WeekDates = useMemo(() => {
-    const map: Record<number, string[]> = {};
+    const locale = isAr ? 'ar-EG' : isHe ? 'he-IL' : 'en-US';
+    const fullFmt = new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' });
+    const shortFmt = new Intl.DateTimeFormat(locale, { month: 'numeric', day: 'numeric' });
+    const map: Record<number, Array<{ dateStr: string; formattedDate: string; shortDate: string }>> = {};
     const now = new Date();
     now.setHours(0, 0, 0, 0);
 
     DAYS_HEADER.forEach(({ dayIndex }) => {
-      const dates: string[] = [];
+      const dates: Array<{ dateStr: string; formattedDate: string; shortDate: string }> = [];
       const currentDay = now.getDay();
       let diff = dayIndex - currentDay;
-      if (diff < 0) diff += 7; // Next occurrence
+      if (diff < 0) diff += 7;
 
       const base = new Date(now);
       base.setDate(now.getDate() + diff);
@@ -445,12 +529,16 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
       for (let w = 0; w < 4; w++) {
         const d = new Date(base);
         d.setDate(base.getDate() + w * 7);
-        dates.push(formatLocalDateStr(d));
+        dates.push({
+          dateStr: formatLocalDateStr(d),
+          formattedDate: fullFmt.format(d),
+          shortDate: shortFmt.format(d),
+        });
       }
       map[dayIndex] = dates;
     });
     return map;
-  }, []);
+  }, [isAr, isHe]);
 
   // Compute all unique start times present in teacher's slots
   const uniqueTimes = useMemo(() => {
@@ -460,7 +548,6 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
     });
 
     if (!hideInactiveRows || timeSet.size === 0) {
-      // Return full 30-min schedule from 08:00 to 21:30
       const fullTimes: string[] = [];
       for (let h = 8; h <= 21; h++) {
         fullTimes.push(`${String(h).padStart(2, '0')}:00`);
@@ -472,96 +559,141 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
     return Array.from(timeSet).sort();
   }, [slots, hideInactiveRows]);
 
-  // Helper to check if a teacher has a configured slot at (dayIndex, targetDateStr, timeStr)
-  const hasTeacherSlotAt = (dayIndex: number, targetDates: string[], checkTime: string) => {
-    return slots.some((s: any) => {
-      if (s.startTime !== checkTime) return false;
-      if (s.dayOfWeek === dayIndex) return true;
+  // Pre-index teacher slots for O(1) lookup (eliminates thousands of .some()/.find() scans per render)
+  const slotIndex = useMemo(() => {
+    const recurringSet = new Set<string>(); // `${dayOfWeek}|${startTime}`
+    const dateSlotMap = new Map<string, any>(); // `${dateStr}|${startTime}` -> slot
+    for (let i = 0; i < slots.length; i++) {
+      const s = slots[i];
+      if (!s.startTime) continue;
+      if (typeof s.dayOfWeek === 'number') {
+        recurringSet.add(`${s.dayOfWeek}|${s.startTime}`);
+      }
       if (s.date) {
         const dStr = formatLocalDateStr(new Date(s.date));
-        return targetDates.includes(dStr);
+        dateSlotMap.set(`${dStr}|${s.startTime}`, s);
+      }
+    }
+    return { recurringSet, dateSlotMap };
+  }, [slots]);
+
+  // Pre-index active lessons by Asia/Jerusalem dateStr ONCE (eliminates 1,000+ Intl.DateTimeFormat calls per render)
+  const lessonsByDate = useMemo(() => {
+    const map = new Map<string, Array<{ lesson: any; startMins: number; endMins: number }>>();
+    for (let i = 0; i < activeLessons.length; i++) {
+      const l = activeLessons[i];
+      if (!l.scheduledAt) continue;
+      const { dateStr, startMins } = getIsraelDateAndTime(l.scheduledAt);
+      const endMins = startMins + Number(l.durationMinutes || 25);
+      let list = map.get(dateStr);
+      if (!list) {
+        list = [];
+        map.set(dateStr, list);
+      }
+      list.push({ lesson: l, startMins, endMins });
+    }
+    return map;
+  }, [activeLessons]);
+
+  // Pre-compute the entire 4-Week Matrix in ONE memoized pass (zero work on keystrokes/modal clicks)
+  const matrixBreakdowns = useMemo(() => {
+    const result = new Map<
+      string,
+      {
+        hasSlotConfigured: boolean;
+        weekDetails: Array<{
+          dateStr: string;
+          formattedDate: string;
+          shortDate: string;
+          isBooked: boolean;
+          lesson?: any;
+        }>;
+        unavailableCount: number;
+        allAvailable: boolean;
+        allUnavailable: boolean;
+      } | null
+    >();
+
+    const needsTwoBlocks = activeDurationMinutes > 30;
+    const hasStudentFilter = Boolean(selectedConfigStudent);
+
+    const hasTeacherSlotAt = (
+      dayIndex: number,
+      targetDates: Array<{ dateStr: string }>,
+      checkTime: string
+    ) => {
+      if (slotIndex.recurringSet.has(`${dayIndex}|${checkTime}`)) return true;
+      for (let i = 0; i < targetDates.length; i++) {
+        if (slotIndex.dateSlotMap.has(`${targetDates[i].dateStr}|${checkTime}`)) return true;
       }
       return false;
-    });
-  };
-
-  // Helper to check 4-week availability for a slot (Time & Day), dynamically adapting to activeDurationMinutes (25m / 40m / 55m)
-  const getSlot4WeekBreakdown = (dayIndex: number, timeStr: string) => {
-    const targetDates = day4WeekDates[dayIndex] || [];
-    const needsTwoBlocks = activeDurationMinutes > 30;
-    const nextBlockTime = addMinutesToTime(timeStr, 30);
-
-    // Check if teacher has an active slot at this day/time
-    const hasFirstBlock = hasTeacherSlotAt(dayIndex, targetDates, timeStr);
-    if (!hasFirstBlock) {
-      return null;
-    }
-
-    // For 40m / 55m packages, the teacher must also have the consecutive 30-min block configured
-    const hasSecondBlock = !needsTwoBlocks || hasTeacherSlotAt(dayIndex, targetDates, nextBlockTime);
-    if (selectedConfigStudent && needsTwoBlocks && !hasSecondBlock) {
-      return null;
-    }
-
-    const slotStartMins = timeToMinutes(timeStr);
-    const slotEndMins = slotStartMins + activeDurationMinutes;
-
-    // Breakdown for each of the 4 dates
-    const weekDetails = targetDates.map((dStr) => {
-      // Find any active lesson overlapping [slotStartMins, slotEndMins) in Asia/Jerusalem timezone
-      const bookedLesson = activeLessons.find((l: any) => {
-        const { dateStr: lDateStr, startMins: lStartMins } = getIsraelDateAndTime(l.scheduledAt);
-        if (lDateStr !== dStr) return false;
-        const lDur = Number(l.durationMinutes || 25);
-        const lEndMins = lStartMins + lDur;
-        return slotStartMins < lEndMins && slotEndMins > lStartMins;
-      });
-
-      // Also check if timeSlot on this exact date is marked isBooked/unavailable (for block 1 or block 2)
-      const isDateSlotBlocked = (checkTime: string) => {
-        const slotForDate = slots.find((s: any) => {
-          if (s.startTime !== checkTime) return false;
-          if (!s.date) return false;
-          return formatLocalDateStr(new Date(s.date)) === dStr;
-        });
-        return slotForDate?.isBooked === true || slotForDate?.isAvailable === false;
-      };
-
-      const isBooked =
-        !!bookedLesson ||
-        isDateSlotBlocked(timeStr) ||
-        (needsTwoBlocks && (!hasSecondBlock || isDateSlotBlocked(nextBlockTime)));
-
-      const dateObj = parseLocalDateStr(dStr);
-      const formattedDate = dateObj.toLocaleDateString(isAr ? 'ar-EG' : isHe ? 'he-IL' : 'en-US', {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-      });
-      const shortDate = dateObj.toLocaleDateString(isAr ? 'ar-EG' : isHe ? 'he-IL' : 'en-US', {
-        month: 'numeric',
-        day: 'numeric',
-      });
-
-      return {
-        dateStr: dStr,
-        formattedDate,
-        shortDate,
-        isBooked,
-        lesson: bookedLesson,
-      };
-    });
-
-    const unavailableCount = weekDetails.filter((w) => w.isBooked).length;
-
-    return {
-      hasSlotConfigured: true,
-      weekDetails,
-      unavailableCount,
-      allAvailable: unavailableCount === 0,
-      allUnavailable: unavailableCount === 4,
     };
-  };
+
+    for (let tIdx = 0; tIdx < uniqueTimes.length; tIdx++) {
+      const timeStr = uniqueTimes[tIdx];
+      const nextBlockTime = needsTwoBlocks ? addMinutesToTime(timeStr, 30) : '';
+      const slotStartMins = timeToMinutes(timeStr);
+      const slotEndMins = slotStartMins + activeDurationMinutes;
+
+      for (let dIdx = 0; dIdx < DAYS_HEADER.length; dIdx++) {
+        const dayIndex = DAYS_HEADER[dIdx].dayIndex;
+        const key = `${dayIndex}|${timeStr}`;
+        const targetDates = day4WeekDates[dayIndex] || [];
+
+        if (!hasTeacherSlotAt(dayIndex, targetDates, timeStr)) {
+          result.set(key, null);
+          continue;
+        }
+
+        const hasSecondBlock = !needsTwoBlocks || hasTeacherSlotAt(dayIndex, targetDates, nextBlockTime);
+        if (hasStudentFilter && needsTwoBlocks && !hasSecondBlock) {
+          result.set(key, null);
+          continue;
+        }
+
+        let unavailableCount = 0;
+        const weekDetails = targetDates.map((td) => {
+          const dayLessons = lessonsByDate.get(td.dateStr);
+          let bookedLesson: any = undefined;
+          if (dayLessons) {
+            for (let k = 0; k < dayLessons.length; k++) {
+              const dl = dayLessons[k];
+              if (slotStartMins < dl.endMins && slotEndMins > dl.startMins) {
+                bookedLesson = dl.lesson;
+                break;
+              }
+            }
+          }
+
+          const s1 = slotIndex.dateSlotMap.get(`${td.dateStr}|${timeStr}`);
+          const blocked1 = s1?.isBooked === true || s1?.isAvailable === false;
+          const s2 = needsTwoBlocks ? slotIndex.dateSlotMap.get(`${td.dateStr}|${nextBlockTime}`) : undefined;
+          const blocked2 = needsTwoBlocks && (!hasSecondBlock || s2?.isBooked === true || s2?.isAvailable === false);
+
+          const isBooked = !!bookedLesson || blocked1 || blocked2;
+          if (isBooked) unavailableCount++;
+
+          return {
+            dateStr: td.dateStr,
+            formattedDate: td.formattedDate,
+            shortDate: td.shortDate,
+            isBooked,
+            lesson: bookedLesson,
+          };
+        });
+
+        result.set(key, {
+          hasSlotConfigured: true,
+          weekDetails,
+          unavailableCount,
+          allAvailable: unavailableCount === 0,
+          allUnavailable: unavailableCount === 4,
+        });
+      }
+    }
+
+    return result;
+  }, [uniqueTimes, activeDurationMinutes, selectedConfigStudent, slotIndex, lessonsByDate, day4WeekDates]);
 
   // Detailed Weekly Calendar Dates calculation (7 days of selected week)
   const detailedWeekDates = useMemo(() => {
@@ -1134,6 +1266,96 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
             </div>
           </div>
 
+          {/* Multi-Slot Regular Weekly Booking Bar (active when a student is selected & not in One-Time-only mode) */}
+          {!isTeacherSelfView && selectedConfigStudent && categoryFilter !== 'ONE_TIME' && (
+            <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-indigo-50/90 via-white to-brand-teal-50/70 dark:from-indigo-950/40 dark:via-slate-900 dark:to-brand-teal-950/30 border-2 border-indigo-200/80 dark:border-indigo-800/70 shadow-sm space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start sm:items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 font-black text-xs shadow-xs">
+                    {selectedRegularSlots.length}/{maxWeeklyAllowedForConfig}
+                  </div>
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white">
+                      {isAr
+                        ? `اختيار المواعيد الأسبوعية المنتظمة لـ ${selectedConfigStudent.user?.firstName || ''}`
+                        : isHe
+                        ? `בחירת מועדים שבועיים קבועים עבור ${selectedConfigStudent.user?.firstName || ''}`
+                        : `Multi-Slot Regular Booking for ${selectedConfigStudent.user?.firstName || ''} ${selectedConfigStudent.user?.lastName || ''}`}
+                    </h4>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                      {selectedRegularSlots.length === 0
+                        ? isAr
+                          ? `اضغط على أي فترات متاحة (4/4) أدناه لاختيار حتى ${maxWeeklyAllowedForConfig} موعد أسبوعي في حجز واحد (${activeDurationMinutes} دقيقة).`
+                          : isHe
+                          ? `לחץ על משבצות פנויות (4/4) למטה כדי לבחור עד ${maxWeeklyAllowedForConfig} מועדים שבועיים בהזמנה אחת (${activeDurationMinutes} דק׳).`
+                          : `Click any 4/4 Available slots below to select up to ${maxWeeklyAllowedForConfig} weekly slot${maxWeeklyAllowedForConfig > 1 ? 's' : ''} in one booking (${activeDurationMinutes}m each).`
+                        : isAr
+                        ? `تم اختيار ${selectedRegularSlots.length} من ${maxWeeklyAllowedForConfig} موعد أسبوعي = ${selectedRegularSlots.length * 4} حصة خلال 4 أسابيع (إشعار واحد مجمّع).`
+                        : isHe
+                        ? `נבחרו ${selectedRegularSlots.length} מתוך ${maxWeeklyAllowedForConfig} מועדים בשבוע = ${selectedRegularSlots.length * 4} שיעורים ב-4 שבועות.`
+                        : `${selectedRegularSlots.length} of ${maxWeeklyAllowedForConfig} weekly slot${maxWeeklyAllowedForConfig > 1 ? 's' : ''} selected = ${selectedRegularSlots.length * 4} total lessons over 4 weeks (1 combined confirmation).`}
+                    </p>
+                  </div>
+                </div>
+
+                {selectedRegularSlots.length > 0 && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRegularSlots([])}
+                      className="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 cursor-pointer"
+                    >
+                      {isAr ? 'مسح' : isHe ? 'נקה' : 'Clear'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={confirmMultiRegularBookingMutation.isPending}
+                      onClick={() => confirmMultiRegularBookingMutation.mutate()}
+                      className="px-4 py-2 rounded-xl bg-brand-olive-500 hover:bg-brand-olive-400 disabled:opacity-50 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-sm cursor-pointer transition-colors"
+                    >
+                      <Check className="w-4 h-4" />
+                      <span>
+                        {confirmMultiRegularBookingMutation.isPending
+                          ? isAr
+                            ? 'جارٍ الحجز...'
+                            : isHe
+                            ? 'שומר...'
+                            : 'Booking...'
+                          : isAr
+                          ? `تأكيد حجز ${selectedRegularSlots.length} موعد (${selectedRegularSlots.length * 4} حصة)`
+                          : isHe
+                          ? `אשר ${selectedRegularSlots.length} מועדים (${selectedRegularSlots.length * 4} שיעורים)`
+                          : `Confirm ${selectedRegularSlots.length} Weekly Slot${selectedRegularSlots.length > 1 ? 's' : ''} (${selectedRegularSlots.length * 4} Lessons)`}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {selectedRegularSlots.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-indigo-200/60 dark:border-indigo-800/50">
+                  {selectedRegularSlots.map((s) => (
+                    <span
+                      key={`${s.dayOfWeek}|${s.startTime}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-600 text-white text-[11px] font-extrabold shadow-2xs"
+                    >
+                      <span>
+                        {s.dayLabel} • {s.startTime} ({activeDurationMinutes}m)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => toggleRegularSlot(s.dayOfWeek, s.startTime, s.dayLabel)}
+                        className="hover:bg-indigo-500 rounded-full p-0.5 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* The 4-Week Matrix Table */}
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-xs">
             <div className="overflow-x-auto">
@@ -1184,7 +1406,7 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
 
                         {/* 7 Days Columns */}
                         {DAYS_HEADER.map((d) => {
-                          const breakdown = getSlot4WeekBreakdown(d.dayIndex, timeStr);
+                          const breakdown = matrixBreakdowns.get(`${d.dayIndex}|${timeStr}`) || null;
 
                           if (!breakdown) {
                             return (
@@ -1196,8 +1418,17 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
 
                           const isSelectedSlot =
                             activePopover?.time === timeStr && activePopover?.dayIndex === d.dayIndex;
+                          const isMultiSelected = selectedRegularSlots.some(
+                            (s) => s.dayOfWeek === d.dayIndex && s.startTime === timeStr
+                          );
 
                           const availableCount = 4 - breakdown.unavailableCount;
+                          const canMultiSelect =
+                            !isTeacherSelfView &&
+                            Boolean(selectedConfigStudent) &&
+                            categoryFilter !== 'ONE_TIME' &&
+                            availableCount === 4;
+                          const dayLabelText = isAr ? d.fullAr : isHe ? d.fullHe : d.fullEn;
 
                           return (
                             <td
@@ -1205,52 +1436,97 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
                               className="py-3 px-3 border-e border-slate-200/60 dark:border-slate-800 last:border-e-0"
                             >
                               {/* Large, Prominent, Highly Clear Slot Button */}
-                              <button
-                                type="button"
+                              <div
+                                role="button"
+                                tabIndex={0}
                                 onClick={() => {
-                                  setActivePopover({
-                                    time: timeStr,
-                                    dayIndex: d.dayIndex,
-                                    dayLabel: isAr ? d.fullAr : isHe ? d.fullHe : d.fullEn,
-                                    targetDates: breakdown.weekDetails,
-                                  });
+                                  if (canMultiSelect) {
+                                    toggleRegularSlot(d.dayIndex, timeStr, dayLabelText);
+                                  } else {
+                                    setActivePopover({
+                                      time: timeStr,
+                                      dayIndex: d.dayIndex,
+                                      dayLabel: dayLabelText,
+                                      targetDates: breakdown.weekDetails,
+                                    });
+                                  }
                                 }}
-                                className={`w-full min-h-[82px] sm:min-h-[88px] p-2 sm:p-2.5 rounded-2xl flex flex-col justify-between border transition-all cursor-pointer shadow-xs group ${
-                                  isSelectedSlot
-                                    ? 'ring-3 ring-brand-teal-500 border-brand-teal-500 bg-brand-teal-50/70 dark:bg-brand-teal-950/70 shadow-md scale-[1.02]'
-                                    : 'bg-slate-50/80 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700/80 hover:border-brand-teal-500 hover:ring-2 hover:ring-brand-teal-400/40 hover:bg-white dark:hover:bg-slate-800 hover:shadow-md'
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    if (canMultiSelect) {
+                                      toggleRegularSlot(d.dayIndex, timeStr, dayLabelText);
+                                    } else {
+                                      setActivePopover({
+                                        time: timeStr,
+                                        dayIndex: d.dayIndex,
+                                        dayLabel: dayLabelText,
+                                        targetDates: breakdown.weekDetails,
+                                      });
+                                    }
+                                  }
+                                }}
+                                className={`w-full min-h-[82px] sm:min-h-[88px] p-2 sm:p-2.5 rounded-2xl flex flex-col justify-between border transition-colors cursor-pointer shadow-xs group ${
+                                  isMultiSelected
+                                    ? 'ring-2 ring-indigo-600 border-indigo-600 bg-indigo-50/90 dark:bg-indigo-950/60 shadow-md'
+                                    : isSelectedSlot
+                                    ? 'ring-2 ring-brand-teal-500 border-brand-teal-500 bg-brand-teal-50/70 dark:bg-brand-teal-950/70 shadow-md'
+                                    : 'bg-slate-50/80 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700/80 hover:border-brand-teal-500 hover:bg-white dark:hover:bg-slate-800'
                                 }`}
-                                title={`${isAr ? d.fullAr : isHe ? d.fullHe : d.fullEn} ${timeStr} • ${availableCount}/4 ${isAr ? 'متاح' : isHe ? 'זמינים' : 'available'} • ${isAr ? 'انقر لعرض التفاصيل الكاملة' : isHe ? 'לחץ לצפייה בפירוט המלא' : 'Click to inspect full slot details'}`}
+                                title={
+                                  canMultiSelect
+                                    ? `${dayLabelText} ${timeStr} • Click to ${isMultiSelected ? 'remove from' : 'add to'} Regular weekly booking`
+                                    : `${dayLabelText} ${timeStr} • ${availableCount}/4 available • Click for details`
+                                }
                               >
                                 {/* Top status header inside slot */}
                                 <div className="w-full flex items-center justify-between gap-1 text-[11px] pb-1.5 border-b border-slate-200/60 dark:border-slate-700/60">
-                                  <span
-                                    className={`font-black text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1 ${
-                                      availableCount === 4
-                                        ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
-                                        : availableCount === 0
-                                        ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300'
-                                        : 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
-                                    }`}
-                                  >
-                                    <span
-                                      className={`w-1.5 h-1.5 rounded-full ${
-                                        availableCount === 4
-                                          ? 'bg-emerald-500'
-                                          : availableCount === 0
-                                          ? 'bg-rose-500'
-                                          : 'bg-amber-500'
-                                      }`}
-                                    />
-                                    <span>
-                                      {availableCount}/4 {isAr ? 'متاح' : isHe ? 'פנוי' : 'Available'}
+                                  {isMultiSelected ? (
+                                    <span className="font-black text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1 bg-indigo-600 text-white">
+                                      <Check className="w-3 h-3" />
+                                      <span>{isAr ? 'محدد' : isHe ? 'נבחר' : 'Selected'}</span>
                                     </span>
-                                  </span>
+                                  ) : (
+                                    <span
+                                      className={`font-black text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1 ${
+                                        availableCount === 4
+                                          ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
+                                          : availableCount === 0
+                                          ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300'
+                                          : 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
+                                      }`}
+                                    >
+                                      <span
+                                        className={`w-1.5 h-1.5 rounded-full ${
+                                          availableCount === 4
+                                            ? 'bg-emerald-500'
+                                            : availableCount === 0
+                                            ? 'bg-rose-500'
+                                            : 'bg-amber-500'
+                                        }`}
+                                      />
+                                      <span>
+                                        {availableCount}/4 {isAr ? 'متاح' : isHe ? 'פנוי' : 'Available'}
+                                      </span>
+                                    </span>
+                                  )}
 
-                                  <span className="text-[10px] font-bold text-slate-400 group-hover:text-brand-teal-700 dark:group-hover:text-brand-teal-400 flex items-center gap-0.5 transition-colors">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setActivePopover({
+                                        time: timeStr,
+                                        dayIndex: d.dayIndex,
+                                        dayLabel: dayLabelText,
+                                        targetDates: breakdown.weekDetails,
+                                      });
+                                    }}
+                                    className="text-[10px] font-bold text-slate-400 hover:text-brand-teal-700 dark:hover:text-brand-teal-400 flex items-center gap-0.5 transition-colors cursor-pointer"
+                                  >
                                     <span>{isAr ? 'تفاصيل' : isHe ? 'פירוט' : 'Details'}</span>
-                                    <ChevronRight className={`w-3 h-3 transition-transform ${isRtl ? 'group-hover:-translate-x-0.5' : 'group-hover:translate-x-0.5'}`} />
-                                  </span>
+                                    <ChevronRight className="w-3 h-3" />
+                                  </button>
                                 </div>
 
                                 {/* 4 Segmented Week Pill Cards */}
@@ -1280,7 +1556,7 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
                                     </div>
                                   ))}
                                 </div>
-                              </button>
+                              </div>
                             </td>
                           );
                         })}
@@ -1375,26 +1651,25 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
                           {timeStr}
                         </td>
 
-                        {/* 7 Day Slot Cells (Pill Buttons as in Image 2) */}
+                        {/* 7 Day Slot Cells (O(1) indexed lookup) */}
                         {detailedWeekDates.map((d) => {
                           const slotStartMins = timeToMinutes(timeStr);
                           const slotEndMins = slotStartMins + activeDurationMinutes;
-                          // Check if there is an active lesson overlapping this slot window in Asia/Jerusalem
-                          const matchingLesson = activeLessons.find((l: any) => {
-                            const { dateStr: lDateStr, startMins: lStartMins } = getIsraelDateAndTime(l.scheduledAt);
-                            if (lDateStr !== d.dateStr) return false;
-                            const lEndMins = lStartMins + Number(l.durationMinutes || 25);
-                            return slotStartMins < lEndMins && slotEndMins > lStartMins;
-                          });
+                          const dayLessons = lessonsByDate.get(d.dateStr);
+                          let matchingLesson: any = undefined;
+                          if (dayLessons) {
+                            for (let k = 0; k < dayLessons.length; k++) {
+                              const dl = dayLessons[k];
+                              if (slotStartMins < dl.endMins && slotEndMins > dl.startMins) {
+                                matchingLesson = dl.lesson;
+                                break;
+                              }
+                            }
+                          }
 
-                          // Check if teacher has an open slot configured on this day & time (and next 30m block for 40m/55m)
                           const checkConfigured = (t: string) =>
-                            slots.some((s: any) => {
-                              if (s.startTime !== t) return false;
-                              if (s.dayOfWeek === d.dayIndex) return true;
-                              if (s.date) return formatLocalDateStr(new Date(s.date)) === d.dateStr;
-                              return false;
-                            });
+                            slotIndex.recurringSet.has(`${d.dayIndex}|${t}`) ||
+                            slotIndex.dateSlotMap.has(`${d.dateStr}|${t}`);
                           const hasSlot =
                             checkConfigured(timeStr) &&
                             (activeDurationMinutes <= 30 || checkConfigured(addMinutesToTime(timeStr, 30)));
@@ -1447,7 +1722,7 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
 
       {/* LESSON DETAILS INSPECTION MODAL */}
       {selectedLessonModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60">
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
@@ -1552,7 +1827,7 @@ export const TeachersCalendarTab: React.FC<TeachersCalendarTabProps> = ({
       {/* LARGE & CLEAR 4-WEEK SLOT DETAILS MODAL */}
       {activePopover && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/75 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/60"
           onClick={() => setActivePopover(null)}
         >
           <div

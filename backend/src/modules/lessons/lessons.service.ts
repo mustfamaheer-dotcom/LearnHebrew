@@ -349,24 +349,18 @@ export async function bookRegularLessons(data: {
     };
   }
 
-  // 1. Calculate Maximum Allowed Regular Slots per week according to Package (4, 8, 12, 16)
+  // 1. Calculate Maximum Allowed Regular Slots per week according to Package (4->1, 8->2, 12->3, 16->4, 20->5, 24->6, 28->7)
   const activeStudentPkg = student.packages?.[0];
   const pkgTotalLessons = activeStudentPkg?.package?.totalLessons || activeStudentPkg?.lessonsTotal || 0;
 
   let maxWeeklyRegularSlots = 1;
-  if (pkgTotalLessons >= 16) {
-    maxWeeklyRegularSlots = 4;
-  } else if (pkgTotalLessons >= 12) {
-    maxWeeklyRegularSlots = 3;
-  } else if (pkgTotalLessons >= 8) {
-    maxWeeklyRegularSlots = 2;
-  } else if (pkgTotalLessons >= 4) {
-    maxWeeklyRegularSlots = 1;
+  if (pkgTotalLessons >= 4) {
+    maxWeeklyRegularSlots = Math.min(7, Math.max(1, Math.floor(pkgTotalLessons / 4)));
   } else {
     // If no active package, check total available sessions
     const allBalances = await prisma.studentSessionBalance.findMany({ where: { studentId: student.id } });
     const totalAvail = allBalances.reduce((sum, b) => sum + (b.balance || 0), 0);
-    maxWeeklyRegularSlots = Math.min(4, Math.max(1, Math.floor(totalAvail / 4)));
+    maxWeeklyRegularSlots = Math.min(7, Math.max(1, Math.floor(totalAvail / 4)));
   }
 
   if (!isPrivileged && data.recurringSlots.length > maxWeeklyRegularSlots) {
@@ -416,34 +410,74 @@ export async function bookRegularLessons(data: {
     }
   }
 
-  // 4. Calculate All Target Dates (Weeks 1 to weeksCount for each recurring slot)
+  // 4. Calculate All Target Dates (Weeks 1 to weeksCount for each recurring slot) in Asia/Jerusalem timezone
   const now = new Date();
+  const TZ = 'Asia/Jerusalem';
+  const getIsraelYmdDow = (d: Date) => {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: TZ,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      weekday: 'short',
+    }).formatToParts(d);
+    const get = (t: string) => parts.find((p) => p.type === t)?.value || '';
+    const dowMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    return {
+      year: Number(get('year')),
+      month: Number(get('month')),
+      day: Number(get('day')),
+      dow: dowMap[get('weekday')] ?? d.getUTCDay(),
+    };
+  };
+
+  const israelWallClockToUtc = (year: number, month: number, day: number, hour: number, minute: number): Date => {
+    // Iterative 2-pass exact conversion from Asia/Jerusalem wall-clock to UTC (DST-safe)
+    let guess = new Date(Date.UTC(year, month - 1, day, hour, minute, 0, 0));
+    for (let i = 0; i < 2; i++) {
+      const p = new Intl.DateTimeFormat('en-CA', {
+        timeZone: TZ,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).formatToParts(guess);
+      const get = (t: string) => Number(p.find((x) => x.type === t)?.value || 0);
+      const gh = get('hour') === 24 ? 0 : get('hour');
+      const seenMs = Date.UTC(get('year'), get('month') - 1, get('day'), gh, get('minute'), 0, 0);
+      const wantMs = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+      guess = new Date(guess.getTime() + (wantMs - seenMs));
+    }
+    return guess;
+  };
+
+  const todayIl = getIsraelYmdDow(now);
   const targetSessions: Array<{ scheduledAt: Date; dayOfWeek: number; startTime: string }> = [];
 
   for (const slot of data.recurringSlots) {
     const [h, m] = slot.startTime.split(':').map(Number);
-    // Find first occurrence
-    const currentDay = now.getDay();
-    let daysUntilFirst = (slot.dayOfWeek - currentDay + 7) % 7;
-    
-    // Check if first occurrence is today, but within 2 hours or in the past
+    let daysUntilFirst = (slot.dayOfWeek - todayIl.dow + 7) % 7;
+
     if (daysUntilFirst === 0) {
-      const todaySlotTime = new Date(now);
-      todaySlotTime.setHours(h, m, 0, 0);
-      if (todaySlotTime.getTime() - now.getTime() < 2 * 60 * 60 * 1000) {
-        daysUntilFirst = 7; // schedule starts next week
+      const todaySlotUtc = israelWallClockToUtc(todayIl.year, todayIl.month, todayIl.day, h, m);
+      if (todaySlotUtc.getTime() - now.getTime() < 2 * 60 * 60 * 1000) {
+        daysUntilFirst = 7;
       }
     }
 
-    const firstOccurrence = new Date(now);
-    firstOccurrence.setDate(now.getDate() + daysUntilFirst);
-    firstOccurrence.setHours(h, m, 0, 0);
-
     for (let w = 0; w < weeksCount; w++) {
-      const weekDate = new Date(firstOccurrence);
-      weekDate.setDate(firstOccurrence.getDate() + w * 7);
+      const cal = new Date(Date.UTC(todayIl.year, todayIl.month - 1, todayIl.day + daysUntilFirst + w * 7));
+      const scheduledAt = israelWallClockToUtc(
+        cal.getUTCFullYear(),
+        cal.getUTCMonth() + 1,
+        cal.getUTCDate(),
+        h,
+        m
+      );
       targetSessions.push({
-        scheduledAt: weekDate,
+        scheduledAt,
         dayOfWeek: slot.dayOfWeek,
         startTime: slot.startTime,
       });
