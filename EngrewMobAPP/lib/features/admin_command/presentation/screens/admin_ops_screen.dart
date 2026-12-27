@@ -662,13 +662,14 @@ class _AdminEndpointListView extends StatelessWidget {
       final n = '${u['firstName'] ?? ''} ${u['lastName'] ?? ''}'.trim();
       if (n.isNotEmpty) return n;
     }
+    final firstLast = '${m['firstName'] ?? ''} ${m['lastName'] ?? ''}'.trim();
+    if (firstLast.isNotEmpty) return firstLast;
     for (final k in const [
       'title',
       'nameEn',
       'name',
       'code',
       'labelEn',
-      'firstName',
       'email',
     ]) {
       final v = m[k]?.toString().trim();
@@ -679,27 +680,79 @@ class _AdminEndpointListView extends StatelessWidget {
 
   String _pickSubtitle(Map<String, dynamic> m) {
     final parts = <String>[];
-    for (final k in const [
-      'email',
-      'evaluatedLevel',
-      'level',
-      'levelCode',
-      'gameType',
-      'rarity',
-      'price',
-      'coinCost',
-      'discountPercent',
-      'qualityRating',
-      'overallRating',
-      'status',
-    ]) {
-      final v = m[k];
-      if (v != null && '$v'.isNotEmpty) {
-        parts.add('$k: $v');
-      }
-      if (parts.length >= 3) break;
+    if (m['email'] != null && '${m['email']}'.isNotEmpty) {
+      parts.add('${m['email']}');
     }
-    return parts.isEmpty ? (m['id']?.toString() ?? '') : parts.join(' · ');
+    if (m['phone'] != null && '${m['phone']}'.isNotEmpty) {
+      parts.add('${m['phone']}');
+    }
+    if (m['lessonsCount'] != null || m['lessonsTotal'] != null) {
+      final cnt = m['lessonsCount'] ?? m['lessonsTotal'];
+      parts.add('$cnt lessons');
+    }
+    if (m['validityDays'] != null) {
+      parts.add('${m['validityDays']} days');
+    }
+    if (m['discountPercent'] != null) {
+      parts.add('${m['discountPercent']}% off');
+    }
+    if (m['gameType'] != null) {
+      parts.add('${m['gameType']}'.replaceAll('_', ' '));
+    }
+    if (m['pointsReward'] != null) {
+      parts.add('+${m['pointsReward']} XP');
+    }
+    if (m['rarity'] != null) {
+      parts.add('${m['rarity']}');
+    }
+    if (m['coinCost'] != null) {
+      parts.add('${m['coinCost']} Coins');
+    }
+    if (m['score'] != null && m['totalQuestions'] != null) {
+      parts.add('Score ${m['score']}/${m['totalQuestions']}');
+    }
+    if (m['qualityRating'] != null) {
+      parts.add('${m['qualityRating']} ★');
+    }
+    if (m['overallRating'] != null) {
+      parts.add('${m['overallRating']} ★');
+    }
+    if (m['comments'] != null && '${m['comments']}'.trim().isNotEmpty) {
+      parts.add('${m['comments']}'.trim());
+    }
+    if (parts.isEmpty && m['description'] != null) {
+      parts.add('${m['description']}');
+    }
+    return parts.join(' · ');
+  }
+
+  String? _pickBadge(Map<String, dynamic> m) {
+    if (m['price'] != null) {
+      final currency = (m['currency'] ?? '\$').toString();
+      final prefix = currency == 'USD' ? '\$' : '$currency ';
+      return '$prefix${m['price']}';
+    }
+    if (m['evaluatedLevel'] != null) return '${m['evaluatedLevel']}';
+    if (m['levelCode'] != null) return '${m['levelCode']}';
+    if (m['level'] is String && (m['level'] as String).isNotEmpty) {
+      return m['level'] as String;
+    }
+    if (m['discountPercent'] != null) return '${m['discountPercent']}%';
+    if (m['status'] != null) return '${m['status']}';
+    return null;
+  }
+
+  IconData _pickIcon(Map<String, dynamic> m) {
+    if (m['price'] != null) return Icons.inventory_2_rounded;
+    if (m['discountPercent'] != null) return Icons.local_offer_rounded;
+    if (m['evaluatedLevel'] != null) return Icons.explore_rounded;
+    if (m['videoUrl'] != null) return Icons.play_circle_fill_rounded;
+    if (m['gameType'] != null) return Icons.sports_esports_rounded;
+    if (m['coinCost'] != null) return Icons.storefront_rounded;
+    if (m['qualityRating'] != null || m['overallRating'] != null) {
+      return Icons.star_rounded;
+    }
+    return Icons.article_outlined;
   }
 
   @override
@@ -716,50 +769,132 @@ class _AdminEndpointListView extends StatelessWidget {
         }
         final items = snap.data ?? const [];
         if (items.isEmpty) {
-          return Center(child: Text(emptyLabel));
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(EngrewSpacing.xl),
+              child: LiquidGlassSurface(
+                forceGlass: true,
+                borderRadius: 24,
+                padding: const EdgeInsets.all(EngrewSpacing.xxl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.inbox_outlined,
+                      size: 42,
+                      color: EngrewColors.teal400,
+                    ),
+                    const SizedBox(height: EngrewSpacing.sm),
+                    Text(
+                      emptyLabel,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
         }
         return ListView.separated(
           padding: const EdgeInsets.fromLTRB(
             EngrewSpacing.lg,
             EngrewSpacing.md,
             EngrewSpacing.lg,
-            64,
+            132,
           ),
           itemCount: items.length,
           separatorBuilder: (_, _) => const SizedBox(height: EngrewSpacing.sm),
           itemBuilder: (_, i) {
             final item = items[i];
             final id = item['id']?.toString();
+            final badge = _pickBadge(item);
+            final subtitle = _pickSubtitle(item);
             return LiquidGlassSurface(
               forceGlass: true,
-              borderRadius: 20,
-              padding: EdgeInsets.zero,
-              child: ListTile(
-                title: Text(
-                  _pickTitle(item),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+              borderRadius: 22,
+              padding: const EdgeInsets.symmetric(
+                horizontal: EngrewSpacing.md,
+                vertical: 12,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      color: EngrewColors.teal500.withValues(alpha: 0.14),
+                    ),
+                    child: Icon(
+                      _pickIcon(item),
+                      color: EngrewColors.teal600,
+                      size: 22,
+                    ),
                   ),
-                ),
-                subtitle: Text(
-                  _pickSubtitle(item),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: EngrewColors.mutedText(theme.brightness),
-                  ),
-                ),
-                trailing: (onDelete != null && id != null)
-                    ? IconButton(
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          color: Color(0xFFEF4444),
+                  const SizedBox(width: EngrewSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _pickTitle(item),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                        onPressed: () => onDelete!(id),
-                      )
-                    : null,
+                        if (subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: EngrewColors.mutedText(theme.brightness),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (badge != null) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(EngrewRadii.pill),
+                        color: EngrewColors.olive500.withValues(alpha: 0.16),
+                        border: Border.all(
+                          color: EngrewColors.olive500.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Text(
+                        badge,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.brightness == Brightness.dark
+                              ? const Color(0xFFF6DE96)
+                              : EngrewColors.olive700,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (onDelete != null && id != null)
+                    IconButton(
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: Color(0xFFEF4444),
+                      ),
+                      onPressed: () => onDelete!(id),
+                    ),
+                ],
               ),
             );
           },

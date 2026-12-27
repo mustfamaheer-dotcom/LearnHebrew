@@ -93,21 +93,32 @@ abstract final class EngrewTheme {
       chipTheme: ChipThemeData(
         backgroundColor: isDark
             ? Colors.white.withValues(alpha: 0.08)
-            : Colors.white.withValues(alpha: 0.85),
+            : Colors.white.withValues(alpha: 0.90),
         selectedColor: isDark ? EngrewColors.olive500 : EngrewColors.teal800,
-        labelStyle: textTheme.labelMedium?.copyWith(
-          color: colorScheme.onSurface,
-          fontWeight: FontWeight.w600,
-        ),
-        secondaryLabelStyle: textTheme.labelMedium?.copyWith(
-          color: Colors.white,
-          fontWeight: FontWeight.w700,
-        ),
-        side: BorderSide(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.14)
-              : EngrewColors.teal900.withValues(alpha: 0.14),
-        ),
+        checkmarkColor: Colors.white,
+        labelStyle: WidgetStateTextStyle.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return (textTheme.labelMedium ?? const TextStyle(fontSize: 13))
+              .copyWith(
+                color: selected ? Colors.white : colorScheme.onSurface,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+              );
+        }),
+        secondaryLabelStyle:
+            (textTheme.labelMedium ?? const TextStyle(fontSize: 13)).copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+            ),
+        side: WidgetStateBorderSide.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return BorderSide(
+            color: selected
+                ? (isDark ? EngrewColors.olive400 : EngrewColors.teal800)
+                : (isDark
+                      ? Colors.white.withValues(alpha: 0.14)
+                      : EngrewColors.teal900.withValues(alpha: 0.14)),
+          );
+        }),
       ),
       cardTheme: CardThemeData(
         color: isDark ? EngrewColors.slate900 : Colors.white,
