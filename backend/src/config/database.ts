@@ -34,9 +34,15 @@ export function getOptimizedDatabaseUrl(): string | undefined {
       url.searchParams.set('pgbouncer', 'true');
     }
 
-    // 2. In serverless, limit connections to 2 to prevent Supabase pooler exhaustion (EMAXCONNSESSION)
+    // 2. In serverless, size connection_limit for PgBouncer transaction pooling (default 5 for pooler, 3 direct)
     if (isServerless) {
-      url.searchParams.set('connection_limit', '2');
+      const envLimit = Number(process.env.PRISMA_CONNECTION_LIMIT);
+      const limit = Number.isFinite(envLimit) && envLimit > 0
+        ? Math.min(10, Math.floor(envLimit))
+        : isPooler
+        ? 5
+        : 3;
+      url.searchParams.set('connection_limit', String(limit));
     }
 
     // 3. Set pool timeout to at least 20s to accommodate batched multi-query reporting dashboards

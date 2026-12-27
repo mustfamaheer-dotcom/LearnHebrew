@@ -185,27 +185,30 @@ export async function login(
   const accessToken = generateAccessToken(payload);
   const refreshToken = generateRefreshToken(payload);
 
-  // Store hashed refresh token in DB
+  // Store hashed refresh token & fetch role permissions in parallel
   const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-  await prisma.refreshToken.create({
-    data: {
-      userId: user.id,
-      tokenHash,
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      ipAddress,
-      userAgent,
-    },
-  });
+  const [, permissions] = await Promise.all([
+    prisma.refreshToken.create({
+      data: {
+        userId: user.id,
+        tokenHash,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        ipAddress,
+        userAgent,
+      },
+    }),
+    getRolePermissions(user.role),
+  ]);
 
-  await logAuditEvent({
+  // Non-blocking audit log so login responds immediately
+  void logAuditEvent({
     userId: user.id,
     action: 'LOGIN_SUCCESS',
     ipAddress,
     userAgent,
-  });
+  }).catch(() => {});
 
   const { passwordHash: _, ...safeUser } = user;
-  const permissions = await getRolePermissions(user.role);
   return { accessToken, refreshToken, user: { ...safeUser, permissions } };
 }
 

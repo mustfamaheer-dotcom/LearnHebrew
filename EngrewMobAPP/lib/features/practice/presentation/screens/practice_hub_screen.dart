@@ -13,7 +13,6 @@ import '../../../../shared/glass/liquid_glass_surface.dart';
 import '../../../../shared/widgets/engrew_button.dart';
 import '../../../student_core/data/student_extras_repository.dart';
 import '../../../student_core/presentation/providers/student_core_providers.dart';
-import '../../domain/entities/practice_models.dart';
 
 /// Full-parity **Liquid Glass** Practice Hub (`S17` Homework + `S20` Games Arcade)
 /// with level/language filters and manual homework note submission.
@@ -187,12 +186,12 @@ class _PracticeHubScreenState extends ConsumerState<PracticeHubScreen> {
     final theme = Theme.of(context);
     final localeCode = ref.watch(localeProvider).languageCode;
     final dashboardAsync = ref.watch(studentDashboardProvider);
-    final gamesFuture = ref
-        .watch(studentExtrasRepositoryProvider)
-        .fetchGamesFiltered(
-          targetLanguage: _langFilter == 'ALL' ? null : _langFilter,
-          level: _levelFilter == 'ALL' ? null : _levelFilter,
-        );
+    final gamesAsync = ref.watch(
+      filteredGamesProvider((
+        targetLanguage: _langFilter == 'ALL' ? null : _langFilter,
+        level: _levelFilter == 'ALL' ? null : _levelFilter,
+      )),
+    );
 
     return DefaultTabController(
       length: 2,
@@ -336,19 +335,11 @@ class _PracticeHubScreenState extends ConsumerState<PracticeHubScreen> {
                       ),
                     ),
                     Expanded(
-                      child: FutureBuilder<List<GameItem>>(
-                        future: gamesFuture,
-                        builder: (ctx, snap) {
-                          if (snap.connectionState == ConnectionState.waiting) {
-                            return const Center(
-                              child: CircularProgressIndicator(),
-                            );
-                          }
-                          if (snap.hasError) {
-                            return Center(child: Text(snap.error.toString()));
-                          }
-                          final games = snap.data ?? const <GameItem>[];
-
+                      child: gamesAsync.when(
+                        loading: () =>
+                            const Center(child: CircularProgressIndicator()),
+                        error: (err, _) => Center(child: Text(err.toString())),
+                        data: (games) {
                           if (games.isEmpty) {
                             return Center(
                               child: Padding(

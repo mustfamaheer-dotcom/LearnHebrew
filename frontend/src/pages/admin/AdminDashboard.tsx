@@ -647,42 +647,61 @@ export const AdminDashboard: React.FC = () => {
       const res = await api.get('/analytics/overview');
       return res.data;
     },
+    staleTime: 60 * 1000,
   });
 
-  // 2. Users List
+  // 2. Users List (gated to tabs/modals that need user directory)
   const { data: usersData } = useQuery({
     queryKey: ['adminUsers'],
     queryFn: async () => {
       const res = await api.get('/users');
       return res.data.users;
     },
+    enabled:
+      activeTab === 'users' ||
+      activeTab === 'overview' ||
+      activeTab === 'teachers' ||
+      activeTab === 'bookings' ||
+      isAssigningPkg ||
+      isBookingLesson,
+    staleTime: 60 * 1000,
   });
 
-  // 3. Packages List
+  // 3. Packages List (gated to packages/users/modals to avoid mount-time query storm)
   const { data: packagesData } = useQuery({
     queryKey: ['adminPackages'],
     queryFn: async () => {
       const res = await api.get('/packages');
       return res.data.packages;
     },
+    enabled:
+      activeTab === 'packages' ||
+      activeTab === 'users' ||
+      isAssigningPkg ||
+      isCreatingUser,
+    staleTime: 5 * 60 * 1000,
   });
 
-  // 4. Lessons List
+  // 4. Lessons List (gated to bookings tab)
   const { data: lessonsData } = useQuery({
     queryKey: ['adminLessons'],
     queryFn: async () => {
       const res = await api.get('/lessons');
       return res.data.lessons;
     },
+    enabled: activeTab === 'bookings' || activeTab === 'overview',
+    staleTime: 60 * 1000,
   });
 
-  // 5. Teachers List & Slots
+  // 5. Teachers List & Slots (gated to teachers/bookings/booking modal)
   const { data: teachersData } = useQuery({
     queryKey: ['adminTeachers'],
     queryFn: async () => {
       const res = await api.get('/teachers');
       return res.data.teachers;
     },
+    enabled: activeTab === 'teachers' || activeTab === 'bookings' || isBookingLesson,
+    staleTime: 2 * 60 * 1000,
   });
 
   // 6. Surveys List (gated to surveys tab to prevent mount-time query storm)

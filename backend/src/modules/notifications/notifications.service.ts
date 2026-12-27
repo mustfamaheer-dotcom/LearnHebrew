@@ -201,33 +201,33 @@ export class NotificationService {
       hour12: true,
     });
 
-    // 1. Notify Student (Israel Time)
-    await this.createNotification({
-      userId: studentUser.id,
-      category: NotificationCategory.LESSON,
-      priority: NotificationPriority.HIGH,
-      type: 'LESSON_BOOKED',
-      titleEn: `Lesson Confirmed with ${teacherUser.firstName}`,
-      titleHe: `שיעור נקבע עם ${teacherUser.firstName}`,
-      bodyEn: `Your ${lesson.durationMinutes}-minute lesson is scheduled for ${dateFormatted} (Israel Time).`,
-      bodyHe: `שיעור ה-${lesson.durationMinutes} דקות שלך נקבע ל-${dateFormatted} (שעון ישראל).`,
-      actionUrl: lesson.zoomLink || '/student',
-      metaJson: { lessonId: lesson.id, teacherId: teacherUser.id, zoomLink: lesson.zoomLink },
-    });
-
-    // 2. Notify Teacher (explicitly labelled with Israel Time)
-    await this.createNotification({
-      userId: teacherUser.id,
-      category: NotificationCategory.LESSON,
-      priority: NotificationPriority.HIGH,
-      type: 'LESSON_BOOKED',
-      titleEn: `New Lesson Booked: ${studentUser.firstName} ${studentUser.lastName}`,
-      titleHe: `שיעור חדש נקבע: ${studentUser.firstName} ${studentUser.lastName}`,
-      bodyEn: `${studentUser.firstName} booked a ${lesson.durationMinutes}-min lesson for ${dateFormatted} (Israel Time).`,
-      bodyHe: `${studentUser.firstName} קבע/ה שיעור של ${lesson.durationMinutes} דקות לתאריך ${dateFormatted} (שעון ישראל).`,
-      actionUrl: '/teacher',
-      metaJson: { lessonId: lesson.id, studentId: studentUser.id, zoomLink: lesson.zoomLink },
-    });
+    // Notify Student & Teacher in parallel (Israel Time)
+    await Promise.all([
+      this.createNotification({
+        userId: studentUser.id,
+        category: NotificationCategory.LESSON,
+        priority: NotificationPriority.HIGH,
+        type: 'LESSON_BOOKED',
+        titleEn: `Lesson Confirmed with ${teacherUser.firstName}`,
+        titleHe: `שיעור נקבע עם ${teacherUser.firstName}`,
+        bodyEn: `Your ${lesson.durationMinutes}-minute lesson is scheduled for ${dateFormatted} (Israel Time).`,
+        bodyHe: `שיעור ה-${lesson.durationMinutes} דקות שלך נקבע ל-${dateFormatted} (שעון ישראל).`,
+        actionUrl: lesson.zoomLink || '/student',
+        metaJson: { lessonId: lesson.id, teacherId: teacherUser.id, zoomLink: lesson.zoomLink },
+      }),
+      this.createNotification({
+        userId: teacherUser.id,
+        category: NotificationCategory.LESSON,
+        priority: NotificationPriority.HIGH,
+        type: 'LESSON_BOOKED',
+        titleEn: `New Lesson Booked: ${studentUser.firstName} ${studentUser.lastName}`,
+        titleHe: `שיעור חדש נקבע: ${studentUser.firstName} ${studentUser.lastName}`,
+        bodyEn: `${studentUser.firstName} booked a ${lesson.durationMinutes}-min lesson for ${dateFormatted} (Israel Time).`,
+        bodyHe: `${studentUser.firstName} קבע/ה שיעור של ${lesson.durationMinutes} דקות לתאריך ${dateFormatted} (שעון ישראל).`,
+        actionUrl: '/teacher',
+        metaJson: { lessonId: lesson.id, studentId: studentUser.id, zoomLink: lesson.zoomLink },
+      }),
+    ]);
   }
 
   /**
@@ -247,33 +247,32 @@ export class NotificationService {
     const studentUser = lesson.student.user;
     const teacherUser = lesson.teacher.user;
 
-    // To Student
-    await this.createNotification({
-      userId: studentUser.id,
-      category: NotificationCategory.REMINDER,
-      priority: NotificationPriority.URGENT,
-      type: 'LESSON_REMINDER',
-      titleEn: `Session in ${leadMinutes} Minutes with ${teacherUser.firstName}`,
-      titleHe: `תזכורת: שיעור בעוד ${leadMinutes} דקות עם ${teacherUser.firstName}`,
-      bodyEn: `Get ready! Your live lesson starts shortly. Click to join the Zoom classroom.`,
-      bodyHe: `התכונן! השיעור שלך מתחיל בקרוב. לחץ כאן לכניסה לחדר הזום.`,
-      actionUrl: lesson.zoomLink || '/student',
-      metaJson: { lessonId: lesson.id, leadMinutes, zoomLink: lesson.zoomLink },
-    });
-
-    // To Teacher
-    await this.createNotification({
-      userId: teacherUser.id,
-      category: NotificationCategory.REMINDER,
-      priority: NotificationPriority.URGENT,
-      type: 'LESSON_REMINDER',
-      titleEn: `Session in ${leadMinutes} Minutes with ${studentUser.firstName}`,
-      titleHe: `תזכורת: שיעור בעוד ${leadMinutes} דקות עם ${studentUser.firstName}`,
-      bodyEn: `Your student is expecting you in ${leadMinutes} minutes. Prepare your lesson materials.`,
-      bodyHe: `התלמיד ממתין לשיעור בעוד ${leadMinutes} דקות. חדר השיעור פתוח.`,
-      actionUrl: lesson.zoomLink || '/teacher',
-      metaJson: { lessonId: lesson.id, leadMinutes, zoomLink: lesson.zoomLink },
-    });
+    await Promise.all([
+      this.createNotification({
+        userId: studentUser.id,
+        category: NotificationCategory.REMINDER,
+        priority: NotificationPriority.URGENT,
+        type: 'LESSON_REMINDER',
+        titleEn: `Session in ${leadMinutes} Minutes with ${teacherUser.firstName}`,
+        titleHe: `תזכורת: שיעור בעוד ${leadMinutes} דקות עם ${teacherUser.firstName}`,
+        bodyEn: `Get ready! Your live lesson starts shortly. Click to join the Zoom classroom.`,
+        bodyHe: `התכונן! השיעור שלך מתחיל בקרוב. לחץ כאן לכניסה לחדר הזום.`,
+        actionUrl: lesson.zoomLink || '/student',
+        metaJson: { lessonId: lesson.id, leadMinutes, zoomLink: lesson.zoomLink },
+      }),
+      this.createNotification({
+        userId: teacherUser.id,
+        category: NotificationCategory.REMINDER,
+        priority: NotificationPriority.URGENT,
+        type: 'LESSON_REMINDER',
+        titleEn: `Session in ${leadMinutes} Minutes with ${studentUser.firstName}`,
+        titleHe: `תזכורת: שיעור בעוד ${leadMinutes} דקות עם ${studentUser.firstName}`,
+        bodyEn: `Your student is expecting you in ${leadMinutes} minutes. Prepare your lesson materials.`,
+        bodyHe: `התלמיד ממתין לשיעור בעוד ${leadMinutes} דקות. חדר השיעור פתוח.`,
+        actionUrl: lesson.zoomLink || '/teacher',
+        metaJson: { lessonId: lesson.id, leadMinutes, zoomLink: lesson.zoomLink },
+      }),
+    ]);
   }
 
   /**
@@ -443,8 +442,13 @@ export class NotificationService {
       select: { id: true },
     });
 
-    for (const u of users) {
-      await this.createNotification({
+    if (users.length === 0) {
+      return { totalSent: 0 };
+    }
+
+    const actionUrl = params.actionUrl || '/';
+    await prisma.notification.createMany({
+      data: users.map((u) => ({
         userId: u.id,
         category: NotificationCategory.SYSTEM,
         priority: NotificationPriority.NORMAL,
@@ -453,9 +457,9 @@ export class NotificationService {
         titleHe: params.titleHe,
         bodyEn: params.bodyEn,
         bodyHe: params.bodyHe,
-        actionUrl: params.actionUrl || '/',
-      });
-    }
+        actionUrl,
+      })),
+    });
 
     return { totalSent: users.length };
   }

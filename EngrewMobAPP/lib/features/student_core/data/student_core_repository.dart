@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -27,10 +28,12 @@ class StudentCoreRepository {
       if (data == null) {
         throw const ServerFailure(message: 'Empty dashboard response.');
       }
-      await _database.upsertDashboardCache(
-        ownerUserId: studentOrUserId,
-        cacheKey: 'home',
-        payloadJson: jsonEncode(data),
+      unawaited(
+        _database.upsertDashboardCache(
+          ownerUserId: studentOrUserId,
+          cacheKey: 'home',
+          payloadJson: jsonEncode(data),
+        ),
       );
       return StudentDashboardData.fromJson(data);
     } on DioException catch (error) {

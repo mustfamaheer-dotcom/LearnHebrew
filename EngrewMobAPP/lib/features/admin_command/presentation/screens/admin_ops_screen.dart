@@ -344,7 +344,14 @@ class _AdminPackagesCouponsScreen extends ConsumerStatefulWidget {
 
 class _AdminPackagesCouponsScreenState
     extends ConsumerState<_AdminPackagesCouponsScreen> {
-  int _rev = 0;
+  void _invalidateCoupons() {
+    ref.invalidate(
+      adminEndpointListProvider((
+        endpoint: ApiEndpoints.couponsAll,
+        wrapKey: 'coupons',
+      )),
+    );
+  }
 
   void _openCreateCouponSheet() {
     final codeCtrl = TextEditingController();
@@ -400,7 +407,7 @@ class _AdminPackagesCouponsScreenState
                       .read(adminCommandRepositoryProvider)
                       .createCoupon(code: codeCtrl.text, discountPercent: pct);
                   if (ctx.mounted) Navigator.of(ctx).pop();
-                  setState(() => _rev++);
+                  _invalidateCoupons();
                 } on AppFailure catch (e) {
                   if (ctx.mounted) {
                     ScaffoldMessenger.of(context)
@@ -445,24 +452,19 @@ class _AdminPackagesCouponsScreenState
             child: SafeArea(
               bottom: false,
               child: TabBarView(
-                key: ValueKey(_rev),
                 children: [
-                  _AdminEndpointListView(
-                    future: repo.fetchListEndpoint(
-                      ApiEndpoints.packages,
-                      wrapKey: 'packages',
-                    ),
+                  const _AdminEndpointListView(
+                    endpoint: ApiEndpoints.packages,
+                    wrapKey: 'packages',
                     emptyLabel: 'No packages configured.',
                   ),
                   _AdminEndpointListView(
-                    future: repo.fetchListEndpoint(
-                      ApiEndpoints.couponsAll,
-                      wrapKey: 'coupons',
-                    ),
+                    endpoint: ApiEndpoints.couponsAll,
+                    wrapKey: 'coupons',
                     emptyLabel: 'No coupons created yet.',
                     onDelete: (id) async {
                       await repo.deleteCoupon(id);
-                      setState(() => _rev++);
+                      _invalidateCoupons();
                     },
                   ),
                 ],
@@ -475,12 +477,11 @@ class _AdminPackagesCouponsScreenState
   }
 }
 
-class _AdminContentBankScreen extends ConsumerWidget {
+class _AdminContentBankScreen extends StatelessWidget {
   const _AdminContentBankScreen();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final repo = ref.watch(adminCommandRepositoryProvider);
+  Widget build(BuildContext context) {
     return DefaultTabController(
       length: 5,
       child: Scaffold(
@@ -505,37 +506,29 @@ class _AdminContentBankScreen extends ConsumerWidget {
             child: SafeArea(
               bottom: false,
               child: TabBarView(
-                children: [
+                children: const [
                   _AdminEndpointListView(
-                    future: repo.fetchListEndpoint(
-                      ApiEndpoints.shortsAdminAll,
-                      wrapKey: 'shorts',
-                    ),
+                    endpoint: ApiEndpoints.shortsAdminAll,
+                    wrapKey: 'shorts',
                     emptyLabel: 'No shorts uploaded.',
                   ),
                   _AdminEndpointListView(
-                    future: repo.fetchListEndpoint(
-                      ApiEndpoints.games,
-                      wrapKey: 'games',
-                    ),
+                    endpoint: ApiEndpoints.games,
+                    wrapKey: 'games',
                     emptyLabel: 'No games configured.',
                   ),
                   _AdminEndpointListView(
-                    future: repo.fetchListEndpoint(
-                      ApiEndpoints.homeworkTemplates,
-                      wrapKey: 'templates',
-                    ),
+                    endpoint: ApiEndpoints.homeworkTemplates,
+                    wrapKey: 'templates',
                     emptyLabel: 'No homework templates.',
                   ),
                   _AdminEndpointListView(
-                    future: repo.fetchListEndpoint(ApiEndpoints.storeItems),
+                    endpoint: ApiEndpoints.storeItems,
                     emptyLabel: 'No store items.',
                   ),
                   _AdminEndpointListView(
-                    future: repo.fetchListEndpoint(
-                      ApiEndpoints.levelExams,
-                      wrapKey: 'exams',
-                    ),
+                    endpoint: ApiEndpoints.levelExams,
+                    wrapKey: 'exams',
                     emptyLabel: 'No level exams.',
                   ),
                 ],
@@ -548,12 +541,11 @@ class _AdminContentBankScreen extends ConsumerWidget {
   }
 }
 
-class _AdminReviewsHubScreen extends ConsumerWidget {
+class _AdminReviewsHubScreen extends StatelessWidget {
   const _AdminReviewsHubScreen();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final repo = ref.watch(adminCommandRepositoryProvider);
+  Widget build(BuildContext context) {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
@@ -575,26 +567,20 @@ class _AdminReviewsHubScreen extends ConsumerWidget {
             child: SafeArea(
               bottom: false,
               child: TabBarView(
-                children: [
+                children: const [
                   _AdminEndpointListView(
-                    future: repo.fetchListEndpoint(
-                      ApiEndpoints.feedbackLessons,
-                      wrapKey: 'feedbacks',
-                    ),
+                    endpoint: ApiEndpoints.feedbackLessons,
+                    wrapKey: 'feedbacks',
                     emptyLabel: 'No lesson reviews yet.',
                   ),
                   _AdminEndpointListView(
-                    future: repo.fetchListEndpoint(
-                      ApiEndpoints.feedbackSurveys,
-                      wrapKey: 'surveys',
-                    ),
+                    endpoint: ApiEndpoints.feedbackSurveys,
+                    wrapKey: 'surveys',
                     emptyLabel: 'No teacher surveys yet.',
                   ),
                   _AdminEndpointListView(
-                    future: repo.fetchListEndpoint(
-                      ApiEndpoints.reviewLinks,
-                      wrapKey: 'links',
-                    ),
+                    endpoint: ApiEndpoints.reviewLinks,
+                    wrapKey: 'links',
                     emptyLabel: 'No verified review links yet.',
                   ),
                 ],
@@ -607,7 +593,7 @@ class _AdminReviewsHubScreen extends ConsumerWidget {
   }
 }
 
-class _GenericAdminDirectoryScreen extends ConsumerWidget {
+class _GenericAdminDirectoryScreen extends StatelessWidget {
   const _GenericAdminDirectoryScreen({
     required this.title,
     required this.endpoint,
@@ -621,8 +607,7 @@ class _GenericAdminDirectoryScreen extends ConsumerWidget {
   final String emptyLabel;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final repo = ref.watch(adminCommandRepositoryProvider);
+  Widget build(BuildContext context) {
     return Scaffold(
       extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
@@ -632,7 +617,8 @@ class _GenericAdminDirectoryScreen extends ConsumerWidget {
           child: SafeArea(
             bottom: false,
             child: _AdminEndpointListView(
-              future: repo.fetchListEndpoint(endpoint, wrapKey: wrapKey),
+              endpoint: endpoint,
+              wrapKey: wrapKey,
               emptyLabel: emptyLabel,
             ),
           ),
@@ -642,14 +628,16 @@ class _GenericAdminDirectoryScreen extends ConsumerWidget {
   }
 }
 
-class _AdminEndpointListView extends StatelessWidget {
+class _AdminEndpointListView extends ConsumerWidget {
   const _AdminEndpointListView({
-    required this.future,
+    required this.endpoint,
+    this.wrapKey,
     required this.emptyLabel,
     this.onDelete,
   });
 
-  final Future<List<Map<String, dynamic>>> future;
+  final String endpoint;
+  final String? wrapKey;
   final String emptyLabel;
   final Future<void> Function(String id)? onDelete;
 
@@ -753,18 +741,15 @@ class _AdminEndpointListView extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: future,
-      builder: (ctx, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snap.hasError) {
-          return Center(child: Text(snap.error.toString()));
-        }
-        final items = snap.data ?? const [];
+    final itemsAsync = ref.watch(
+      adminEndpointListProvider((endpoint: endpoint, wrapKey: wrapKey)),
+    );
+    return itemsAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (err, _) => Center(child: Text(err.toString())),
+      data: (items) {
         if (items.isEmpty) {
           return Center(
             child: Padding(

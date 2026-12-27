@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/errors/api_error_parser.dart';
+import '../../../core/providers/cache_for_extension.dart';
 import '../../../core/providers/core_providers.dart';
 
 final class FreeTrialItem {
@@ -76,5 +77,6 @@ final staffCrmRepositoryProvider = Provider<StaffCrmRepository>((ref) {
 final freeTrialsProvider = FutureProvider.autoDispose<List<FreeTrialItem>>((
   ref,
 ) {
+  ref.cacheFor(const Duration(minutes: 2));
   return ref.read(staffCrmRepositoryProvider).fetchFreeTrials();
 });

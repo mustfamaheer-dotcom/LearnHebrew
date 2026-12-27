@@ -17,7 +17,7 @@ export interface LogSystemEventParams {
   meta?: Record<string, any>;
 }
 
-const MAX_IN_FLIGHT_LOGS = 5;
+const MAX_IN_FLIGHT_LOGS = 2;
 let inFlightLogs = 0;
 
 /**

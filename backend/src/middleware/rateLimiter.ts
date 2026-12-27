@@ -121,11 +121,16 @@ class ResilientRedisStore implements Store {
           };
         };
 
+        let timer: ReturnType<typeof setTimeout> | undefined;
         const timeout = new Promise<never>((_, reject) => {
-          setTimeout(() => reject(new Error('Redis timeout')), 50);
+          timer = setTimeout(() => reject(new Error('Redis timeout')), 50);
         });
 
-        return await Promise.race([redisOp(), timeout]);
+        try {
+          return await Promise.race([redisOp(), timeout]);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
       } catch {
         // Fallback to memory store on any Redis failure or timeout
       }
@@ -177,7 +182,8 @@ export const burstLimiter = rateLimit({
   legacyHeaders: false,
   validate: false,
   keyGenerator: (req) => getClientIp(req),
-  store: new ResilientRedisStore('burst'),
+  // Per-container 10s flood guard stays in memory to avoid an extra Redis RTT on every API call
+  store: new MemoryStore(),
   skip: (req) => {
     if (req.method === 'OPTIONS' || isTrustedCronRequest(req)) return true;
     return process.env.NODE_ENV !== 'production' && req.headers['x-benchmark'] === 'true';

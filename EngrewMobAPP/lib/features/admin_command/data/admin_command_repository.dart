@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/errors/api_error_parser.dart';
+import '../../../core/providers/cache_for_extension.dart';
 import '../../../core/providers/core_providers.dart';
 
 final class PaymentReviewItem {
@@ -561,26 +562,42 @@ final adminCommandRepositoryProvider = Provider<AdminCommandRepository>((ref) {
 final adminOverviewProvider = FutureProvider.autoDispose<AdminKpiOverview>((
   ref,
 ) {
+  ref.cacheFor(const Duration(minutes: 2));
   return ref.read(adminCommandRepositoryProvider).fetchOverview();
 });
 
 final adminPaymentsProvider =
     FutureProvider.autoDispose<List<PaymentReviewItem>>((ref) {
+      ref.cacheFor(const Duration(minutes: 2));
       return ref.read(adminCommandRepositoryProvider).fetchPayments();
     });
 
 final adminUsersProvider = FutureProvider.autoDispose<List<AdminUserItem>>((
   ref,
 ) {
+  ref.cacheFor(const Duration(minutes: 2));
   return ref.read(adminCommandRepositoryProvider).fetchUsers();
 });
 
 final adminBookingsProvider =
     FutureProvider.autoDispose<List<AdminLessonBookingItem>>((ref) {
+      ref.cacheFor(const Duration(minutes: 2));
       return ref.read(adminCommandRepositoryProvider).fetchAllBookings();
     });
 
 final adminSystemLogsProvider =
     FutureProvider.autoDispose<List<AdminSystemLogItem>>((ref) {
+      ref.cacheFor(const Duration(minutes: 1));
       return ref.read(adminCommandRepositoryProvider).fetchSystemLogs();
+    });
+
+final adminEndpointListProvider = FutureProvider.autoDispose
+    .family<List<Map<String, dynamic>>, ({String endpoint, String? wrapKey})>((
+      ref,
+      params,
+    ) {
+      ref.cacheFor(const Duration(minutes: 2));
+      return ref
+          .read(adminCommandRepositoryProvider)
+          .fetchListEndpoint(params.endpoint, wrapKey: params.wrapKey);
     });

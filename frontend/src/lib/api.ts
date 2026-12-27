@@ -21,10 +21,73 @@ export const api = axios.create({
   timeout: 20000, // Prevent requests from hanging UI buttons indefinitely
 });
 
-api.interceptors.request.use((config) => {
-  const token =
+function isJwtExpiringSoon(token: string, thresholdSec = 30): boolean {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64));
+    if (typeof payload?.exp !== 'number') return false;
+    return payload.exp - Date.now() / 1000 < thresholdSec;
+  } catch {
+    return false;
+  }
+}
+
+api.interceptors.request.use(async (config) => {
+  let token =
     useAuthStore.getState().accessToken ||
     (typeof window !== 'undefined' ? localStorage.getItem('learnhebrew_token') : null);
+
+  const isAuthRoute =
+    config.url?.includes('/auth/login') ||
+    config.url?.includes('/auth/refresh') ||
+    config.url?.includes('/auth/logout');
+
+  if (token && !isAuthRoute && isJwtExpiringSoon(token)) {
+    const storedRefreshToken =
+      typeof window !== 'undefined' ? localStorage.getItem('learnhebrew_refresh_token') : null;
+    if (storedRefreshToken) {
+      if (isRefreshing) {
+        try {
+          token = await new Promise<string>((resolve, reject) => {
+            failedQueue.push({ resolve, reject });
+          });
+        } catch {
+          // Fall through with existing token; response interceptor handles 401
+        }
+      } else {
+        isRefreshing = true;
+        try {
+          const refreshResponse = await axios.post(
+            `${api.defaults.baseURL}/auth/refresh`,
+            { refreshToken: storedRefreshToken },
+            { withCredentials: true }
+          );
+          const newAccessToken = refreshResponse.data.accessToken;
+          const newRefreshToken = refreshResponse.data.refreshToken;
+          const currentUser = useAuthStore.getState().user;
+          if (currentUser && newAccessToken) {
+            useAuthStore.getState().setAuth(
+              currentUser,
+              newAccessToken,
+              newRefreshToken || storedRefreshToken || undefined
+            );
+            api.defaults.headers.common.Authorization = `Bearer ${newAccessToken}`;
+            token = newAccessToken;
+            processQueue(null, newAccessToken);
+          } else {
+            processQueue(new Error('Refresh returned no token'), null);
+          }
+        } catch (err) {
+          processQueue(err, null);
+        } finally {
+          isRefreshing = false;
+        }
+      }
+    }
+  }
+
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }

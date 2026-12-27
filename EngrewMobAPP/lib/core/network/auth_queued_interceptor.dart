@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 import '../constants/api_endpoints.dart';
@@ -29,12 +31,59 @@ class AuthQueuedInterceptor extends QueuedInterceptorsWrapper {
     ApiEndpoints.logout,
   };
 
+  static bool _isExpiringSoon(String jwt, {int thresholdSeconds = 45}) {
+    try {
+      final parts = jwt.split('.');
+      if (parts.length != 3) return false;
+      final normalized = base64Url.normalize(parts[1]);
+      final payload = jsonDecode(utf8.decode(base64Url.decode(normalized)));
+      if (payload is! Map<String, dynamic>) return false;
+      final exp = payload['exp'];
+      if (exp is! num) return false;
+      final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      return exp.toInt() - nowSec < thresholdSeconds;
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
-  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    final token = _tokenStore.accessToken;
+  Future<void> onRequest(
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
+    var token = _tokenStore.accessToken;
     if (token != null &&
         token.isNotEmpty &&
         !options.headers.containsKey('Authorization')) {
+      // Proactively refresh access token if expiring within 45s to avoid wasted 401 RTTs
+      if (!_shouldSkipRefresh(options.path) && _isExpiringSoon(token)) {
+        final refresh = _tokenStore.refreshToken;
+        if (refresh != null && refresh.isNotEmpty) {
+          try {
+            final response = await _refreshDio.post<Map<String, dynamic>>(
+              ApiEndpoints.refresh,
+              data: {'refreshToken': refresh},
+            );
+            final data = response.data;
+            final newAccess = data?['accessToken']?.toString();
+            final newRefresh = data?['refreshToken']?.toString() ?? refresh;
+            if (newAccess != null && newAccess.isNotEmpty) {
+              await _tokenStore.saveTokens(
+                AuthTokenBundle(
+                  accessToken: newAccess,
+                  refreshToken: newRefresh,
+                  activeUserId: _tokenStore.activeUserId,
+                  parentRootUserId: _tokenStore.parentRootUserId,
+                ),
+              );
+              token = newAccess;
+            }
+          } catch (_) {
+            // Fall through; onError will handle 401 cleanly if token is truly expired
+          }
+        }
+      }
       options.headers['Authorization'] = 'Bearer $token';
     }
     handler.next(options);

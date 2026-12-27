@@ -7,6 +7,25 @@ interface CacheEntry {
 }
 
 const memCache = new Map<string, CacheEntry>();
+const MAX_MEM_CACHE_ENTRIES = 1000;
+
+function memCacheSet(key: string, value: any, ttlSeconds: number): void {
+  if (memCache.size >= MAX_MEM_CACHE_ENTRIES && !memCache.has(key)) {
+    const oldestKey = memCache.keys().next().value;
+    if (oldestKey !== undefined) memCache.delete(oldestKey);
+  }
+  memCache.set(key, {
+    data: value,
+    expiresAt: Date.now() + ttlSeconds * 1000,
+  });
+}
+
+function getLocalL1Ttl(key: string, ttlSeconds: number): number {
+  if (key.startsWith('auth:') || key.startsWith('rbac:')) {
+    return ttlSeconds;
+  }
+  return Math.min(ttlSeconds, 20);
+}
 
 // Initialize Redis client with resilient configuration
 const hasRedisConfig = !!process.env.REDIS_URL;
@@ -54,87 +73,84 @@ export function getIsRedisReady(): boolean {
 }
 
 /**
- * Retrieve cached JSON value by key
+ * Retrieve cached JSON value by key (checks fast L1 in-memory cache before L2 Redis)
  */
 export async function cacheGet<T>(key: string): Promise<T | null> {
+  const entry = memCache.get(key);
+  if (entry) {
+    if (Date.now() <= entry.expiresAt) {
+      return entry.data as T;
+    }
+    memCache.delete(key);
+  }
+
   if (isRedisReady) {
     try {
       const raw = await redis.get(key);
-      if (raw) return JSON.parse(raw) as T;
+      if (raw) {
+        const parsed = JSON.parse(raw) as T;
+        memCacheSet(key, parsed, getLocalL1Ttl(key, 20));
+        return parsed;
+      }
     } catch {
-      // Fallback to memory
+      // Fallback to miss
     }
   }
 
-  const entry = memCache.get(key);
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    memCache.delete(key);
-    return null;
-  }
-  return entry.data as T;
+  return null;
 }
 
 /**
- * Set cached JSON value with TTL in seconds (default: 60s)
+ * Set cached JSON value with TTL in seconds (default: 60s).
+ * Writes L1 memory cache synchronously and updates L2 Redis without blocking the response.
  */
 export async function cacheSet(key: string, value: any, ttlSeconds: number = 60): Promise<void> {
-  if (isRedisReady) {
-    try {
-      await redis.setex(key, ttlSeconds, JSON.stringify(value));
-      return;
-    } catch {
-      // Fallback to memory
-    }
-  }
+  memCacheSet(key, value, getLocalL1Ttl(key, ttlSeconds));
 
-  memCache.set(key, {
-    data: value,
-    expiresAt: Date.now() + ttlSeconds * 1000,
-  });
+  if (isRedisReady) {
+    void redis.setex(key, ttlSeconds, JSON.stringify(value)).catch(() => {});
+  }
 }
 
 /**
  * Invalidate cache key(s)
  */
 export async function cacheDel(key: string): Promise<void> {
-  if (isRedisReady) {
-    try {
-      await redis.del(key);
-    } catch {
-      // Fallback to memory
-    }
-  }
   memCache.delete(key);
+  if (isRedisReady) {
+    void redis.del(key).catch(() => {});
+  }
 }
 
 // In-flight promise registry to prevent cache stampedes (Single-Flight Pattern)
 const inFlightPromises = new Map<string, Promise<any>>();
 
 /**
- * Invalidate keys matching a prefix/wildcard using non-blocking SCAN
+ * Invalidate keys matching a prefix/wildcard.
+ * Clears local L1 synchronously and runs Redis SCAN/DEL asynchronously so mutations respond immediately.
  */
 export async function cacheInvalidatePrefix(prefix: string): Promise<void> {
-  if (isRedisReady) {
-    try {
-      let cursor = '0';
-      do {
-        // Use non-blocking SCAN with batching to avoid locking Redis event loop
-        const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', `${prefix}*`, 'COUNT', 100);
-        cursor = nextCursor;
-        if (keys.length > 0) {
-          await redis.del(...keys);
-        }
-      } while (cursor !== '0');
-    } catch {
-      // Fallback
-    }
-  }
-
   for (const k of memCache.keys()) {
     if (k.startsWith(prefix)) {
       memCache.delete(k);
     }
+  }
+
+  if (isRedisReady) {
+    void (async () => {
+      try {
+        let cursor = '0';
+        do {
+          const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', `${prefix}*`, 'COUNT', 100);
+          cursor = nextCursor;
+          if (keys.length > 0) {
+            await redis.del(...keys);
+          }
+        } while (cursor !== '0');
+      } catch {
+        // Non-blocking best-effort Redis invalidation
+      }
+    })();
   }
 }
 

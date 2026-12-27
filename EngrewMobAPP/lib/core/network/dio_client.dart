@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../config/app_environment.dart';
 import '../storage/secure_token_store.dart';
 import 'auth_queued_interceptor.dart';
+import 'get_cache_interceptor.dart';
 
 /// Factory for the centralized Engrew API [Dio] client.
 class DioClientFactory {
@@ -39,6 +40,7 @@ class DioClientFactory {
         onSessionExpired: onSessionExpired,
       ),
     );
+    dio.interceptors.add(GetCacheInterceptor());
 
     if (environment.enableNetworkLogs && kDebugMode) {
       dio.interceptors.add(

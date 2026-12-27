@@ -23,6 +23,10 @@ export default defineConfig({
       },
     },
   },
+  esbuild: {
+    pure: ['console.log', 'console.debug'],
+    drop: ['debugger'],
+  },
   build: {
     target: 'es2020',
     minify: 'esbuild',

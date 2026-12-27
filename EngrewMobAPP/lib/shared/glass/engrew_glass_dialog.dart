@@ -73,17 +73,11 @@ Future<T?> showEngrewGlassDialog<T>({
         curve: Curves.easeOutBack,
         reverseCurve: Curves.easeInCubic,
       );
-      return BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: 10 * animation.value,
-          sigmaY: 10 * animation.value,
-        ),
-        child: FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.88, end: 1.0).animate(curved),
-            child: child,
-          ),
+      return FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.90, end: 1.0).animate(curved),
+          child: child,
         ),
       );
     },

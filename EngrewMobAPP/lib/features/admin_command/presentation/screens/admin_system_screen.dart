@@ -573,12 +573,11 @@ class _AdminSystemLogsScreenState
   }
 }
 
-class _AdminEnterpriseConfigScreen extends ConsumerWidget {
+class _AdminEnterpriseConfigScreen extends StatelessWidget {
   const _AdminEnterpriseConfigScreen();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final repo = ref.watch(adminCommandRepositoryProvider);
+  Widget build(BuildContext context) {
     return DefaultTabController(
       length: 5,
       child: Scaffold(
@@ -603,24 +602,14 @@ class _AdminEnterpriseConfigScreen extends ConsumerWidget {
             child: SafeArea(
               bottom: false,
               child: TabBarView(
-                children: [
+                children: const [
+                  _ConfigList(endpoint: ApiEndpoints.levels),
+                  _ConfigList(endpoint: ApiEndpoints.languages),
+                  _ConfigList(endpoint: ApiEndpoints.sessionTypes),
+                  _ConfigList(endpoint: ApiEndpoints.pointRules),
                   _ConfigList(
-                    future: repo.fetchListEndpoint(ApiEndpoints.levels),
-                  ),
-                  _ConfigList(
-                    future: repo.fetchListEndpoint(ApiEndpoints.languages),
-                  ),
-                  _ConfigList(
-                    future: repo.fetchListEndpoint(ApiEndpoints.sessionTypes),
-                  ),
-                  _ConfigList(
-                    future: repo.fetchListEndpoint(ApiEndpoints.pointRules),
-                  ),
-                  _ConfigList(
-                    future: repo.fetchListEndpoint(
-                      ApiEndpoints.rolesMatrix,
-                      wrapKey: 'roles',
-                    ),
+                    endpoint: ApiEndpoints.rolesMatrix,
+                    wrapKey: 'roles',
                   ),
                 ],
               ),
@@ -632,24 +621,25 @@ class _AdminEnterpriseConfigScreen extends ConsumerWidget {
   }
 }
 
-class _ConfigList extends StatelessWidget {
-  const _ConfigList({required this.future});
+class _ConfigList extends ConsumerWidget {
+  const _ConfigList({required this.endpoint, this.wrapKey});
 
-  final Future<List<Map<String, dynamic>>> future;
+  final String endpoint;
+  final String? wrapKey;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: future,
-      builder: (_, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snap.hasError) return Center(child: Text(snap.error.toString()));
-        final items = snap.data ?? const [];
-        if (items.isEmpty)
+    final itemsAsync = ref.watch(
+      adminEndpointListProvider((endpoint: endpoint, wrapKey: wrapKey)),
+    );
+    return itemsAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (err, _) => Center(child: Text(err.toString())),
+      data: (items) {
+        if (items.isEmpty) {
           return const Center(child: Text('No entries found.'));
+        }
         return ListView.separated(
           padding: const EdgeInsets.all(EngrewSpacing.lg),
           itemCount: items.length,

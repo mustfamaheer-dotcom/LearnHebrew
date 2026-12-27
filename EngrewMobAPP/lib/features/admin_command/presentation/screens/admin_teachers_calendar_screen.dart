@@ -47,32 +47,25 @@ class _AdminTeachersCalendarScreenState
     _loadInitial();
   }
 
-  Future<void> _loadInitial() async {
+  final Map<
+    String,
+    ({List<Map<String, dynamic>> slots, List<Map<String, dynamic>> lessons})
+  >
+  _calendarCache = {};
+
+  Future<void> _loadInitial({bool forceRefresh = false}) async {
     setState(() {
       _loadingTeachers = true;
       _error = null;
     });
     try {
       final dio = ref.read(dioProvider);
-      final results = await Future.wait([
-        dio.get<Map<String, dynamic>>(ApiEndpoints.teachers),
-        dio.get<dynamic>(ApiEndpoints.students),
-      ]);
-      final rawTeachers = results[0].data is Map<String, dynamic>
-          ? (results[0].data as Map<String, dynamic>)['teachers']
+      final res = await dio.get<Map<String, dynamic>>(ApiEndpoints.teachers);
+      final rawTeachers = res.data is Map<String, dynamic>
+          ? res.data!['teachers']
           : null;
       final teachers = rawTeachers is List
           ? rawTeachers.whereType<Map<String, dynamic>>().toList(
-              growable: false,
-            )
-          : const <Map<String, dynamic>>[];
-
-      final sBody = results[1].data;
-      final rawStudents = sBody is List
-          ? sBody
-          : (sBody is Map<String, dynamic> ? sBody['students'] : null);
-      final students = rawStudents is List
-          ? rawStudents.whereType<Map<String, dynamic>>().toList(
               growable: false,
             )
           : const <Map<String, dynamic>>[];
@@ -86,13 +79,12 @@ class _AdminTeachersCalendarScreenState
       if (mounted) {
         setState(() {
           _teachers = teachers;
-          _students = students;
           _selectedTeacherId = activeId;
           _loadingTeachers = false;
         });
       }
       if (activeId != null) {
-        await _loadTeacherCalendar(activeId);
+        await _loadTeacherCalendar(activeId, forceRefresh: forceRefresh);
       }
     } on DioException catch (e) {
       if (mounted) {
@@ -104,7 +96,43 @@ class _AdminTeachersCalendarScreenState
     }
   }
 
-  Future<void> _loadTeacherCalendar(String teacherId) async {
+  Future<void> _ensureStudentsLoaded() async {
+    if (_students.isNotEmpty) return;
+    try {
+      final res = await ref
+          .read(dioProvider)
+          .get<dynamic>(ApiEndpoints.students);
+      final sBody = res.data;
+      final rawStudents = sBody is List
+          ? sBody
+          : (sBody is Map<String, dynamic> ? sBody['students'] : null);
+      final students = rawStudents is List
+          ? rawStudents.whereType<Map<String, dynamic>>().toList(
+              growable: false,
+            )
+          : const <Map<String, dynamic>>[];
+      if (mounted) {
+        setState(() => _students = students);
+      }
+    } catch (_) {
+      // Non-fatal; sheet handles empty student list gracefully
+    }
+  }
+
+  Future<void> _loadTeacherCalendar(
+    String teacherId, {
+    bool forceRefresh = false,
+  }) async {
+    final cached = _calendarCache[teacherId];
+    if (!forceRefresh && cached != null) {
+      setState(() {
+        _slots = cached.slots;
+        _lessons = cached.lessons;
+        _loadingCalendar = false;
+      });
+      return;
+    }
+
     setState(() => _loadingCalendar = true);
     try {
       final dio = ref.read(dioProvider);
@@ -131,6 +159,11 @@ class _AdminTeachersCalendarScreenState
       final resolvedLessons = rawLessons is List
           ? rawLessons.whereType<Map<String, dynamic>>().toList(growable: false)
           : const <Map<String, dynamic>>[];
+
+      _calendarCache[teacherId] = (
+        slots: resolvedSlots,
+        lessons: resolvedLessons,
+      );
 
       if (mounted) {
         setState(() {
@@ -267,7 +300,7 @@ class _AdminTeachersCalendarScreenState
                         );
                     if (ctx.mounted) Navigator.of(ctx).pop();
                     setState(() => _selectedDay = day);
-                    await _loadTeacherCalendar(teacherId);
+                    await _loadTeacherCalendar(teacherId, forceRefresh: true);
                   } on DioException catch (e) {
                     setModalState(() => saving = false);
                     if (ctx.mounted) {
@@ -321,8 +354,17 @@ class _AdminTeachersCalendarScreenState
                 ApiEndpoints.teacherZoomLink('${teacher['id']}'),
                 data: {'zoomLink': link},
               );
-          await _loadInitial();
           if (mounted) {
+            setState(() {
+              _teachers = _teachers
+                  .map((t) {
+                    if ('${t['id']}' == '${teacher['id']}') {
+                      return {...t, 'zoomLink': link};
+                    }
+                    return t;
+                  })
+                  .toList(growable: false);
+            });
             ScaffoldMessenger.of(
               context,
             ).showSnackBar(const SnackBar(content: Text('Zoom link updated!')));
@@ -340,9 +382,11 @@ class _AdminTeachersCalendarScreenState
     );
   }
 
-  void _openBookStudentSheet(Map<String, dynamic> slot) {
+  Future<void> _openBookStudentSheet(Map<String, dynamic> slot) async {
     final teacherId = _selectedTeacherId;
     if (teacherId == null) return;
+    await _ensureStudentsLoaded();
+    if (!mounted) return;
     String? selectedStudentId = _students.isNotEmpty
         ? '${_students.first['id']}'
         : null;
@@ -479,7 +523,10 @@ class _AdminTeachersCalendarScreenState
                               ),
                             );
                           }
-                          await _loadTeacherCalendar(teacherId);
+                          await _loadTeacherCalendar(
+                            teacherId,
+                            forceRefresh: true,
+                          );
                         } on DioException catch (e) {
                           setModalState(() => booking = false);
                           if (ctx.mounted) {
@@ -521,7 +568,7 @@ class _AdminTeachersCalendarScreenState
           .delete<Map<String, dynamic>>(
             ApiEndpoints.teacherSlotById(teacherId, slotId),
           );
-      await _loadTeacherCalendar(teacherId);
+      await _loadTeacherCalendar(teacherId, forceRefresh: true);
     } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

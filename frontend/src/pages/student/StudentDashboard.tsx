@@ -780,13 +780,21 @@ export const StudentDashboard: React.FC = () => {
       });
     } else if (tabId === 'games') {
       queryClient.prefetchQuery({
-        queryKey: ['games'],
+        queryKey: ['games', activeGameTargetLanguage],
         queryFn: async () => {
-          const res = await api.get('/games');
+          const res = await api.get('/games', {
+            params: activeGameTargetLanguage ? { targetLanguage: activeGameTargetLanguage } : undefined,
+          });
           return res.data.games;
         },
         staleTime: 5 * 60 * 1000,
       });
+    } else if (tabId === 'progress') {
+      void import('../../components/student/StudentProgressTab');
+    } else if (tabId === 'store') {
+      void import('../../components/student/StoreTab');
+    } else if (tabId === 'shorts') {
+      void import('../../components/student/StudentShortsFeed');
     } else if (tabId === 'leaderboard') {
       queryClient.prefetchQuery({
         queryKey: ['leaderboard', leaderboardPeriod, activeLeaderboardLevel],

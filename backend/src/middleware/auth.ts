@@ -34,8 +34,8 @@ export async function authenticate(
 
     const payload = verifyAccessToken(token);
 
-    // Verify user exists and is active (short-lived 30s cache to eliminate DB round-trip per request)
-    const user = await getCachedOrFetch(`auth:user:${payload.userId}`, 30, () =>
+    // Verify user exists and is active (120s L1/L2 cache; explicitly invalidated on user mutations)
+    const user = await getCachedOrFetch(`auth:user:${payload.userId}`, 120, () =>
       prisma.user.findUnique({
         where: { id: payload.userId },
         select: { id: true, email: true, role: true, isActive: true, lockedUntil: true },

@@ -17,6 +17,7 @@ class LiquidGlassSurface extends StatelessWidget {
     this.blurSigma = LiquidGlassTokens.islandBlurSigma,
     this.padding = const EdgeInsets.all(EngrewSpacing.lg),
     this.forceGlass = false,
+    this.enableBlur = false,
   });
 
   final Widget child;
@@ -24,6 +25,12 @@ class LiquidGlassSurface extends StatelessWidget {
   final double blurSigma;
   final EdgeInsetsGeometry padding;
   final bool forceGlass;
+
+  /// Real GPU [BackdropFilter] is reserved for floating chrome (tab bars,
+  /// dialogs, sticky bars) to keep scrollable lists and route transitions at
+  /// 60–120 FPS. Standard cards use the same frosted translucent gradient,
+  /// luminous rim border, and soft island shadows without per-card `saveLayer`.
+  final bool enableBlur;
 
   @override
   Widget build(BuildContext context) {
@@ -33,10 +40,10 @@ class LiquidGlassSurface extends StatelessWidget {
     final isApple =
         defaultTargetPlatform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.macOS;
-    final useBlur = !highContrast && (isApple || forceGlass);
+    final useGlassStyle = !highContrast && (isApple || forceGlass);
     final radius = BorderRadius.circular(borderRadius);
 
-    if (!useBlur) {
+    if (!useGlassStyle) {
       return Container(
         padding: padding,
         decoration: BoxDecoration(
@@ -54,6 +61,29 @@ class LiquidGlassSurface extends StatelessWidget {
       );
     }
 
+    final innerCard = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        gradient: LiquidGlassTokens.surfaceGradient(brightness),
+        borderRadius: radius,
+        border: Border.all(
+          color: LiquidGlassTokens.rimBorderColor(brightness),
+          width: 1,
+        ),
+      ),
+      child: child,
+    );
+
+    if (!enableBlur) {
+      return Container(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: LiquidGlassTokens.islandShadows(brightness),
+        ),
+        child: innerCard,
+      );
+    }
+
     return RepaintBoundary(
       child: Container(
         decoration: BoxDecoration(
@@ -64,18 +94,7 @@ class LiquidGlassSurface extends StatelessWidget {
           borderRadius: radius,
           child: BackdropFilter(
             filter: LiquidGlassTokens.blur(blurSigma),
-            child: Container(
-              padding: padding,
-              decoration: BoxDecoration(
-                gradient: LiquidGlassTokens.surfaceGradient(brightness),
-                borderRadius: radius,
-                border: Border.all(
-                  color: LiquidGlassTokens.rimBorderColor(brightness),
-                  width: 1,
-                ),
-              ),
-              child: child,
-            ),
+            child: innerCard,
           ),
         ),
       ),

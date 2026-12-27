@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/errors/api_error_parser.dart';
+import '../../../core/providers/cache_for_extension.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
 import '../../practice/domain/entities/practice_models.dart';
@@ -668,11 +669,13 @@ final studentExtrasRepositoryProvider = Provider<StudentExtrasRepository>((
 
 final recordedSessionsProvider =
     FutureProvider.autoDispose<List<RecordedSessionItem>>((ref) async {
+      ref.cacheFor(const Duration(minutes: 5));
       return ref.watch(studentExtrasRepositoryProvider).fetchRecordedSessions();
     });
 
 final studentProgressProvider = FutureProvider.autoDispose<StudentProgressData>(
   (ref) async {
+    ref.cacheFor(const Duration(minutes: 2));
     final auth = ref.watch(authControllerProvider);
     if (auth is! AuthAuthenticated) {
       return const StudentProgressData(
@@ -695,6 +698,7 @@ final studentProgressProvider = FutureProvider.autoDispose<StudentProgressData>(
 
 final studentCertificatesProvider =
     FutureProvider.autoDispose<List<StudentCertificateItem>>((ref) async {
+      ref.cacheFor(const Duration(minutes: 5));
       final auth = ref.watch(authControllerProvider);
       if (auth is! AuthAuthenticated) return const [];
       return ref
@@ -704,21 +708,50 @@ final studentCertificatesProvider =
 
 final packagesCatalogProvider =
     FutureProvider.autoDispose<List<PackageCatalogItem>>((ref) async {
+      ref.cacheFor(const Duration(minutes: 10));
       return ref.watch(studentExtrasRepositoryProvider).fetchPackages();
     });
 
 final sessionPricingProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
   (ref) async {
+    ref.cacheFor(const Duration(minutes: 10));
     return ref.watch(studentExtrasRepositoryProvider).fetchSessionPricing();
   },
 );
 
 final myLevelExamsProvider =
     FutureProvider.autoDispose<List<LevelExamAttemptItem>>((ref) async {
+      ref.cacheFor(const Duration(minutes: 2));
       return ref.watch(studentExtrasRepositoryProvider).fetchMyLevelExams();
     });
 
 final myInventoryProvider =
     FutureProvider.autoDispose<List<InventoryCosmeticItem>>((ref) async {
+      ref.cacheFor(const Duration(minutes: 3));
       return ref.watch(studentExtrasRepositoryProvider).fetchMyInventory();
+    });
+
+final filteredGamesProvider = FutureProvider.autoDispose
+    .family<List<GameItem>, ({String? targetLanguage, String? level})>((
+      ref,
+      filter,
+    ) async {
+      ref.cacheFor(const Duration(minutes: 5));
+      return ref
+          .watch(studentExtrasRepositoryProvider)
+          .fetchGamesFiltered(
+            targetLanguage: filter.targetLanguage,
+            level: filter.level,
+          );
+    });
+
+final filteredLeaderboardProvider = FutureProvider.autoDispose
+    .family<List<LeaderboardEntry>, ({String period, String? level})>((
+      ref,
+      filter,
+    ) async {
+      ref.cacheFor(const Duration(minutes: 2));
+      return ref
+          .watch(studentExtrasRepositoryProvider)
+          .fetchLeaderboardFiltered(period: filter.period, level: filter.level);
     });

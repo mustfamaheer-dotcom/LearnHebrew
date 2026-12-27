@@ -348,7 +348,14 @@ class _LiveLessonCountdownIslandState
     final lesson = widget.lesson;
     if (lesson == null) return;
     final diff = lesson.scheduledAt.difference(DateTime.now().toUtc());
-    setState(() => _remaining = diff.isNegative ? Duration.zero : diff);
+    final next = diff.isNegative ? Duration.zero : diff;
+    // Skip redundant setState ticks when >24h away (display only shows days + hours)
+    if (next.inHours >= 24 &&
+        _remaining.inHours >= 24 &&
+        next.inHours == _remaining.inHours) {
+      return;
+    }
+    setState(() => _remaining = next);
   }
 
   @override

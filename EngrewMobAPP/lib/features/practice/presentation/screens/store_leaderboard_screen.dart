@@ -142,9 +142,9 @@ class _StoreLeaderboardScreenState
 
     final myLevel = (dashboard?.levelCode ?? 'A1').toUpperCase();
     final activeLevel = _lbLevelOverride ?? myLevel;
-    final lbFuture = ref
-        .watch(studentExtrasRepositoryProvider)
-        .fetchLeaderboardFiltered(period: _lbPeriod, level: activeLevel);
+    final lbAsync = ref.watch(
+      filteredLeaderboardProvider((period: _lbPeriod, level: activeLevel)),
+    );
 
     return DefaultTabController(
       length: 2,
@@ -583,10 +583,9 @@ class _StoreLeaderboardScreenState
                 ),
 
                 // TAB 2: MODERN LIQUID GLASS PODIUM LEADERBOARD
-                FutureBuilder<List<LeaderboardEntry>>(
-                  future: lbFuture,
-                  builder: (ctx, snap) {
-                    final entries = snap.data ?? const <LeaderboardEntry>[];
+                Builder(
+                  builder: (ctx) {
+                    final entries = lbAsync.value ?? const <LeaderboardEntry>[];
                     final myIndex = myStudentId == null
                         ? -1
                         : entries.indexWhere((e) => e.studentId == myStudentId);
@@ -742,13 +741,13 @@ class _StoreLeaderboardScreenState
                           ),
                         ),
                         const SizedBox(height: EngrewSpacing.lg),
-                        if (snap.connectionState == ConnectionState.waiting)
+                        if (lbAsync.isLoading && !lbAsync.hasValue)
                           const Padding(
                             padding: EdgeInsets.all(EngrewSpacing.xxxl),
                             child: Center(child: CircularProgressIndicator()),
                           )
-                        else if (snap.hasError)
-                          Center(child: Text(snap.error.toString()))
+                        else if (lbAsync.hasError && !lbAsync.hasValue)
+                          Center(child: Text(lbAsync.error.toString()))
                         else if (entries.isEmpty)
                           LiquidGlassSurface(
                             forceGlass: true,

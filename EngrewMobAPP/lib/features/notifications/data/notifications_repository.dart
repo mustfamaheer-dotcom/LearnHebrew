@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/errors/api_error_parser.dart';
+import '../../../core/providers/cache_for_extension.dart';
 import '../../../core/providers/core_providers.dart';
 
 final class NotificationItem {
@@ -195,5 +196,6 @@ final notificationsRepositoryProvider = Provider<NotificationsRepository>((
 
 final notificationsInboxProvider =
     FutureProvider.autoDispose<NotificationInboxData>((ref) {
+      ref.cacheFor(const Duration(minutes: 1));
       return ref.read(notificationsRepositoryProvider).fetchInbox();
     });
