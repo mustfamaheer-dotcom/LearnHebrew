@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/admin_command/presentation/screens/admin_ops_screen.dart';
 import '../../features/admin_command/presentation/screens/admin_screens.dart';
+import '../../features/admin_command/presentation/screens/admin_system_screen.dart';
+import '../../features/admin_command/presentation/screens/admin_users_screen.dart';
 import '../../features/auth/presentation/providers/auth_controller.dart';
 import '../../features/staff_crm/presentation/screens/free_trials_crm_screen.dart';
 import '../../features/teacher_workspace/presentation/screens/structured_notes_editor_screen.dart';
@@ -544,10 +547,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.adminUsers,
-                builder: (ctx, _) => PhasePlaceholderScreen(
-                  title: AppLocalizations.of(ctx).navUsers,
-                  icon: Icons.manage_accounts_rounded,
-                ),
+                builder: (_, _) => const AdminUsersScreen(),
               ),
             ],
           ),
@@ -555,10 +555,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.adminOps,
-                builder: (ctx, _) => PhasePlaceholderScreen(
-                  title: AppLocalizations.of(ctx).navOps,
-                  icon: Icons.tune_rounded,
-                ),
+                builder: (_, _) => const AdminOpsScreen(),
               ),
             ],
           ),
@@ -566,7 +563,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.adminSystem,
-                builder: (_, _) => const ProfileSettingsScreen(),
+                builder: (_, _) => const AdminSystemScreen(),
               ),
             ],
           ),
