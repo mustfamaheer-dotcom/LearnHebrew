@@ -1814,7 +1814,7 @@ export const AdminDashboard: React.FC = () => {
                           <BarChart2 className="w-4 h-4 text-brand-teal-700 dark:text-brand-teal-400" />
                         </div>
                         <div className="text-2xl font-black text-slate-900 dark:text-white">
-                          ${(analytics?.kpis?.totalRevenue ?? 0).toLocaleString()}
+                          ₪{(analytics?.kpis?.totalRevenue ?? 0).toLocaleString()}
                         </div>
                       </div>
                       <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
@@ -1823,8 +1823,8 @@ export const AdminDashboard: React.FC = () => {
                         </span>
                         <span className="text-slate-400">
                           {language === 'he'
-                            ? `מתחילת החודש: $${(analytics?.kpis?.revenueMTD ?? 0).toLocaleString()}`
-                            : `MTD: $${(analytics?.kpis?.revenueMTD ?? 0).toLocaleString()}`}
+                            ? `מתחילת החודש: ₪${(analytics?.kpis?.revenueMTD ?? 0).toLocaleString()}`
+                            : `MTD: ₪${(analytics?.kpis?.revenueMTD ?? 0).toLocaleString()}`}
                         </span>
                       </div>
                     </div>

@@ -160,7 +160,7 @@ class AdminOverviewScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: EngrewSpacing.md),
                             Text(
-                              '\$${kpi.totalRevenue}',
+                              '₪${kpi.totalRevenue}',
                               style: theme.textTheme.displaySmall?.copyWith(
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: -0.8,
@@ -171,7 +171,7 @@ class AdminOverviewScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Month to Date: \$${kpi.revenueMtd} · ${kpi.totalPackages} active packages',
+                              'Month to Date: ₪${kpi.revenueMtd} · ${kpi.activeStudents} active subscriptions',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: EngrewColors.mutedText(theme.brightness),
                                 fontWeight: FontWeight.w600,

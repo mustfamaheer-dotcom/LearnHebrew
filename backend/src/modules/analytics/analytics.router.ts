@@ -26,7 +26,7 @@ router.get('/overview', async (req: AuthRequest, res: Response, next: NextFuncti
       totalTeachers,
       totalPackages,
       activePackagesCount,
-      allStudentPackages,
+      approvedPayments,
       lessonStatusGroups,
       homeworkStatusGroups,
       feedbackAgg,
@@ -40,8 +40,9 @@ router.get('/overview', async (req: AuthRequest, res: Response, next: NextFuncti
       prisma.teacher.count().catch(() => 0),
       prisma.package.count().catch(() => 0),
       prisma.studentPackage.count({ where: { status: 'ACTIVE' } }).catch(() => 0),
-      prisma.studentPackage.findMany({
-        select: { createdAt: true, package: { select: { price: true } } },
+      prisma.payment.findMany({
+        where: { status: 'APPROVED' },
+        select: { createdAt: true, approvedAt: true, package: { select: { price: true } } },
       }).catch(() => []),
       prisma.lesson.groupBy({
         by: ['status'],
@@ -181,16 +182,17 @@ router.get('/overview', async (req: AuthRequest, res: Response, next: NextFuncti
     const totalHomework = homeworkStatusGroups.reduce((sum, g) => sum + g._count.id, 0);
     const submittedOrReviewedHw = (hwCountsByStatus.SUBMITTED || 0) + (hwCountsByStatus.REVIEWED || 0);
 
-    // Calculate revenue in a single pass
+    // Calculate revenue from APPROVED (completed) payments only in a single pass
     let totalRevenue = 0;
     let revenueMTD = 0;
     let revenuePrevMonth = 0;
-    for (const p of allStudentPackages) {
+    for (const p of approvedPayments) {
       const price = Number(p.package?.price || 0);
+      const effectiveDate = p.approvedAt ?? p.createdAt;
       totalRevenue += price;
-      if (p.createdAt >= startOfCurrentMonth) {
+      if (effectiveDate >= startOfCurrentMonth) {
         revenueMTD += price;
-      } else if (p.createdAt >= startOfPrevMonth && p.createdAt <= endOfPrevMonth) {
+      } else if (effectiveDate >= startOfPrevMonth && effectiveDate <= endOfPrevMonth) {
         revenuePrevMonth += price;
       }
     }
