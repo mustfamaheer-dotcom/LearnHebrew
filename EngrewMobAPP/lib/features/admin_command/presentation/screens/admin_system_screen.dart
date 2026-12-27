@@ -32,95 +32,231 @@ class AdminSystemScreen extends ConsumerWidget {
 
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Container(
-          margin: const EdgeInsets.all(EngrewSpacing.md),
-          padding: EdgeInsets.fromLTRB(
-            EngrewSpacing.xl,
-            EngrewSpacing.xl,
-            EngrewSpacing.xl,
-            EngrewSpacing.xl + MediaQuery.viewInsetsOf(ctx).bottom,
-          ),
-          decoration: BoxDecoration(
-            color: Theme.of(ctx).brightness == Brightness.dark
-                ? const Color(0xFF061A22)
-                : Colors.white,
-            borderRadius: BorderRadius.circular(28),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Broadcast Announcement',
-                style: Theme.of(ctx).textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w800),
+        builder: (ctx, setModalState) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          final bottomPad =
+              MediaQuery.viewInsetsOf(ctx).bottom +
+              MediaQuery.viewPaddingOf(ctx).bottom;
+          return SafeArea(
+            top: false,
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(
+                EngrewSpacing.md,
+                0,
+                EngrewSpacing.md,
+                EngrewSpacing.md,
               ),
-              const SizedBox(height: EngrewSpacing.md),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (final r in const ['ALL', 'STUDENT', 'TEACHER'])
-                    ChoiceChip(
-                      label: Text(r),
-                      selected: targetRole == r,
-                      onSelected: (_) => setModalState(() => targetRole = r),
-                    ),
+              padding: EdgeInsets.fromLTRB(
+                EngrewSpacing.xl,
+                EngrewSpacing.md,
+                EngrewSpacing.xl,
+                EngrewSpacing.xl + bottomPad,
+              ),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF061A22) : Colors.white,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.16)
+                      : EngrewColors.teal900.withValues(alpha: 0.12),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.16),
+                    blurRadius: 28,
+                    offset: const Offset(0, 10),
+                  ),
                 ],
               ),
-              const SizedBox(height: EngrewSpacing.sm),
-              TextField(
-                controller: titleCtrl,
-                decoration: const InputDecoration(labelText: 'Title'),
-              ),
-              const SizedBox(height: EngrewSpacing.sm),
-              TextField(
-                controller: bodyCtrl,
-                maxLines: 3,
-                decoration: const InputDecoration(labelText: 'Message Body'),
-              ),
-              const SizedBox(height: EngrewSpacing.lg),
-              EngrewButton(
-                label: 'Send Broadcast',
-                icon: Icons.campaign_rounded,
-                variant: EngrewButtonVariant.accent,
-                isLoading: sending,
-                onPressed: () async {
-                  if (titleCtrl.text.trim().isEmpty ||
-                      bodyCtrl.text.trim().isEmpty) {
-                    return;
-                  }
-                  setModalState(() => sending = true);
-                  try {
-                    await ref
-                        .read(adminCommandRepositoryProvider)
-                        .broadcastNotification(
-                          titleEn: titleCtrl.text,
-                          bodyEn: bodyCtrl.text,
-                          targetRole: targetRole,
-                        );
-                    if (ctx.mounted) {
-                      Navigator.of(ctx).pop();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Broadcast notification sent!'),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(99),
+                          color: isDark
+                              ? Colors.white24
+                              : EngrewColors.slate200,
                         ),
-                      );
-                    }
-                  } on AppFailure catch (e) {
-                    setModalState(() => sending = false);
-                    if (ctx.mounted) {
-                      ScaffoldMessenger.of(context)
-                          .showSnackBar(SnackBar(content: Text(e.message)));
-                    }
-                  }
-                },
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(13),
+                            color: EngrewColors.goldAccent(
+                              Theme.of(ctx).brightness,
+                            ).withValues(alpha: 0.16),
+                          ),
+                          child: Icon(
+                            Icons.campaign_rounded,
+                            color: EngrewColors.goldText(
+                              Theme.of(ctx).brightness,
+                            ),
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Broadcast Announcement',
+                                style: Theme.of(ctx).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                              Text(
+                                'Send a real-time alert to selected audience',
+                                style: Theme.of(ctx).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: EngrewColors.mutedText(
+                                        Theme.of(ctx).brightness,
+                                      ),
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: EngrewSpacing.lg),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(EngrewRadii.pill),
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : EngrewColors.slate100,
+                      ),
+                      child: Row(
+                        children: [
+                          for (final r in const [
+                            ('ALL', 'All Users'),
+                            ('STUDENT', 'Students'),
+                            ('TEACHER', 'Teachers'),
+                          ])
+                            Expanded(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () =>
+                                    setModalState(() => targetRole = r.$1),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 9,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(
+                                      EngrewRadii.pill,
+                                    ),
+                                    color: targetRole == r.$1
+                                        ? (isDark
+                                              ? EngrewColors.olive500
+                                              : EngrewColors.teal800)
+                                        : Colors.transparent,
+                                  ),
+                                  child: Text(
+                                    r.$2,
+                                    textAlign: TextAlign.center,
+                                    style: Theme.of(ctx).textTheme.labelMedium
+                                        ?.copyWith(
+                                          fontWeight: targetRole == r.$1
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                          color: targetRole == r.$1
+                                              ? Colors.white
+                                              : null,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: EngrewSpacing.md),
+                    TextField(
+                      controller: titleCtrl,
+                      onTapOutside: (_) =>
+                          FocusManager.instance.primaryFocus?.unfocus(),
+                      decoration: const InputDecoration(
+                        labelText: 'Announcement Title',
+                        prefixIcon: Icon(Icons.title_rounded, size: 18),
+                      ),
+                    ),
+                    const SizedBox(height: EngrewSpacing.sm),
+                    TextField(
+                      controller: bodyCtrl,
+                      maxLines: 3,
+                      onTapOutside: (_) =>
+                          FocusManager.instance.primaryFocus?.unfocus(),
+                      decoration: const InputDecoration(
+                        labelText: 'Message Body',
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                    const SizedBox(height: EngrewSpacing.lg),
+                    EngrewButton(
+                      label: 'Send Broadcast',
+                      icon: Icons.send_rounded,
+                      variant: EngrewButtonVariant.accent,
+                      isLoading: sending,
+                      onPressed: () async {
+                        if (titleCtrl.text.trim().isEmpty ||
+                            bodyCtrl.text.trim().isEmpty) {
+                          return;
+                        }
+                        setModalState(() => sending = true);
+                        try {
+                          await ref
+                              .read(adminCommandRepositoryProvider)
+                              .broadcastNotification(
+                                titleEn: titleCtrl.text,
+                                bodyEn: bodyCtrl.text,
+                                targetRole: targetRole,
+                              );
+                          if (ctx.mounted) {
+                            Navigator.of(ctx).pop();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Broadcast notification sent!'),
+                              ),
+                            );
+                          }
+                        } on AppFailure catch (e) {
+                          setModalState(() => sending = false);
+                          if (ctx.mounted) {
+                            ScaffoldMessenger.of(
+                              context,
+                            ).showSnackBar(SnackBar(content: Text(e.message)));
+                          }
+                        }
+                      },
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }

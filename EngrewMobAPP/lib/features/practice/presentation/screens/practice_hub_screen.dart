@@ -112,6 +112,7 @@ class _PracticeHubScreenState extends ConsumerState<PracticeHubScreen> {
     final noteCtrl = TextEditingController();
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(

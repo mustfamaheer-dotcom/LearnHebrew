@@ -104,11 +104,14 @@ abstract final class EngrewTheme {
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
               );
         }),
-        secondaryLabelStyle:
-            (textTheme.labelMedium ?? const TextStyle(fontSize: 13)).copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-            ),
+        secondaryLabelStyle: WidgetStateTextStyle.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return (textTheme.labelMedium ?? const TextStyle(fontSize: 13))
+              .copyWith(
+                color: selected ? Colors.white : colorScheme.onSurface,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+              );
+        }),
         side: WidgetStateBorderSide.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return BorderSide(

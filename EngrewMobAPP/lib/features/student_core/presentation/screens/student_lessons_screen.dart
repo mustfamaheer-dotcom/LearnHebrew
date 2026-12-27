@@ -314,6 +314,7 @@ class _LessonsList extends ConsumerWidget {
   void _openNotesSheet(BuildContext context, LessonSummary lesson) {
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         margin: const EdgeInsets.all(EngrewSpacing.md),
@@ -358,6 +359,7 @@ class _LessonsList extends ConsumerWidget {
     final commentCtrl = TextEditingController();
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
@@ -454,6 +456,7 @@ class _LessonsList extends ConsumerWidget {
     final commentCtrl = TextEditingController();
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
@@ -548,6 +551,7 @@ class _LessonsList extends ConsumerWidget {
   ) {
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _RescheduleSheet(lesson: lesson),

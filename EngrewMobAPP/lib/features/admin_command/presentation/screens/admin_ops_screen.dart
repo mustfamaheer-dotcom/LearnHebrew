@@ -351,6 +351,7 @@ class _AdminPackagesCouponsScreenState
     final pctCtrl = TextEditingController(text: '15');
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(

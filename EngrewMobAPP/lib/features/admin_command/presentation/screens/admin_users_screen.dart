@@ -52,6 +52,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
 
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
@@ -198,6 +199,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     final theme = Theme.of(context);
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         margin: const EdgeInsets.all(EngrewSpacing.md),
