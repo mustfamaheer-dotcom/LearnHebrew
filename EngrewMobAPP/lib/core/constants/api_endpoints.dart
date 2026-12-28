@@ -92,6 +92,8 @@ abstract final class ApiEndpoints {
 
   // Homework
   static const String homework = '/homework';
+  static const String homeworkAssignableStudents =
+      '/homework/assignable-students';
   static const String homeworkTemplates = '/homework/templates';
   static String homeworkTemplateById(String id) => '/homework/templates/$id';
   static const String homeworkCatalog = '/homework/catalog';
