@@ -479,7 +479,9 @@ class _TeacherContentScreenState extends ConsumerState<TeacherContentScreen> {
                     'BEGINNER',
                     'ELEMENTARY',
                     'INTERMEDIATE',
+                    'UPPER_INTERMEDIATE',
                     'ADVANCED',
+                    'FLUENT',
                   ].map((lvl) {
                     return Padding(
                       padding: const EdgeInsetsDirectional.only(end: 8),
@@ -1155,8 +1157,19 @@ class _TeacherContentScreenState extends ConsumerState<TeacherContentScreen> {
     final pointsCtrl = TextEditingController(
       text: '${game?.pointsReward ?? 20}',
     );
-    String gameType = game?.gameType ?? 'FLASHCARD';
-    String level = game?.level ?? 'BEGINNER';
+    const validGameTypes = ['FLASHCARD', 'MATCHING', 'QUIZ'];
+    const validLevels = [
+      'BEGINNER',
+      'ELEMENTARY',
+      'INTERMEDIATE',
+      'UPPER_INTERMEDIATE',
+      'ADVANCED',
+      'FLUENT',
+    ];
+    String gameType = validGameTypes.contains(game?.gameType)
+        ? game!.gameType
+        : 'FLASHCARD';
+    String level = validLevels.contains(game?.level) ? game!.level : 'BEGINNER';
 
     final List<Map<String, String>> cards = [];
     final List<Map<String, String>> pairs = [];
@@ -1198,7 +1211,10 @@ class _TeacherContentScreenState extends ConsumerState<TeacherContentScreen> {
             'question': (q['question'] ?? '').toString(),
             'questionHe': (q['questionHe'] ?? '').toString(),
             'options': opts,
-            'correctIndex': (q['correctIndex'] as num?)?.toInt() ?? 0,
+            'correctIndex': ((q['correctIndex'] as num?)?.toInt() ?? 0).clamp(
+              0,
+              3,
+            ),
           });
         }
       }
@@ -1309,8 +1325,16 @@ class _TeacherContentScreenState extends ConsumerState<TeacherContentScreen> {
                                       child: Text('Intermediate'),
                                     ),
                                     DropdownMenuItem(
+                                      value: 'UPPER_INTERMEDIATE',
+                                      child: Text('Upper Intermediate'),
+                                    ),
+                                    DropdownMenuItem(
                                       value: 'ADVANCED',
                                       child: Text('Advanced'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'FLUENT',
+                                      child: Text('Fluent'),
                                     ),
                                   ],
                                   onChanged: (v) {
