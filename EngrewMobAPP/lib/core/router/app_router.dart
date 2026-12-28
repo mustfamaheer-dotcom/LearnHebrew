@@ -7,6 +7,9 @@ import '../../features/admin_command/presentation/screens/admin_screens.dart';
 import '../../features/admin_command/presentation/screens/admin_system_screen.dart';
 import '../../features/admin_command/presentation/screens/admin_users_screen.dart';
 import '../../features/auth/presentation/providers/auth_controller.dart';
+import '../../features/staff_crm/presentation/screens/crm_payments_screen.dart';
+import '../../features/staff_crm/presentation/screens/crm_pipeline_screen.dart';
+import '../../features/staff_crm/presentation/screens/crm_students_screen.dart';
 import '../../features/staff_crm/presentation/screens/free_trials_crm_screen.dart';
 import '../../features/teacher_workspace/presentation/screens/structured_notes_editor_screen.dart';
 import '../../features/teacher_workspace/presentation/screens/teacher_content_screen.dart';
@@ -84,6 +87,7 @@ abstract final class AppRoutes {
   static const String crmTrials = '/crm/trials';
   static const String crmStudents = '/crm/students';
   static const String crmPayments = '/crm/payments';
+  static const String crmProfile = '/crm/profile';
 
   // Admin / Super Admin Command Shell
   static const String adminOverview = '/admin/overview';
@@ -246,6 +250,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.notifications,
         builder: (_, _) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.crmProfile,
+        builder: (_, _) => const ProfileSettingsScreen(),
       ),
       // 1. Student & Family 5-Tab Shell
       StatefulShellRoute.indexedStack(
@@ -449,10 +457,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.crmPipeline,
-                builder: (ctx, _) => PhasePlaceholderScreen(
-                  title: AppLocalizations.of(ctx).navPipeline,
-                  icon: Icons.analytics_rounded,
-                ),
+                builder: (_, _) => const CrmPipelineScreen(),
               ),
             ],
           ),
@@ -468,10 +473,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.crmStudents,
-                builder: (ctx, _) => PhasePlaceholderScreen(
-                  title: AppLocalizations.of(ctx).navStudents,
-                  icon: Icons.groups_rounded,
-                ),
+                builder: (_, _) => const CrmStudentsScreen(),
               ),
             ],
           ),
@@ -479,7 +481,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.crmPayments,
-                builder: (_, _) => const ProfileSettingsScreen(),
+                builder: (_, _) => const CrmPaymentsScreen(),
               ),
             ],
           ),
