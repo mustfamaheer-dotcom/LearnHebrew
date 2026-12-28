@@ -103,8 +103,15 @@ final class AdminUserItem {
     this.phone,
     this.avatarUrl,
     this.studentId,
+    this.teacherId,
+    this.levelId,
     this.levelCode,
+    this.notes,
+    this.parentId,
+    this.isParent = false,
+    this.familyRole,
     this.totalPoints = 0,
+    this.coins = 0,
     this.createdAt,
   });
 
@@ -117,8 +124,15 @@ final class AdminUserItem {
   final String? phone;
   final String? avatarUrl;
   final String? studentId;
+  final String? teacherId;
+  final String? levelId;
   final String? levelCode;
+  final String? notes;
+  final String? parentId;
+  final bool isParent;
+  final String? familyRole;
   final int totalPoints;
+  final int coins;
   final DateTime? createdAt;
 
   String get fullName => '$firstName $lastName'.trim();
@@ -128,6 +142,11 @@ final class AdminUserItem {
         ? json['studentProfile'] as Map<String, dynamic>
         : (json['student'] is Map<String, dynamic>
               ? json['student'] as Map<String, dynamic>
+              : null);
+    final tp = json['teacherProfile'] is Map<String, dynamic>
+        ? json['teacherProfile'] as Map<String, dynamic>
+        : (json['teacher'] is Map<String, dynamic>
+              ? json['teacher'] as Map<String, dynamic>
               : null);
     final levelModel = sp?['levelModel'] is Map<String, dynamic>
         ? sp!['levelModel'] as Map<String, dynamic>
@@ -142,8 +161,15 @@ final class AdminUserItem {
       phone: json['phone']?.toString(),
       avatarUrl: json['avatarUrl']?.toString(),
       studentId: sp?['id']?.toString(),
+      teacherId: tp?['id']?.toString(),
+      levelId: sp?['levelId']?.toString() ?? levelModel?['id']?.toString(),
       levelCode: levelModel?['code']?.toString() ?? sp?['level']?.toString(),
+      notes: sp?['notes']?.toString(),
+      parentId: json['parentId']?.toString(),
+      isParent: json['isParent'] == true,
+      familyRole: json['familyRole']?.toString(),
       totalPoints: (sp?['totalPoints'] as num?)?.toInt() ?? 0,
+      coins: (sp?['coins'] as num?)?.toInt() ?? 0,
       createdAt: DateTime.tryParse((json['createdAt'] ?? '').toString()),
     );
   }
@@ -157,7 +183,10 @@ final class AdminLessonBookingItem {
     required this.scheduledAt,
     required this.durationMinutes,
     required this.status,
+    this.studentId,
+    this.teacherId,
     this.zoomLink,
+    this.teacherNotes,
   });
 
   final String id;
@@ -166,7 +195,10 @@ final class AdminLessonBookingItem {
   final DateTime scheduledAt;
   final int durationMinutes;
   final String status;
+  final String? studentId;
+  final String? teacherId;
   final String? zoomLink;
+  final String? teacherNotes;
 
   factory AdminLessonBookingItem.fromJson(Map<String, dynamic> json) {
     final st = json['student'] is Map<String, dynamic>
@@ -185,6 +217,8 @@ final class AdminLessonBookingItem {
     final tName = '${tu['firstName'] ?? ''} ${tu['lastName'] ?? ''}'.trim();
     return AdminLessonBookingItem(
       id: (json['id'] ?? '').toString(),
+      studentId: (json['studentId'] ?? st['id'])?.toString(),
+      teacherId: (json['teacherId'] ?? te['id'])?.toString(),
       studentName: sName.isEmpty ? 'Student' : sName,
       teacherName: tName.isEmpty ? 'Teacher' : tName,
       scheduledAt:
@@ -193,6 +227,7 @@ final class AdminLessonBookingItem {
       durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 25,
       status: (json['status'] ?? 'SCHEDULED').toString(),
       zoomLink: json['zoomLink']?.toString(),
+      teacherNotes: json['teacherNotes']?.toString(),
     );
   }
 }
@@ -205,6 +240,10 @@ final class AdminSystemLogItem {
     required this.message,
     required this.createdAt,
     this.actorEmail,
+    this.method,
+    this.path,
+    this.statusCode,
+    this.durationMs,
   });
 
   final String id;
@@ -213,6 +252,10 @@ final class AdminSystemLogItem {
   final String message;
   final DateTime createdAt;
   final String? actorEmail;
+  final String? method;
+  final String? path;
+  final int? statusCode;
+  final int? durationMs;
 
   factory AdminSystemLogItem.fromJson(Map<String, dynamic> json) {
     final user = json['user'] is Map<String, dynamic>
@@ -226,6 +269,10 @@ final class AdminSystemLogItem {
       action: (json['action'] ?? json['category'] ?? 'EVENT').toString(),
       message: (json['message'] ?? json['details'] ?? '').toString(),
       actorEmail: user?['email']?.toString() ?? json['userEmail']?.toString(),
+      method: json['method']?.toString(),
+      path: json['path']?.toString(),
+      statusCode: (json['statusCode'] as num?)?.toInt(),
+      durationMs: (json['durationMs'] as num?)?.toInt(),
       createdAt:
           DateTime.tryParse((json['createdAt'] ?? '').toString()) ??
           DateTime.now().toUtc(),
@@ -237,6 +284,8 @@ class AdminCommandRepository {
   const AdminCommandRepository(this._dio);
 
   final Dio _dio;
+
+  // ── Overview & Payments ────────────────────────────────────────────────────
 
   Future<AdminKpiOverview> fetchOverview() async {
     try {
@@ -294,7 +343,7 @@ class AdminCommandRepository {
     }
   }
 
-  // ── Users & CRM Management ─────────────────────────────────────────────────
+  // ── Users, Student Profile & Family Management ─────────────────────────────
 
   Future<List<AdminUserItem>> fetchUsers({String? role, String? search}) async {
     try {
@@ -329,6 +378,8 @@ class AdminCommandRepository {
     required String role,
     String? phone,
     String? password,
+    String? packageId,
+    String? level,
   }) async {
     try {
       await _dio.post<Map<String, dynamic>>(
@@ -341,7 +392,34 @@ class AdminCommandRepository {
           if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
           if (password != null && password.trim().isNotEmpty)
             'password': password.trim(),
+          if (packageId != null && packageId.isNotEmpty) 'packageId': packageId,
+          if (level != null && level.isNotEmpty) 'level': level,
         },
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> updateUser(String userId, Map<String, dynamic> data) async {
+    try {
+      await _dio.patch<Map<String, dynamic>>(
+        ApiEndpoints.userById(userId),
+        data: data,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> updateStudentProfile(
+    String userId,
+    Map<String, dynamic> data,
+  ) async {
+    try {
+      await _dio.put<Map<String, dynamic>>(
+        ApiEndpoints.userProfile(userId),
+        data: data,
       );
     } on DioException catch (error) {
       throw ApiErrorParser.fromDioException(error);
@@ -352,14 +430,7 @@ class AdminCommandRepository {
     required String userId,
     required bool isActive,
   }) async {
-    try {
-      await _dio.patch<Map<String, dynamic>>(
-        ApiEndpoints.userById(userId),
-        data: {'isActive': isActive},
-      );
-    } on DioException catch (error) {
-      throw ApiErrorParser.fromDioException(error);
-    }
+    await updateUser(userId, {'isActive': isActive});
   }
 
   Future<void> deleteUser(String userId) async {
@@ -370,10 +441,17 @@ class AdminCommandRepository {
     }
   }
 
-  Future<String?> resetUserPassword(String userId) async {
+  Future<String?> resetUserPassword(
+    String userId, {
+    String? newPassword,
+  }) async {
     try {
       final res = await _dio.post<Map<String, dynamic>>(
         ApiEndpoints.userResetPassword(userId),
+        data: {
+          if (newPassword != null && newPassword.trim().isNotEmpty)
+            'newPassword': newPassword.trim(),
+        },
       );
       return (res.data?['tempPassword'] ?? res.data?['temporaryPassword'])
           ?.toString();
@@ -382,15 +460,22 @@ class AdminCommandRepository {
     }
   }
 
-  Future<void> grantBonusCredits({
+  /// Verified against `bonusLessonSchema` in `users.controller.ts`:
+  /// requires `sessionTypeId` and `quantity` (1..50).
+  Future<void> grantBonusLesson({
     required String userId,
-    required int credits,
-    String reason = 'Admin bonus',
+    required String sessionTypeId,
+    int quantity = 1,
+    String reason = 'Admin bonus lesson',
   }) async {
     try {
       await _dio.post<Map<String, dynamic>>(
         ApiEndpoints.userBonusLesson(userId),
-        data: {'lessons': credits, 'count': credits, 'reason': reason},
+        data: {
+          'sessionTypeId': sessionTypeId,
+          'quantity': quantity,
+          'reason': reason,
+        },
       );
     } on DioException catch (error) {
       throw ApiErrorParser.fromDioException(error);
@@ -412,7 +497,89 @@ class AdminCommandRepository {
     }
   }
 
-  // ── Ops: Bookings, Teachers, Placement, Packages/Coupons, Content, Reviews ─
+  Future<Map<String, dynamic>> fetchFamily(String userId) async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        ApiEndpoints.userFamily(userId),
+      );
+      return res.data ?? const <String, dynamic>{};
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> createChild({
+    required String parentId,
+    required String firstName,
+    required String lastName,
+    String? email,
+    String? phone,
+    String? password,
+    String familyRole = 'CHILD',
+  }) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.userChildren(parentId),
+        data: {
+          'firstName': firstName.trim(),
+          'lastName': lastName.trim(),
+          if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+          if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+          if (password != null && password.trim().isNotEmpty)
+            'password': password.trim(),
+          'familyRole': familyRole,
+        },
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> linkFamily({
+    required String parentId,
+    required String childUserId,
+    String familyRole = 'CHILD',
+  }) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.userLinkFamily(parentId),
+        data: {'childUserId': childUserId, 'familyRole': familyRole},
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> unlinkFamily(String childUserId) async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(
+        ApiEndpoints.userUnlinkFamily(childUserId),
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> assignPackageToStudent({
+    required String packageId,
+    required String studentId,
+    int? customCredits,
+  }) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.assignPackage(packageId),
+        data: {
+          'studentId': studentId,
+          if (customCredits != null && customCredits > 0)
+            'customCredits': customCredits,
+        },
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  // ── Lessons / Bookings ─────────────────────────────────────────────────────
 
   Future<List<AdminLessonBookingItem>> fetchAllBookings() async {
     try {
@@ -428,15 +595,67 @@ class AdminCommandRepository {
     }
   }
 
-  Future<void> cancelBooking(String lessonId) async {
+  Future<void> bookLesson({
+    required String studentId,
+    required String teacherId,
+    required DateTime scheduledAt,
+    int durationMinutes = 25,
+    String? zoomLink,
+  }) async {
     try {
-      await _dio.delete<Map<String, dynamic>>(
-        ApiEndpoints.lessonById(lessonId),
+      await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.lessons,
+        data: {
+          'studentId': studentId,
+          'teacherId': teacherId,
+          'scheduledAt': scheduledAt.toUtc().toIso8601String(),
+          'durationMinutes': durationMinutes,
+          if (zoomLink != null && zoomLink.trim().isNotEmpty)
+            'zoomLink': zoomLink.trim(),
+        },
       );
     } on DioException catch (error) {
       throw ApiErrorParser.fromDioException(error);
     }
   }
+
+  Future<void> updateLesson(String lessonId, Map<String, dynamic> data) async {
+    try {
+      await _dio.patch<Map<String, dynamic>>(
+        ApiEndpoints.lessonById(lessonId),
+        data: data,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> completeLesson(String lessonId, {String? teacherNotes}) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.completeLesson(lessonId),
+        data: {
+          if (teacherNotes != null && teacherNotes.trim().isNotEmpty)
+            'teacherNotes': teacherNotes.trim(),
+        },
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> cancelBooking(String lessonId, {String? reason}) async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(
+        ApiEndpoints.lessonById(lessonId),
+        data: {if (reason != null && reason.isNotEmpty) 'reason': reason},
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  // ── Generic List Helper ────────────────────────────────────────────────────
 
   Future<List<Map<String, dynamic>>> fetchListEndpoint(
     String path, {
@@ -472,18 +691,56 @@ class AdminCommandRepository {
     }
   }
 
+  // ── Packages & Coupons CRUD ────────────────────────────────────────────────
+
+  Future<void> createPackage(Map<String, dynamic> data) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(ApiEndpoints.packages, data: data);
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> updatePackage(String id, Map<String, dynamic> data) async {
+    try {
+      await _dio.patch<Map<String, dynamic>>(
+        ApiEndpoints.packageById(id),
+        data: data,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> deletePackage(String id) async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(ApiEndpoints.packageById(id));
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  /// Verified against `packages.service.ts::createCoupon`:
+  /// requires `code`, `discountType` (`PERCENT` | `FIXED`), `discountValue`.
   Future<void> createCoupon({
     required String code,
-    required double discountPercent,
-    int maxUses = 100,
+    required double discountValue,
+    String discountType = 'PERCENT',
+    int? maxUses,
+    double? minSpend,
+    String? description,
   }) async {
     try {
       await _dio.post<Map<String, dynamic>>(
         ApiEndpoints.coupons,
         data: {
           'code': code.trim().toUpperCase(),
-          'discountPercent': discountPercent,
-          'maxUses': maxUses,
+          'discountType': discountType,
+          'discountValue': discountValue,
+          if (maxUses != null && maxUses > 0) 'maxUses': maxUses,
+          if (minSpend != null && minSpend > 0) 'minSpend': minSpend,
+          if (description != null && description.trim().isNotEmpty)
+            'description': description.trim(),
         },
       );
     } on DioException catch (error) {
@@ -501,15 +758,470 @@ class AdminCommandRepository {
     }
   }
 
-  // ── System: Audit Logs, Broadcast Notifications, Reminders ────────────────
+  // ── Placement Test Submissions Actions ─────────────────────────────────────
 
-  Future<List<AdminSystemLogItem>> fetchSystemLogs({String? level}) async {
+  Future<void> allowPlacementRetake(String submissionId) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.placementSubmissionAllowRetake(submissionId),
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<Map<String, dynamic>> convertPlacementToStudent(
+    String submissionId,
+  ) async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.placementSubmissionConvert(submissionId),
+      );
+      return res.data ?? const <String, dynamic>{};
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  // ── Content Bank CRUD (Shorts, Games, Homework, Store, Level Exams) ────────
+
+  Future<void> createShort(Map<String, dynamic> data) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(ApiEndpoints.shorts, data: data);
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> updateShort(String id, Map<String, dynamic> data) async {
+    try {
+      await _dio.put<Map<String, dynamic>>(
+        ApiEndpoints.shortById(id),
+        data: data,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> deleteShort(String id) async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(ApiEndpoints.shortById(id));
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> createGame(Map<String, dynamic> data) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(ApiEndpoints.games, data: data);
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> updateGame(String id, Map<String, dynamic> data) async {
+    try {
+      await _dio.patch<Map<String, dynamic>>(
+        ApiEndpoints.gameById(id),
+        data: data,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> deleteGame(String id) async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(ApiEndpoints.gameById(id));
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> resetLeaderboardSeason({String? seasonTitle}) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.resetSeason,
+        data: {
+          if (seasonTitle != null && seasonTitle.trim().isNotEmpty)
+            'seasonTitle': seasonTitle.trim(),
+        },
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> createHomeworkTemplate(Map<String, dynamic> data) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.homeworkTemplates,
+        data: data,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> updateHomeworkTemplate(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
+    try {
+      await _dio.put<Map<String, dynamic>>(
+        ApiEndpoints.homeworkTemplateById(id),
+        data: data,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> deleteHomeworkTemplate(String id) async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(
+        ApiEndpoints.homeworkTemplateById(id),
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> createStoreItem(Map<String, dynamic> data) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.storeItems,
+        data: data,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> updateStoreItem(String id, Map<String, dynamic> data) async {
+    try {
+      await _dio.put<Map<String, dynamic>>(
+        ApiEndpoints.storeItemById(id),
+        data: data,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> deleteStoreItem(String id) async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(ApiEndpoints.storeItemById(id));
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> createLevelExam(Map<String, dynamic> data) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.levelExams,
+        data: data,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> openLevelExamForStudent(String examId, String studentId) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.openLevelExam(examId, studentId),
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> deleteLevelExam(String id) async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(ApiEndpoints.levelExamById(id));
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  // ── Reviews & Review Links CRUD ────────────────────────────────────────────
+
+  Future<Map<String, dynamic>> fetchFeedbackAnalytics() async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        ApiEndpoints.feedbackAnalytics,
+      );
+      return res.data ?? const <String, dynamic>{};
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> deleteLessonFeedback(String id) async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(
+        ApiEndpoints.feedbackLessonById(id),
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> deleteTeacherSurvey(String id) async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(
+        ApiEndpoints.feedbackSurveyById(id),
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<Map<String, dynamic>> createReviewLink({
+    required String targetUrl,
+    String? label,
+  }) async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.reviewLinks,
+        data: {
+          'targetUrl': targetUrl.trim(),
+          if (label != null && label.trim().isNotEmpty) 'label': label.trim(),
+        },
+      );
+      return res.data ?? const <String, dynamic>{};
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> deleteReviewLink(String id) async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(ApiEndpoints.reviewLinkById(id));
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  // ── Enterprise Config CRUD ─────────────────────────────────────────────────
+
+  Future<void> createLevel(Map<String, dynamic> data) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(ApiEndpoints.levels, data: data);
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> updateLevel(String id, Map<String, dynamic> data) async {
+    try {
+      await _dio.put<Map<String, dynamic>>(
+        ApiEndpoints.levelById(id),
+        data: data,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> deleteLevel(String id) async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(ApiEndpoints.levelById(id));
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> createLanguage(Map<String, dynamic> data) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(ApiEndpoints.languages, data: data);
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> updateLanguage(String id, Map<String, dynamic> data) async {
+    try {
+      await _dio.put<Map<String, dynamic>>(
+        ApiEndpoints.languageById(id),
+        data: data,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> toggleLanguage(String id, bool isActive) async {
+    try {
+      await _dio.patch<Map<String, dynamic>>(
+        ApiEndpoints.languageToggle(id),
+        data: {'isActive': isActive},
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> deleteLanguage(String id) async {
+    try {
+      await _dio.delete<void>(ApiEndpoints.languageById(id));
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> createSessionType(Map<String, dynamic> data) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.sessionTypes,
+        data: data,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> updateSessionType(String id, Map<String, dynamic> data) async {
+    try {
+      await _dio.put<Map<String, dynamic>>(
+        ApiEndpoints.sessionTypeById(id),
+        data: data,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> deleteSessionType(String id) async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(ApiEndpoints.sessionTypeById(id));
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> updatePointRule(String id, Map<String, dynamic> data) async {
+    try {
+      await _dio.put<Map<String, dynamic>>(
+        ApiEndpoints.pointRuleById(id),
+        data: data,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<Map<String, dynamic>> fetchRolesMatrix() async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        ApiEndpoints.rolesMatrix,
+      );
+      return res.data ?? const <String, dynamic>{};
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> createRole({
+    required String name,
+    required String labelEn,
+    required String labelHe,
+    required List<String> permissionIds,
+  }) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.roles,
+        data: {
+          'name': name.trim().toUpperCase(),
+          'labelEn': labelEn.trim(),
+          'labelHe': labelHe.trim(),
+          'permissionIds': permissionIds,
+        },
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> updateRolePermissions(
+    String roleId,
+    List<String> permissionIds,
+  ) async {
+    try {
+      await _dio.put<Map<String, dynamic>>(
+        ApiEndpoints.rolePermissions(roleId),
+        data: {'permissionIds': permissionIds},
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> deleteRole(String roleId) async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(ApiEndpoints.roleById(roleId));
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  // ── Platform Settings, Legal / CMS & Teacher Videos ────────────────────────
+
+  Future<Map<String, dynamic>> fetchSetting(String endpoint) async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(endpoint);
+      return res.data ?? const <String, dynamic>{};
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> updateSetting(String endpoint, Map<String, dynamic> data) async {
+    try {
+      await _dio.put<Map<String, dynamic>>(endpoint, data: data);
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> createTeacherVideo(Map<String, dynamic> data) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.settingsTeacherVideos,
+        data: data,
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<void> deleteTeacherVideo(String id) async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(
+        ApiEndpoints.settingsTeacherVideoById(id),
+      );
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  // ── System: Audit Logs, Maintenance, Broadcasts & Reminders ────────────────
+
+  Future<List<AdminSystemLogItem>> fetchSystemLogs({
+    String? level,
+    String? search,
+  }) async {
     try {
       final res = await _dio.get<Map<String, dynamic>>(
         ApiEndpoints.systemLogs,
         queryParameters: {
           if (level != null && level != 'ALL') 'level': level,
-          'limit': 60,
+          if (search != null && search.trim().isNotEmpty)
+            'search': search.trim(),
+          'limit': 80,
         },
       );
       final raw = res.data?['logs'] ?? res.data?['data'];
@@ -518,6 +1230,40 @@ class AdminCommandRepository {
           .whereType<Map<String, dynamic>>()
           .map(AdminSystemLogItem.fromJson)
           .toList(growable: false);
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<Map<String, dynamic>> fetchSystemLogsStats() async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        ApiEndpoints.systemLogsStats,
+      );
+      return res.data ?? const <String, dynamic>{};
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<Map<String, dynamic>> runSystemMaintenance() async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.systemLogsMaintenance,
+      );
+      return res.data ?? const <String, dynamic>{};
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<Map<String, dynamic>> purgeSystemLogs({int days = 30}) async {
+    try {
+      final res = await _dio.delete<Map<String, dynamic>>(
+        ApiEndpoints.systemLogsPurge,
+        data: {'days': days},
+      );
+      return res.data ?? const <String, dynamic>{};
     } on DioException catch (error) {
       throw ApiErrorParser.fromDioException(error);
     }
@@ -589,6 +1335,24 @@ final adminSystemLogsProvider =
     FutureProvider.autoDispose<List<AdminSystemLogItem>>((ref) {
       ref.cacheFor(const Duration(minutes: 1));
       return ref.read(adminCommandRepositoryProvider).fetchSystemLogs();
+    });
+
+final adminSystemLogsStatsProvider =
+    FutureProvider.autoDispose<Map<String, dynamic>>((ref) {
+      ref.cacheFor(const Duration(minutes: 1));
+      return ref.read(adminCommandRepositoryProvider).fetchSystemLogsStats();
+    });
+
+final adminFeedbackAnalyticsProvider =
+    FutureProvider.autoDispose<Map<String, dynamic>>((ref) {
+      ref.cacheFor(const Duration(minutes: 2));
+      return ref.read(adminCommandRepositoryProvider).fetchFeedbackAnalytics();
+    });
+
+final adminRolesMatrixProvider =
+    FutureProvider.autoDispose<Map<String, dynamic>>((ref) {
+      ref.cacheFor(const Duration(minutes: 2));
+      return ref.read(adminCommandRepositoryProvider).fetchRolesMatrix();
     });
 
 final adminEndpointListProvider = FutureProvider.autoDispose
