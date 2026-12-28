@@ -41,7 +41,6 @@ import '../../features/student_core/presentation/screens/student_recordings_scre
 import '../../features/student_core/presentation/screens/student_wallet_screen.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/adaptive/adaptive_shell_scaffold.dart';
-import '../../shared/widgets/phase_placeholder_screen.dart';
 import '../constants/permission_codes.dart';
 
 /// Canonical mobile route paths across Guest & all 4 role-adaptive shells.
