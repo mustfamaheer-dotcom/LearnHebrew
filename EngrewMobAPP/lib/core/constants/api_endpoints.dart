@@ -136,6 +136,7 @@ abstract final class ApiEndpoints {
 
   // Level Exams
   static const String levelExams = '/level-exams';
+  static String levelExamById(String id) => '/level-exams/$id';
   static String openLevelExam(String examId, String studentId) =>
       '/level-exams/$examId/open/$studentId';
   static const String myLevelExams = '/level-exams/my-exams';
@@ -145,12 +146,20 @@ abstract final class ApiEndpoints {
   // Placement Test
   static const String placementAssessments = '/placement-test/assessments';
   static const String placementConfig = '/placement-test/config';
+  static const String placementAdminAssessments =
+      '/placement-test/admin/assessments';
+  static String placementAdminAssessmentById(String id) =>
+      '/placement-test/admin/assessments/$id';
   static const String placementQuestions = '/placement-test/questions';
   static const String placementCheckEligibility =
       '/placement-test/check-eligibility';
   static const String placementCheckAnswer = '/placement-test/check-answer';
   static const String placementSubmit = '/placement-test/submit';
   static const String placementSubmissions = '/placement-test/submissions';
+  static String placementSubmissionAllowRetake(String id) =>
+      '/placement-test/submissions/$id/allow-retake';
+  static String placementSubmissionConvert(String id) =>
+      '/placement-test/submissions/$id/convert-to-student';
 
   // Free Trials
   static const String freeTrials = '/free-trials';
@@ -165,8 +174,10 @@ abstract final class ApiEndpoints {
   static const String feedbackSurveys = '/feedback/surveys';
   static String feedbackSurveyByTeacher(String teacherId) =>
       '/feedback/survey/$teacherId';
+  static String feedbackSurveyById(String id) => '/feedback/survey/$id';
   static const String feedbackAnalytics = '/feedback/analytics';
   static const String reviewLinks = '/review-links';
+  static String reviewLinkById(String id) => '/review-links/$id';
   static String reviewLinkRedeem(String token) => '/review-links/redeem/$token';
   static String reviewLinkSubmit(String token) => '/review-links/submit/$token';
 
@@ -192,14 +203,26 @@ abstract final class ApiEndpoints {
       '/settings/notification-config';
   static const String settingsCurrency = '/settings/currency';
   static const String settingsTeacherVideos = '/settings/teacher-videos';
+  static String settingsTeacherVideoById(String id) =>
+      '/settings/teacher-videos/$id';
+  static const String settingsLegalPages = '/settings/legal-pages';
   static const String levels = '/levels';
+  static String levelById(String id) => '/levels/$id';
   static const String languages = '/languages';
+  static String languageById(String id) => '/languages/$id';
+  static String languageToggle(String id) => '/languages/$id/toggle';
   static const String sessionTypes = '/session-types';
+  static String sessionTypeById(String id) => '/session-types/$id';
+  static const String roles = '/roles';
+  static String roleById(String id) => '/roles/$id';
+  static String rolePermissions(String id) => '/roles/$id/permissions';
   static const String rolesMyPermissions = '/roles/my-permissions';
   static const String rolesMatrix = '/roles/matrix';
   static const String pointRules = '/point-rules';
+  static String pointRuleById(String id) => '/point-rules/$id';
   static const String systemLogs = '/system-logs';
   static const String systemLogsStats = '/system-logs/stats';
   static const String systemLogsExport = '/system-logs/export';
   static const String systemLogsMaintenance = '/system-logs/maintenance';
+  static const String systemLogsPurge = '/system-logs/purge';
 }
