@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,14 +43,79 @@ class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
   String? _selectedKey;
   bool? _lastWasCorrect;
   DateTime? _startedAt;
+  Timer? _countdownTimer;
+  int _secondsLeft = 20 * 60;
 
   @override
   void dispose() {
+    _countdownTimer?.cancel();
     _firstCtrl.dispose();
     _lastCtrl.dispose();
     _emailCtrl.dispose();
     _phoneCtrl.dispose();
     super.dispose();
+  }
+
+  void _startCountdown(int durationMinutes) {
+    _countdownTimer?.cancel();
+    _secondsLeft = durationMinutes * 60;
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_secondsLeft <= 1) {
+        timer.cancel();
+        setState(() => _secondsLeft = 0);
+        _submitExam();
+      } else {
+        setState(() => _secondsLeft--);
+      }
+    });
+  }
+
+  String _formatTimer(int seconds) {
+    final m = seconds ~/ 60;
+    final s = seconds % 60;
+    return '$m:${s.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _submitExam() async {
+    final assessment = _selectedAssessment;
+    if (assessment == null || _result != null) return;
+    _countdownTimer?.cancel();
+    setState(() => _loading = true);
+    try {
+      final elapsed = DateTime.now()
+          .difference(_startedAt ?? DateTime.now())
+          .inSeconds;
+      final res = await ref
+          .read(placementTestRepositoryProvider)
+          .submit(
+            assessmentId: assessment.id,
+            firstName: _firstCtrl.text,
+            lastName: _lastCtrl.text,
+            email: _emailCtrl.text,
+            phone: _phoneCtrl.text,
+            nativeLanguage: ref.read(localeProvider).languageCode,
+            timeSpentSeconds: elapsed,
+            answers: _answers,
+          );
+      if (mounted) {
+        setState(() {
+          _result = res;
+          _selectedKey = null;
+          _lastWasCorrect = null;
+        });
+      }
+    } on AppFailure catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _start(PlacementAssessmentItem assessment) async {
@@ -70,9 +137,22 @@ class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
 
     setState(() => _loading = true);
     try {
-      final questions = await ref
-          .read(placementTestRepositoryProvider)
-          .fetchQuestions(assessment.id);
+      final repo = ref.read(placementTestRepositoryProvider);
+      final eligibility = await repo.checkEligibility(
+        email: _emailCtrl.text,
+        phone: _phoneCtrl.text,
+        assessmentId: assessment.id,
+      );
+      if (!eligibility.eligible) {
+        final lvl = eligibility.evaluatedLevel ?? 'A1';
+        throw ServerFailure(
+          message:
+              eligibility.message ??
+              'You have already completed this test (Evaluated Level: $lvl). Only 1 attempt is allowed.',
+        );
+      }
+
+      final questions = await repo.fetchQuestions(assessment.id);
       if (questions.isEmpty) {
         throw const NotFoundFailure(message: 'No questions found.');
       }
@@ -87,6 +167,7 @@ class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
         _lastWasCorrect = null;
         _startedAt = DateTime.now();
       });
+      _startCountdown(assessment.durationMinutes);
     } on AppFailure catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -133,26 +214,7 @@ class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
           _qIndex >= _questions.length - 1 ||
           _mistakes >= assessment.maxMistakes;
       if (reachedEnd) {
-        final elapsed = DateTime.now()
-            .difference(_startedAt ?? DateTime.now())
-            .inSeconds;
-        final res = await ref
-            .read(placementTestRepositoryProvider)
-            .submit(
-              assessmentId: assessment.id,
-              firstName: _firstCtrl.text,
-              lastName: _lastCtrl.text,
-              email: _emailCtrl.text,
-              phone: _phoneCtrl.text,
-              nativeLanguage: ref.read(localeProvider).languageCode,
-              timeSpentSeconds: elapsed,
-              answers: _answers,
-            );
-        setState(() {
-          _result = res;
-          _selectedKey = null;
-          _lastWasCorrect = null;
-        });
+        await _submitExam();
       } else {
         setState(() {
           _qIndex++;
@@ -289,6 +351,11 @@ class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
       final q = _questions[_qIndex];
       final progress = (_qIndex + 1) / _questions.length;
 
+      final targetLang = assessment.targetLanguage.toLowerCase();
+      final examDir = (targetLang == 'he' || targetLang == 'ar')
+          ? TextDirection.rtl
+          : TextDirection.ltr;
+
       return Scaffold(
         extendBodyBehindAppBar: true,
         backgroundColor: Colors.transparent,
@@ -296,6 +363,40 @@ class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
           backgroundColor: Colors.transparent,
           title: Text('Question ${_qIndex + 1} of ${_questions.length}'),
           actions: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              margin: const EdgeInsetsDirectional.only(end: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(EngrewRadii.pill),
+                color: _secondsLeft < 120
+                    ? const Color(0xFFEF4444).withValues(alpha: 0.2)
+                    : (isDark
+                          ? Colors.white.withValues(alpha: 0.1)
+                          : EngrewColors.teal900.withValues(alpha: 0.08)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.timer_outlined,
+                    size: 14,
+                    color: _secondsLeft < 120
+                        ? const Color(0xFFEF4444)
+                        : EngrewColors.teal400,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    _formatTimer(_secondsLeft),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: _secondsLeft < 120
+                          ? const Color(0xFFEF4444)
+                          : null,
+                    ),
+                  ),
+                ],
+              ),
+            ),
             Padding(
               padding: const EdgeInsetsDirectional.only(end: EngrewSpacing.md),
               child: Row(
@@ -325,10 +426,10 @@ class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
         body: SizedBox.expand(
           child: EngrewAmbientBackdrop(
             child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(EngrewSpacing.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: Directionality(
+                textDirection: examDir,
+                child: ListView(
+                  padding: const EdgeInsets.all(EngrewSpacing.lg),
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(EngrewRadii.pill),
@@ -405,6 +506,19 @@ class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
                           onTap: () => _answer(entry.key),
                         ),
                       ),
+                    const SizedBox(height: EngrewSpacing.xs),
+                    // "I don't know" honest adaptive option
+                    _OptionGlassTile(
+                      optionKey: '?',
+                      label: targetLang == 'he'
+                          ? 'אינני יודע / לא בטוח'
+                          : targetLang == 'ar'
+                          ? 'لا أعرف'
+                          : "I don't know",
+                      isSelected: _selectedKey == 'DONT_KNOW',
+                      isCorrect: _selectedKey == 'DONT_KNOW' ? false : null,
+                      onTap: () => _answer('DONT_KNOW'),
+                    ),
                   ],
                 ),
               ),
@@ -623,7 +737,12 @@ class _PlacementTestScreenState extends ConsumerState<PlacementTestScreen> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        '${a.durationMinutes} min · max ${a.maxMistakes} mistakes',
+                                        [
+                                          if (a.questionCount > 0)
+                                            '${a.questionCount} Qs',
+                                          '${a.durationMinutes} min',
+                                          'max ${a.maxMistakes} mistakes',
+                                        ].join(' · '),
                                         style: theme.textTheme.labelSmall
                                             ?.copyWith(
                                               color: EngrewColors.mutedText(

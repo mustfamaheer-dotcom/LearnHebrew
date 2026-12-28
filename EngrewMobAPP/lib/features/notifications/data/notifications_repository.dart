@@ -17,6 +17,7 @@ final class NotificationItem {
     required this.bodyEn,
     required this.isRead,
     required this.createdAt,
+    this.priority = 'NORMAL',
     this.titleHe,
     this.bodyHe,
     this.actionUrl,
@@ -24,6 +25,7 @@ final class NotificationItem {
 
   final String id;
   final String category;
+  final String priority;
   final String titleEn;
   final String bodyEn;
   final String? titleHe;
@@ -31,6 +33,10 @@ final class NotificationItem {
   final String? actionUrl;
   final bool isRead;
   final DateTime createdAt;
+
+  bool get isUrgent =>
+      priority.toUpperCase() == 'URGENT' ||
+      category.toUpperCase() == 'REMINDER';
 
   String localizedTitle(String languageCode) =>
       languageCode == 'he' && (titleHe ?? '').isNotEmpty ? titleHe! : titleEn;
@@ -42,6 +48,7 @@ final class NotificationItem {
     return NotificationItem(
       id: (json['id'] ?? '').toString(),
       category: (json['category'] ?? 'SYSTEM').toString(),
+      priority: (json['priority'] ?? 'NORMAL').toString(),
       titleEn: (json['titleEn'] ?? json['title'] ?? 'Notification').toString(),
       bodyEn: (json['bodyEn'] ?? json['body'] ?? '').toString(),
       titleHe: json['titleHe']?.toString(),

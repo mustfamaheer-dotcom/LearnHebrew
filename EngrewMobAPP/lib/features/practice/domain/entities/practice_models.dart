@@ -9,9 +9,13 @@ final class PracticeShortItem {
     this.titleHe,
     this.titleAr,
     this.description,
+    this.descriptionHe,
+    this.descriptionAr,
     this.thumbnailUrl,
     this.googleDriveId,
     this.levelCode,
+    this.languageTrack,
+    this.durationSeconds,
     this.likeCount = 0,
     this.viewCount = 0,
     this.isLiked = false,
@@ -23,10 +27,14 @@ final class PracticeShortItem {
   final String? titleHe;
   final String? titleAr;
   final String? description;
+  final String? descriptionHe;
+  final String? descriptionAr;
   final String videoUrl;
   final String? thumbnailUrl;
   final String? googleDriveId;
   final String? levelCode;
+  final String? languageTrack;
+  final int? durationSeconds;
   final int likeCount;
   final int viewCount;
   final bool isLiked;
@@ -36,6 +44,16 @@ final class PracticeShortItem {
     if (languageCode == 'he' && (titleHe ?? '').isNotEmpty) return titleHe!;
     if (languageCode == 'ar' && (titleAr ?? '').isNotEmpty) return titleAr!;
     return title;
+  }
+
+  String? localizedDescription(String languageCode) {
+    if (languageCode == 'he' && (descriptionHe ?? '').isNotEmpty) {
+      return descriptionHe;
+    }
+    if (languageCode == 'ar' && (descriptionAr ?? '').isNotEmpty) {
+      return descriptionAr;
+    }
+    return description;
   }
 
   String? get resolvedThumbnail {
@@ -53,10 +71,14 @@ final class PracticeShortItem {
       titleHe: titleHe,
       titleAr: titleAr,
       description: description,
+      descriptionHe: descriptionHe,
+      descriptionAr: descriptionAr,
       videoUrl: videoUrl,
       thumbnailUrl: thumbnailUrl,
       googleDriveId: googleDriveId,
       levelCode: levelCode,
+      languageTrack: languageTrack,
+      durationSeconds: durationSeconds,
       likeCount: likeCount ?? this.likeCount,
       viewCount: viewCount,
       isLiked: isLiked ?? this.isLiked,
@@ -81,14 +103,18 @@ final class PracticeShortItem {
       titleHe: json['titleHe']?.toString(),
       titleAr: json['titleAr']?.toString(),
       description: json['description']?.toString(),
+      descriptionHe: json['descriptionHe']?.toString(),
+      descriptionAr: json['descriptionAr']?.toString(),
       videoUrl: (json['videoUrl'] ?? '').toString(),
       thumbnailUrl: json['thumbnailUrl']?.toString(),
       googleDriveId: json['googleDriveId']?.toString(),
       levelCode: json['levelCode']?.toString(),
+      languageTrack: json['languageTrack']?.toString(),
+      durationSeconds: (json['durationSeconds'] as num?)?.toInt(),
       likeCount: (json['likeCount'] as num?)?.toInt() ?? 0,
       viewCount: (json['viewCount'] as num?)?.toInt() ?? 0,
-      isLiked: firstInteraction?['isLiked'] == true,
-      isSaved: firstInteraction?['isSaved'] == true,
+      isLiked: firstInteraction?['isLiked'] == true || json['isLiked'] == true,
+      isSaved: firstInteraction?['isSaved'] == true || json['isSaved'] == true,
     );
   }
 }
@@ -232,6 +258,74 @@ final class StoreCosmeticItem {
       glowColor: json['frameGlowColor']?.toString(),
       nicknameColor: (json['nicknameTextColor'] ?? json['nicknameColor'])
           ?.toString(),
+    );
+  }
+}
+
+final class CoinTransactionItem {
+  const CoinTransactionItem({
+    required this.id,
+    required this.type,
+    required this.amount,
+    required this.coinsAfter,
+    required this.createdAt,
+    this.description,
+  });
+
+  final String id;
+  final String type;
+  final int amount;
+  final int coinsAfter;
+  final String? description;
+  final DateTime createdAt;
+
+  factory CoinTransactionItem.fromJson(Map<String, dynamic> json) {
+    return CoinTransactionItem(
+      id: (json['id'] ?? '').toString(),
+      type: (json['type'] ?? 'TRANSACTION').toString(),
+      amount: (json['amount'] as num?)?.toInt() ?? 0,
+      coinsAfter: (json['coinsAfter'] as num?)?.toInt() ?? 0,
+      description: json['description']?.toString(),
+      createdAt:
+          DateTime.tryParse((json['createdAt'] ?? '').toString()) ??
+          DateTime.now().toUtc(),
+    );
+  }
+}
+
+final class CoinsWalletSummary {
+  const CoinsWalletSummary({
+    required this.coins,
+    required this.totalEarned,
+    required this.totalSpent,
+    required this.transactions,
+  });
+
+  final int coins;
+  final int totalEarned;
+  final int totalSpent;
+  final List<CoinTransactionItem> transactions;
+
+  static const empty = CoinsWalletSummary(
+    coins: 0,
+    totalEarned: 0,
+    totalSpent: 0,
+    transactions: [],
+  );
+
+  factory CoinsWalletSummary.fromJson(Map<String, dynamic> json) {
+    final rawTx = json['transactions'];
+    final txs = rawTx is List
+        ? rawTx
+              .whereType<Map<String, dynamic>>()
+              .map(CoinTransactionItem.fromJson)
+              .toList(growable: false)
+        : const <CoinTransactionItem>[];
+    return CoinsWalletSummary(
+      coins: (json['coins'] as num?)?.toInt() ?? 0,
+      totalEarned: (json['totalEarned'] as num?)?.toInt() ?? 0,
+      totalSpent: ((json['totalSpent'] as num?)?.toInt() ?? 0).abs(),
+      transactions: txs,
     );
   }
 }

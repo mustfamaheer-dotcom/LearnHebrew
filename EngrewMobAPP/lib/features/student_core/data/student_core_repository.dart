@@ -142,6 +142,7 @@ class StudentCoreRepository {
     required DateTime scheduledAtUtc,
     required int durationMinutes,
     String? timeSlotId,
+    String? sessionTypeId,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -152,6 +153,8 @@ class StudentCoreRepository {
           'scheduledAt': scheduledAtUtc.toUtc().toIso8601String(),
           'durationMinutes': durationMinutes,
           if (timeSlotId != null) 'timeSlotId': timeSlotId,
+          if (sessionTypeId != null && sessionTypeId.isNotEmpty)
+            'sessionTypeId': sessionTypeId,
           'lessonType': 'ONE_TIME',
         },
       );

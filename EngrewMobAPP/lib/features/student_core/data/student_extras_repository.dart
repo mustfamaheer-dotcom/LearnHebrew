@@ -7,6 +7,19 @@ import '../../../core/providers/cache_for_extension.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
 import '../../practice/domain/entities/practice_models.dart';
+import '../domain/entities/student_models.dart';
+
+double _toDouble(dynamic value, [double fallback = 0]) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value) ?? fallback;
+  return fallback;
+}
+
+int _toInt(dynamic value, [int fallback = 0]) {
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value) ?? fallback;
+  return fallback;
+}
 
 final class RecordedSessionItem {
   const RecordedSessionItem({
@@ -87,81 +100,215 @@ final class StudentCertificateItem {
   }
 }
 
+final class WeeklyAttendancePoint {
+  const WeeklyAttendancePoint({
+    required this.weekLabel,
+    required this.completedLessons,
+    required this.scheduledLessons,
+    required this.attendanceRate,
+    required this.points,
+  });
+
+  final String weekLabel;
+  final int completedLessons;
+  final int scheduledLessons;
+  final double attendanceRate;
+  final int points;
+
+  factory WeeklyAttendancePoint.fromJson(Map<String, dynamic> json) {
+    return WeeklyAttendancePoint(
+      weekLabel: (json['weekLabel'] ?? '').toString(),
+      completedLessons: _toInt(json['completedLessons']),
+      scheduledLessons: _toInt(json['scheduledLessons']),
+      attendanceRate: _toDouble(json['attendanceRate']),
+      points: _toInt(json['points']),
+    );
+  }
+}
+
+final class GameAccuracyStat {
+  const GameAccuracyStat({
+    required this.type,
+    required this.gamesPlayed,
+    required this.avgScore,
+    required this.accuracyRate,
+  });
+
+  final String type;
+  final int gamesPlayed;
+  final double avgScore;
+  final double accuracyRate;
+
+  factory GameAccuracyStat.fromJson(Map<String, dynamic> json) {
+    return GameAccuracyStat(
+      type: (json['type'] ?? 'PRACTICE').toString(),
+      gamesPlayed: _toInt(json['gamesPlayed']),
+      avgScore: _toDouble(json['avgScore']),
+      accuracyRate: _toDouble(json['accuracyRate']),
+    );
+  }
+}
+
+final class LevelMilestoneItem {
+  const LevelMilestoneItem({
+    required this.level,
+    required this.label,
+    required this.labelHe,
+    required this.targetPoints,
+    required this.isCompleted,
+    required this.isCurrent,
+  });
+
+  final String level;
+  final String label;
+  final String labelHe;
+  final int targetPoints;
+  final bool isCompleted;
+  final bool isCurrent;
+
+  String localizedLabel(String languageCode) =>
+      languageCode == 'he' && labelHe.isNotEmpty ? labelHe : label;
+
+  factory LevelMilestoneItem.fromJson(Map<String, dynamic> json) {
+    return LevelMilestoneItem(
+      level: (json['level'] ?? '').toString(),
+      label: (json['label'] ?? json['level'] ?? '').toString(),
+      labelHe: (json['labelHe'] ?? json['label'] ?? '').toString(),
+      targetPoints: _toInt(json['targetPoints']),
+      isCompleted: json['isCompleted'] == true,
+      isCurrent: json['isCurrent'] == true,
+    );
+  }
+}
+
 final class StudentProgressData {
   const StudentProgressData({
     required this.totalLessonsCompleted,
+    required this.totalLessons,
+    required this.totalStudyHours,
     required this.attendanceRate,
-    required this.homeworkCompletionRate,
+    required this.completedHomework,
     required this.currentStreakDays,
     required this.totalXp,
     required this.levelCode,
+    required this.currentLevelLabel,
+    required this.currentLevelLabelHe,
+    required this.nextLevelLabel,
+    required this.pointsToNextLevel,
     required this.masteryPercent,
     required this.gamesPlayed,
     required this.averageScore,
+    this.learningLanguageCode = 'he',
+    this.weeklyAttendance = const [],
+    this.gameAccuracy = const [],
+    this.milestones = const [],
   });
 
   final int totalLessonsCompleted;
+  final int totalLessons;
+  final String totalStudyHours;
   final double attendanceRate;
-  final double homeworkCompletionRate;
+  final int completedHomework;
   final int currentStreakDays;
   final int totalXp;
   final String levelCode;
+  final String currentLevelLabel;
+  final String currentLevelLabelHe;
+  final String nextLevelLabel;
+  final int pointsToNextLevel;
   final double masteryPercent;
   final int gamesPlayed;
   final double averageScore;
+  final String learningLanguageCode;
+  final List<WeeklyAttendancePoint> weeklyAttendance;
+  final List<GameAccuracyStat> gameAccuracy;
+  final List<LevelMilestoneItem> milestones;
+
+  String localizedLevelLabel(String languageCode) =>
+      languageCode == 'he' && currentLevelLabelHe.isNotEmpty
+      ? currentLevelLabelHe
+      : currentLevelLabel;
 
   factory StudentProgressData.fromJson(Map<String, dynamic> json) {
+    final student = json['student'] is Map<String, dynamic>
+        ? json['student'] as Map<String, dynamic>
+        : const <String, dynamic>{};
     final summary = json['summary'] is Map<String, dynamic>
         ? json['summary'] as Map<String, dynamic>
         : json;
-    final attendance = json['attendance'] is Map<String, dynamic>
-        ? json['attendance'] as Map<String, dynamic>
-        : const <String, dynamic>{};
-    final homework = json['homework'] is Map<String, dynamic>
-        ? json['homework'] as Map<String, dynamic>
-        : const <String, dynamic>{};
-    final games = json['games'] is Map<String, dynamic>
-        ? json['games'] as Map<String, dynamic>
+    final progression = json['progression'] is Map<String, dynamic>
+        ? json['progression'] as Map<String, dynamic>
         : const <String, dynamic>{};
 
+    final rawWeekly = json['weeklyAttendance'];
+    final weekly = rawWeekly is List
+        ? rawWeekly
+              .whereType<Map<String, dynamic>>()
+              .map(WeeklyAttendancePoint.fromJson)
+              .toList(growable: false)
+        : const <WeeklyAttendancePoint>[];
+
+    final rawGames = json['gameAccuracy'];
+    final games = rawGames is List
+        ? rawGames
+              .whereType<Map<String, dynamic>>()
+              .map(GameAccuracyStat.fromJson)
+              .toList(growable: false)
+        : const <GameAccuracyStat>[];
+
+    final rawMilestones = progression['milestones'];
+    final milestones = rawMilestones is List
+        ? rawMilestones
+              .whereType<Map<String, dynamic>>()
+              .map(LevelMilestoneItem.fromJson)
+              .toList(growable: false)
+        : const <LevelMilestoneItem>[];
+
+    final avgAccuracy = games.isEmpty
+        ? 0.0
+        : games.fold<double>(0, (sum, g) => sum + g.accuracyRate) /
+              games.length;
+
+    final lvl =
+        (progression['currentLevel'] ??
+                student['level'] ??
+                summary['levelCode'] ??
+                'A1')
+            .toString();
+
     return StudentProgressData(
-      totalLessonsCompleted:
-          (summary['completedLessons'] ??
-                  summary['totalLessonsCompleted'] ??
-                  attendance['completed'] ??
-                  0)
-              is num
-          ? ((summary['completedLessons'] ??
-                        summary['totalLessonsCompleted'] ??
-                        attendance['completed'] ??
-                        0)
-                    as num)
-                .toInt()
-          : 0,
-      attendanceRate:
-          ((attendance['rate'] ?? summary['attendanceRate'] ?? 0) as num)
-              .toDouble(),
-      homeworkCompletionRate:
-          ((homework['completionRate'] ??
-                      summary['homeworkCompletionRate'] ??
-                      0)
-                  as num)
-              .toDouble(),
-      currentStreakDays:
-          ((summary['streakDays'] ?? summary['currentStreak'] ?? 0) as num)
-              .toInt(),
-      totalXp: ((summary['totalPoints'] ?? summary['totalXp'] ?? 0) as num)
-          .toInt(),
-      levelCode: (summary['levelCode'] ?? summary['level'] ?? 'A1').toString(),
-      masteryPercent:
-          ((summary['masteryPercent'] ?? summary['levelProgress'] ?? 0) as num)
-              .toDouble(),
-      gamesPlayed:
-          ((games['totalPlayed'] ?? summary['gamesPlayed'] ?? 0) as num)
-              .toInt(),
-      averageScore:
-          ((games['averageScore'] ?? summary['averageGameScore'] ?? 0) as num)
-              .toDouble(),
+      totalLessonsCompleted: _toInt(
+        summary['completedLessons'] ?? summary['totalLessonsCompleted'],
+      ),
+      totalLessons: _toInt(summary['totalLessons']),
+      totalStudyHours: (summary['totalStudyHours'] ?? '0.0').toString(),
+      attendanceRate: _toDouble(
+        summary['overallAttendanceRate'] ?? summary['attendanceRate'],
+      ),
+      completedHomework: _toInt(summary['completedHomework']),
+      currentStreakDays: _toInt(student['streakDays'] ?? summary['streakDays']),
+      totalXp: _toInt(student['totalPoints'] ?? summary['totalPoints']),
+      levelCode: lvl,
+      currentLevelLabel: (progression['currentLevelLabel'] ?? lvl).toString(),
+      currentLevelLabelHe:
+          (progression['currentLevelLabelHe'] ??
+                  progression['currentLevelLabel'] ??
+                  lvl)
+              .toString(),
+      nextLevelLabel: (progression['nextLevelLabel'] ?? '').toString(),
+      pointsToNextLevel: _toInt(progression['pointsToNextLevel']),
+      masteryPercent: _toDouble(
+        progression['progressPercentage'] ?? summary['masteryPercent'],
+      ),
+      gamesPlayed: _toInt(
+        summary['totalGamesPlayed'] ?? summary['gamesPlayed'],
+      ),
+      averageScore: avgAccuracy,
+      learningLanguageCode: (progression['learningLanguageCode'] ?? 'he')
+          .toString(),
+      weeklyAttendance: weekly,
+      gameAccuracy: games,
+      milestones: milestones,
     );
   }
 }
@@ -173,6 +320,9 @@ final class PackageCatalogItem {
     this.nameHe,
     this.description,
     required this.price,
+    this.originalPrice,
+    this.onSale = false,
+    this.isPopular = false,
     required this.currency,
     required this.lessonsCount,
     required this.validityDays,
@@ -183,9 +333,15 @@ final class PackageCatalogItem {
   final String? nameHe;
   final String? description;
   final double price;
+  final double? originalPrice;
+  final bool onSale;
+  final bool isPopular;
   final String currency;
   final int lessonsCount;
   final int validityDays;
+
+  String localizedName(String languageCode) =>
+      languageCode == 'he' && (nameHe ?? '').isNotEmpty ? nameHe! : name;
 
   factory PackageCatalogItem.fromJson(Map<String, dynamic> json) {
     return PackageCatalogItem(
@@ -193,11 +349,17 @@ final class PackageCatalogItem {
       name: (json['name'] ?? 'Lesson Package').toString(),
       nameHe: json['nameHe']?.toString(),
       description: json['description']?.toString(),
-      price: ((json['price'] ?? 0) as num).toDouble(),
+      price: _toDouble(json['price'] ?? json['priceIls']),
+      originalPrice: json['originalPrice'] != null
+          ? _toDouble(json['originalPrice'])
+          : null,
+      onSale: json['onSale'] == true,
+      isPopular: json['isPopular'] == true,
       currency: (json['currency'] ?? 'USD').toString(),
-      lessonsCount: ((json['lessonsCount'] ?? json['lessonsTotal'] ?? 0) as num)
-          .toInt(),
-      validityDays: ((json['validityDays'] ?? 30) as num).toInt(),
+      lessonsCount: _toInt(
+        json['totalLessons'] ?? json['lessonsCount'] ?? json['lessonsTotal'],
+      ),
+      validityDays: _toInt(json['validityDays'], 30),
     );
   }
 }
@@ -207,9 +369,13 @@ final class LevelExamAttemptItem {
     required this.id,
     required this.examId,
     required this.title,
+    this.titleHe,
     required this.levelCode,
+    this.levelLabelEn,
+    this.levelLabelHe,
     required this.status,
     required this.questions,
+    this.passingScore = 70,
     this.score,
     this.passed,
   });
@@ -217,11 +383,21 @@ final class LevelExamAttemptItem {
   final String id;
   final String examId;
   final String title;
+  final String? titleHe;
   final String levelCode;
+  final String? levelLabelEn;
+  final String? levelLabelHe;
   final String status;
+  final int passingScore;
   final int? score;
   final bool? passed;
   final List<Map<String, dynamic>> questions;
+
+  bool get canAttempt =>
+      status == 'PENDING' || status == 'OPEN' || status == 'IN_PROGRESS';
+
+  String localizedTitle(String languageCode) =>
+      languageCode == 'he' && (titleHe ?? '').isNotEmpty ? titleHe! : title;
 
   factory LevelExamAttemptItem.fromJson(Map<String, dynamic> json) {
     final exam = json['exam'] is Map<String, dynamic>
@@ -235,9 +411,13 @@ final class LevelExamAttemptItem {
       id: (json['id'] ?? '').toString(),
       examId: (json['examId'] ?? exam['id'] ?? '').toString(),
       title: (exam['title'] ?? 'Level Exam').toString(),
+      titleHe: exam['titleHe']?.toString(),
       levelCode: (level['code'] ?? exam['levelCode'] ?? 'A1').toString(),
-      status: (json['status'] ?? 'OPEN').toString(),
-      score: (json['score'] as num?)?.toInt(),
+      levelLabelEn: level['labelEn']?.toString(),
+      levelLabelHe: level['labelHe']?.toString(),
+      status: (json['status'] ?? 'PENDING').toString(),
+      passingScore: _toInt(exam['passingScore'], 70),
+      score: json['score'] != null ? _toInt(json['score']) : null,
       passed: json['passed'] as bool?,
       questions: rawQuestions is List
           ? rawQuestions.whereType<Map<String, dynamic>>().toList(
@@ -251,21 +431,35 @@ final class LevelExamAttemptItem {
 final class InventoryCosmeticItem {
   const InventoryCosmeticItem({
     required this.storeItemId,
-    required this.name,
+    required this.nameEn,
     this.nameHe,
+    this.nameAr,
     required this.type,
     required this.rarity,
     required this.isEquipped,
     this.badgeIcon,
+    this.borderColor,
+    this.glowColor,
+    this.nicknameColor,
   });
 
   final String storeItemId;
-  final String name;
+  final String nameEn;
   final String? nameHe;
+  final String? nameAr;
   final String type;
   final String rarity;
   final bool isEquipped;
   final String? badgeIcon;
+  final String? borderColor;
+  final String? glowColor;
+  final String? nicknameColor;
+
+  String localizedName(String languageCode) {
+    if (languageCode == 'he' && (nameHe ?? '').isNotEmpty) return nameHe!;
+    if (languageCode == 'ar' && (nameAr ?? '').isNotEmpty) return nameAr!;
+    return nameEn;
+  }
 
   factory InventoryCosmeticItem.fromJson(Map<String, dynamic> json) {
     final item = json['storeItem'] is Map<String, dynamic>
@@ -273,12 +467,17 @@ final class InventoryCosmeticItem {
         : json;
     return InventoryCosmeticItem(
       storeItemId: (json['storeItemId'] ?? item['id'] ?? '').toString(),
-      name: (item['name'] ?? 'Item').toString(),
+      nameEn: (item['nameEn'] ?? item['name'] ?? 'Item').toString(),
       nameHe: item['nameHe']?.toString(),
-      type: (item['type'] ?? 'BADGE').toString(),
+      nameAr: item['nameAr']?.toString(),
+      type: (item['type'] ?? 'AVATAR_FRAME').toString(),
       rarity: (item['rarity'] ?? 'COMMON').toString(),
       isEquipped: json['isEquipped'] == true || json['equipped'] == true,
-      badgeIcon: item['badgeIcon']?.toString(),
+      badgeIcon: (item['nicknameBadgeIcon'] ?? item['badgeIcon'])?.toString(),
+      borderColor: item['frameBorderColor']?.toString(),
+      glowColor: item['frameGlowColor']?.toString(),
+      nicknameColor: (item['nicknameTextColor'] ?? item['nicknameColor'])
+          ?.toString(),
     );
   }
 }
@@ -299,11 +498,11 @@ final class CouponValidationResult {
   factory CouponValidationResult.fromJson(Map<String, dynamic> json) {
     return CouponValidationResult(
       code: (json['code'] ?? '').toString(),
-      discountPercent:
-          ((json['discountPercent'] ?? json['percentOff'] ?? 0) as num)
-              .toDouble(),
-      discountAmount: ((json['discountAmount'] ?? 0) as num).toDouble(),
-      finalAmount: ((json['finalAmount'] ?? 0) as num).toDouble(),
+      discountPercent: _toDouble(
+        json['discountPercent'] ?? json['percentOff'] ?? json['discountValue'],
+      ),
+      discountAmount: _toDouble(json['discountAmount']),
+      finalAmount: _toDouble(json['finalAmount']),
     );
   }
 }
@@ -403,23 +602,34 @@ class StudentExtrasRepository {
     }
   }
 
-  Future<void> submitPackagePaymentRequest({
-    required String packageId,
-    required double amount,
-    required String currency,
-    String? notes,
+  Future<List<TeacherOpenSlot>> fetchTeacherSlots({
+    required String teacherId,
+    required String teacherName,
+    String? teacherAvatarUrl,
   }) async {
     try {
-      final form = FormData.fromMap({
-        'packageId': packageId,
-        'amount': amount.toString(),
-        'currency': currency,
-        if (notes != null && notes.isNotEmpty) 'notes': notes,
-      });
-      await _dio.post<Map<String, dynamic>>(
-        '/payments/my-submission',
-        data: form,
+      final res = await _dio.get<Map<String, dynamic>>(
+        ApiEndpoints.teacherSlots(teacherId),
       );
+      final raw = res.data?['slots'];
+      if (raw is! List) return const [];
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .where((s) => s['isAvailable'] != false)
+          .map(
+            (s) => TeacherOpenSlot(
+              id: (s['id'] ?? '').toString(),
+              teacherId: teacherId,
+              teacherName: teacherName,
+              teacherAvatarUrl: teacherAvatarUrl,
+              startTime: (s['startTime'] ?? '09:00').toString(),
+              dayOfWeek: _toInt(s['dayOfWeek']),
+              date: s['date'] is String
+                  ? DateTime.tryParse(s['date'] as String)
+                  : null,
+            ),
+          )
+          .toList(growable: false);
     } on DioException catch (e) {
       throw ApiErrorParser.fromDioException(e);
     }
@@ -430,6 +640,7 @@ class StudentExtrasRepository {
     required String teacherId,
     required int durationMinutes,
     required List<Map<String, dynamic>> recurringSlots,
+    String? sessionTypeId,
     int weeksCount = 4,
   }) async {
     try {
@@ -439,6 +650,8 @@ class StudentExtrasRepository {
           'studentId': studentId,
           'teacherId': teacherId,
           'durationMinutes': durationMinutes,
+          if (sessionTypeId != null && sessionTypeId.isNotEmpty)
+            'sessionTypeId': sessionTypeId,
           'recurringSlots': recurringSlots,
           'weeksCount': weeksCount,
         },
@@ -591,13 +804,27 @@ class StudentExtrasRepository {
     }
   }
 
-  Future<List<PracticeShortItem>> fetchShortsFiltered({String? track}) async {
+  Future<List<PracticeShortItem>> fetchShortsFiltered({
+    String? levelCode,
+    String? languageTrack,
+    String? tracks,
+  }) async {
     try {
+      final params = <String, dynamic>{};
+      if (levelCode != null && levelCode.isNotEmpty) {
+        params['levelCode'] = levelCode;
+      }
+      if (languageTrack != null &&
+          languageTrack.isNotEmpty &&
+          languageTrack != 'ALL') {
+        params['languageTrack'] = languageTrack;
+      }
+      if (tracks != null && tracks.isNotEmpty) {
+        params['tracks'] = tracks;
+      }
       final res = await _dio.get<Map<String, dynamic>>(
         ApiEndpoints.shorts,
-        queryParameters: (track != null && track != 'ALL')
-            ? {'track': track}
-            : null,
+        queryParameters: params.isEmpty ? null : params,
       );
       final raw = res.data?['shorts'];
       if (raw is! List) return const [];
@@ -680,11 +907,17 @@ final studentProgressProvider = FutureProvider.autoDispose<StudentProgressData>(
     if (auth is! AuthAuthenticated) {
       return const StudentProgressData(
         totalLessonsCompleted: 0,
+        totalLessons: 0,
+        totalStudyHours: '0.0',
         attendanceRate: 0,
-        homeworkCompletionRate: 0,
+        completedHomework: 0,
         currentStreakDays: 0,
         totalXp: 0,
         levelCode: 'A1',
+        currentLevelLabel: 'A1',
+        currentLevelLabelHe: 'A1',
+        nextLevelLabel: '',
+        pointsToNextLevel: 0,
         masteryPercent: 0,
         gamesPlayed: 0,
         averageScore: 0,
@@ -729,6 +962,36 @@ final myInventoryProvider =
     FutureProvider.autoDispose<List<InventoryCosmeticItem>>((ref) async {
       ref.cacheFor(const Duration(minutes: 3));
       return ref.watch(studentExtrasRepositoryProvider).fetchMyInventory();
+    });
+
+final filteredShortsProvider = FutureProvider.autoDispose
+    .family<
+      List<PracticeShortItem>,
+      ({String? levelCode, String? languageTrack, String? tracks})
+    >((ref, filter) async {
+      ref.cacheFor(const Duration(minutes: 3));
+      return ref
+          .watch(studentExtrasRepositoryProvider)
+          .fetchShortsFiltered(
+            levelCode: filter.levelCode,
+            languageTrack: filter.languageTrack,
+            tracks: filter.tracks,
+          );
+    });
+
+final teacherSlotsForRescheduleProvider = FutureProvider.autoDispose
+    .family<
+      List<TeacherOpenSlot>,
+      ({String teacherId, String teacherName, String? avatarUrl})
+    >((ref, args) async {
+      ref.cacheFor(const Duration(minutes: 2));
+      return ref
+          .watch(studentExtrasRepositoryProvider)
+          .fetchTeacherSlots(
+            teacherId: args.teacherId,
+            teacherName: args.teacherName,
+            teacherAvatarUrl: args.avatarUrl,
+          );
     });
 
 final filteredGamesProvider = FutureProvider.autoDispose

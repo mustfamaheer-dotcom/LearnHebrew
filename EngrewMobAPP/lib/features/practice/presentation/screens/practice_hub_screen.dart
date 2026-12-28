@@ -109,6 +109,7 @@ class _PracticeHubScreenState extends ConsumerState<PracticeHubScreen> {
 
   void _openManualSubmitSheet(String homeworkId, String title) {
     final noteCtrl = TextEditingController();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -123,7 +124,7 @@ class _PracticeHubScreenState extends ConsumerState<PracticeHubScreen> {
           EngrewSpacing.xl + MediaQuery.viewInsetsOf(ctx).bottom,
         ),
         decoration: BoxDecoration(
-          color: const Color(0xFF061A22),
+          color: isDark ? const Color(0xFF061A22) : Colors.white,
           borderRadius: BorderRadius.circular(26),
         ),
         child: Column(
@@ -133,13 +134,12 @@ class _PracticeHubScreenState extends ConsumerState<PracticeHubScreen> {
             Text(
               'Submit Homework · $title',
               style: Theme.of(ctx).textTheme.titleMedium
-                  ?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+                  ?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: EngrewSpacing.md),
             TextField(
               controller: noteCtrl,
               maxLines: 4,
-              style: const TextStyle(color: Colors.white),
               decoration: const InputDecoration(
                 hintText: 'Write your answer or note for your teacher...',
               ),

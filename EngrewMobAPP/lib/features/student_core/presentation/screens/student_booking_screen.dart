@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/errors/app_failure.dart';
 import '../../../../core/providers/core_providers.dart';
@@ -43,38 +44,43 @@ class _StudentBookingScreenState extends ConsumerState<StudentBookingScreen> {
   String? _selectedTeacherId;
   int? _selectedDayOfWeek;
   TeacherOpenSlot? _selectedSlot;
+  final List<TeacherOpenSlot> _recurringSlots = [];
   bool _submitting = false;
 
-  Future<void> _confirmBooking() async {
+  Future<void> _confirmBooking(String? sessionTypeId) async {
     final authState = ref.read(authControllerProvider);
-    final slot = _selectedSlot;
-    if (authState is! AuthAuthenticated || slot == null) return;
-
-    final nowIsrael = IsraelTime.now();
-    final targetDate =
-        slot.date ?? _nextDateForDayOfWeek(nowIsrael, slot.dayOfWeek);
-    final scheduledUtc = IsraelTime.slotToUtc(
-      year: targetDate.year,
-      month: targetDate.month,
-      day: targetDate.day,
-      startTime: slot.startTime,
-    );
+    if (authState is! AuthAuthenticated) return;
+    if (_isRecurring && _recurringSlots.isEmpty) return;
+    if (!_isRecurring && _selectedSlot == null) return;
 
     setState(() => _submitting = true);
     try {
       if (_isRecurring) {
+        final primaryTeacherId = _recurringSlots.first.teacherId;
         await ref
             .read(studentExtrasRepositoryProvider)
             .bookRegularLessons(
               studentId: authState.user.studentLookupId,
-              teacherId: slot.teacherId,
+              teacherId: primaryTeacherId,
               durationMinutes: _selectedDuration,
+              sessionTypeId: sessionTypeId,
               weeksCount: _weeksCount,
               recurringSlots: [
-                {'dayOfWeek': slot.dayOfWeek, 'startTime': slot.startTime},
+                for (final s in _recurringSlots)
+                  {'dayOfWeek': s.dayOfWeek, 'startTime': s.startTime},
               ],
             );
       } else {
+        final slot = _selectedSlot!;
+        final nowIsrael = IsraelTime.now();
+        final targetDate =
+            slot.date ?? _nextDateForDayOfWeek(nowIsrael, slot.dayOfWeek);
+        final scheduledUtc = IsraelTime.slotToUtc(
+          year: targetDate.year,
+          month: targetDate.month,
+          day: targetDate.day,
+          startTime: slot.startTime,
+        );
         await ref
             .read(studentCoreRepositoryProvider)
             .bookOneTimeLesson(
@@ -83,6 +89,7 @@ class _StudentBookingScreenState extends ConsumerState<StudentBookingScreen> {
               scheduledAtUtc: scheduledUtc,
               durationMinutes: _selectedDuration,
               timeSlotId: slot.id,
+              sessionTypeId: sessionTypeId,
             );
       }
       ref.invalidate(studentDashboardProvider);
@@ -102,7 +109,10 @@ class _StudentBookingScreenState extends ConsumerState<StudentBookingScreen> {
       // Slot race between Web and Mobile: refresh open slots immediately.
       ref.invalidate(openTeacherSlotsProvider);
       if (mounted) {
-        setState(() => _selectedSlot = null);
+        setState(() {
+          _selectedSlot = null;
+          _recurringSlots.clear();
+        });
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.message)));
       }
@@ -131,6 +141,20 @@ class _StudentBookingScreenState extends ConsumerState<StudentBookingScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final apiOrigin = ref.watch(appEnvironmentProvider).apiOrigin;
     final slotsAsync = ref.watch(openTeacherSlotsProvider);
+    final dashboard = ref.watch(studentDashboardProvider).value;
+    final sessionBalances =
+        dashboard?.sessionBalances ?? const <SessionBalanceItem>[];
+    SessionBalanceItem? activeBalance;
+    for (final sb in sessionBalances) {
+      if (sb.durationMinutes == _selectedDuration) {
+        activeBalance = sb;
+        break;
+      }
+    }
+    final remainingQuota = activeBalance?.balance ?? 0;
+    final hasSelection = _isRecurring
+        ? _recurringSlots.isNotEmpty
+        : _selectedSlot != null;
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -213,9 +237,54 @@ class _StudentBookingScreenState extends ConsumerState<StudentBookingScreen> {
                       EngrewSpacing.lg,
                       EngrewSpacing.sm,
                       EngrewSpacing.lg,
-                      _selectedSlot != null ? 168 : 64,
+                      hasSelection ? 168 : 64,
                     ),
                     children: [
+                      // Quota Status / Zero-Quota Renewal Banner
+                      if (remainingQuota <= 0) ...[
+                        LiquidGlassSurface(
+                          forceGlass: true,
+                          borderRadius: 20,
+                          padding: const EdgeInsets.all(EngrewSpacing.md),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.warning_amber_rounded,
+                                color: Color(0xFFF59E0B),
+                              ),
+                              const SizedBox(width: EngrewSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  '0 credits left for $_selectedDuration-min sessions. Renew your package to book.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFF16A34A),
+                                  foregroundColor: Colors.white,
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                onPressed: () {
+                                  final msg = Uri.encodeComponent(
+                                    'Hello Engrew, I would like to renew my package to book new lessons.',
+                                  );
+                                  launchUrl(
+                                    Uri.parse(
+                                      'https://wa.me/972547919168?text=$msg',
+                                    ),
+                                    mode: LaunchMode.externalApplication,
+                                  );
+                                },
+                                child: const Text('Renew'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: EngrewSpacing.md),
+                      ],
                       // Booking Mode Toggle: One-Time vs Weekly Recurring
                       LiquidGlassSurface(
                         forceGlass: true,
@@ -428,6 +497,7 @@ class _StudentBookingScreenState extends ConsumerState<StudentBookingScreen> {
                                     _selectedTeacherId = teacher.id;
                                     _selectedDayOfWeek = null;
                                     _selectedSlot = null;
+                                    _recurringSlots.clear();
                                   });
                                 },
                               );
@@ -541,11 +611,33 @@ class _StudentBookingScreenState extends ConsumerState<StudentBookingScreen> {
                                 ),
                             itemBuilder: (ctx, idx) {
                               final slot = daySlots[idx];
-                              final selected = _selectedSlot?.id == slot.id;
+                              final selected = _isRecurring
+                                  ? _recurringSlots.any(
+                                      (s) =>
+                                          s.dayOfWeek == slot.dayOfWeek &&
+                                          s.startTime == slot.startTime,
+                                    )
+                                  : _selectedSlot?.id == slot.id;
                               return GestureDetector(
                                 onTap: () {
                                   HapticFeedback.selectionClick();
-                                  setState(() => _selectedSlot = slot);
+                                  setState(() {
+                                    if (_isRecurring) {
+                                      final existsIdx = _recurringSlots
+                                          .indexWhere(
+                                            (s) =>
+                                                s.dayOfWeek == slot.dayOfWeek &&
+                                                s.startTime == slot.startTime,
+                                          );
+                                      if (existsIdx >= 0) {
+                                        _recurringSlots.removeAt(existsIdx);
+                                      } else if (_recurringSlots.length < 4) {
+                                        _recurringSlots.add(slot);
+                                      }
+                                    } else {
+                                      _selectedSlot = slot;
+                                    }
+                                  });
                                 },
                                 child: AnimatedContainer(
                                   duration: const Duration(milliseconds: 180),
@@ -600,7 +692,7 @@ class _StudentBookingScreenState extends ConsumerState<StudentBookingScreen> {
                   ),
 
                   // Sticky Liquid Glass Confirmation Bar
-                  if (_selectedSlot != null)
+                  if (hasSelection)
                     Positioned(
                       left: EngrewSpacing.md,
                       right: EngrewSpacing.md,
@@ -630,10 +722,18 @@ class _StudentBookingScreenState extends ConsumerState<StudentBookingScreen> {
                                     ),
                                   ),
                                   child: EngrewAdaptiveImage(
-                                    src: _selectedSlot!.teacherAvatarUrl,
+                                    src:
+                                        (_isRecurring
+                                                ? _recurringSlots.first
+                                                : _selectedSlot!)
+                                            .teacherAvatarUrl,
                                     size: 40,
                                     apiOrigin: apiOrigin,
-                                    fallbackName: _selectedSlot!.teacherName,
+                                    fallbackName:
+                                        (_isRecurring
+                                                ? _recurringSlots.first
+                                                : _selectedSlot!)
+                                            .teacherName,
                                   ),
                                 ),
                                 const SizedBox(width: EngrewSpacing.sm),
@@ -643,7 +743,10 @@ class _StudentBookingScreenState extends ConsumerState<StudentBookingScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        _selectedSlot!.teacherName,
+                                        (_isRecurring
+                                                ? _recurringSlots.first
+                                                : _selectedSlot!)
+                                            .teacherName,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: theme.textTheme.titleSmall
@@ -652,12 +755,16 @@ class _StudentBookingScreenState extends ConsumerState<StudentBookingScreen> {
                                             ),
                                       ),
                                       Text(
-                                        '${_shortDays[_selectedSlot!.dayOfWeek.clamp(0, 6)]} · '
-                                        '${IsraelTime.formatSlot12h(_selectedSlot!.startTime)} · '
-                                        '$_selectedDuration min',
+                                        _isRecurring
+                                            ? '${_recurringSlots.length} weekly slot(s) × $_weeksCount wks · $_selectedDuration min'
+                                            : '${_shortDays[_selectedSlot!.dayOfWeek.clamp(0, 6)]} · '
+                                                  '${IsraelTime.formatSlot12h(_selectedSlot!.startTime)} · '
+                                                  '$_selectedDuration min',
                                         style: theme.textTheme.labelSmall
                                             ?.copyWith(
-                                              color: const Color(0xFFF6DE96),
+                                              color: EngrewColors.goldText(
+                                                theme.brightness,
+                                              ),
                                               fontWeight: FontWeight.w600,
                                             ),
                                       ),
@@ -672,7 +779,8 @@ class _StudentBookingScreenState extends ConsumerState<StudentBookingScreen> {
                               icon: Icons.event_available_rounded,
                               variant: EngrewButtonVariant.accent,
                               isLoading: _submitting,
-                              onPressed: _confirmBooking,
+                              onPressed: () =>
+                                  _confirmBooking(activeBalance?.sessionTypeId),
                             ),
                           ],
                         ),

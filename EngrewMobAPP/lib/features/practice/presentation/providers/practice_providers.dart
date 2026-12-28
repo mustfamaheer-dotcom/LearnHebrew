@@ -33,6 +33,13 @@ final myCoinsProvider = FutureProvider.autoDispose<int>((ref) {
   return ref.read(practiceRepositoryProvider).fetchMyCoins();
 });
 
+final myCoinsSummaryProvider = FutureProvider.autoDispose<CoinsWalletSummary>((
+  ref,
+) {
+  ref.cacheFor(const Duration(minutes: 2));
+  return ref.read(practiceRepositoryProvider).fetchMyCoinsSummary();
+});
+
 final leaderboardProvider = FutureProvider.autoDispose
     .family<List<LeaderboardEntry>, String>((ref, period) {
       ref.cacheFor(const Duration(minutes: 2));

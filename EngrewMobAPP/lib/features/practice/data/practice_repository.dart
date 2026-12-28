@@ -98,11 +98,16 @@ class PracticeRepository {
   }
 
   Future<int> fetchMyCoins() async {
+    final summary = await fetchMyCoinsSummary();
+    return summary.coins;
+  }
+
+  Future<CoinsWalletSummary> fetchMyCoinsSummary() async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
         ApiEndpoints.myCoins,
       );
-      return (response.data?['coins'] as num?)?.toInt() ?? 0;
+      return CoinsWalletSummary.fromJson(response.data ?? const {});
     } on DioException catch (error) {
       throw ApiErrorParser.fromDioException(error);
     }

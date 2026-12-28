@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/app_failure.dart';
+import '../../../../core/providers/core_providers.dart';
 import '../../../../core/theme/engrew_colors.dart';
 import '../../../../core/theme/liquid_glass.dart';
 import '../../../../shared/glass/engrew_ambient_backdrop.dart';
 import '../../../../shared/glass/liquid_glass_surface.dart';
 import '../../../../shared/widgets/engrew_button.dart';
 import '../../data/student_extras_repository.dart';
+import '../providers/student_core_providers.dart';
 
 /// Level Exams Screen (`GET /level-exams/my-exams`, `POST /level-exams/:id/submit`).
 class StudentLevelExamsScreen extends ConsumerStatefulWidget {
@@ -23,11 +25,17 @@ class _StudentLevelExamsScreenState
   void _openExamModal(LevelExamAttemptItem exam) {
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _LevelExamSolverSheet(
         exam: exam,
-        onSubmitted: () => ref.invalidate(myLevelExamsProvider),
+        onSubmitted: () {
+          ref.invalidate(myLevelExamsProvider);
+          ref.invalidate(studentDashboardProvider);
+          ref.invalidate(studentProgressProvider);
+          ref.invalidate(studentCertificatesProvider);
+        },
       ),
     );
   }
@@ -35,6 +43,7 @@ class _StudentLevelExamsScreenState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final localeCode = ref.watch(localeProvider).languageCode;
     final async = ref.watch(myLevelExamsProvider);
 
     return Scaffold(
@@ -48,7 +57,10 @@ class _StudentLevelExamsScreenState
         child: SafeArea(
           bottom: false,
           child: RefreshIndicator(
-            onRefresh: () async => ref.invalidate(myLevelExamsProvider),
+            onRefresh: () async {
+              ref.invalidate(myLevelExamsProvider);
+              await ref.read(myLevelExamsProvider.future);
+            },
             child: async.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (err, _) => Center(child: Text(err.toString())),
@@ -110,7 +122,9 @@ class _StudentLevelExamsScreenState
                                 child: Text(
                                   exam.levelCode,
                                   style: theme.textTheme.labelLarge?.copyWith(
-                                    color: const Color(0xFFF6DE96),
+                                    color: EngrewColors.goldText(
+                                      theme.brightness,
+                                    ),
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
@@ -121,7 +135,7 @@ class _StudentLevelExamsScreenState
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      exam.title,
+                                      exam.localizedTitle(localeCode),
                                       style: theme.textTheme.titleSmall
                                           ?.copyWith(
                                             fontWeight: FontWeight.w700,
@@ -130,15 +144,14 @@ class _StudentLevelExamsScreenState
                                     const SizedBox(height: 2),
                                     Text(
                                       exam.score != null
-                                          ? '${exam.status} · Score: ${exam.score}%'
-                                          : '${exam.status} · ${exam.questions.length} questions',
+                                          ? '${exam.status} · Score: ${exam.score}% (${exam.passed == true ? 'Passed' : 'Not Passed'})'
+                                          : '${exam.status} · ${exam.questions.length} questions · Pass ${exam.passingScore}%',
                                       style: theme.textTheme.labelSmall,
                                     ),
                                   ],
                                 ),
                               ),
-                              if (exam.status == 'OPEN' ||
-                                  exam.status == 'IN_PROGRESS')
+                              if (exam.canAttempt)
                                 FilledButton(
                                   onPressed: () => _openExamModal(exam),
                                   child: const Text('Start'),
@@ -184,14 +197,22 @@ class _LevelExamSolverSheetState extends ConsumerState<_LevelExamSolverSheet> {
   Future<void> _submit() async {
     setState(() => _submitting = true);
     try {
-      await ref
+      final result = await ref
           .read(studentExtrasRepositoryProvider)
           .submitLevelExam(attemptId: widget.exam.id, answers: _answers);
       widget.onSubmitted();
       if (mounted) {
+        final passed = result['passed'] == true;
+        final score = result['score'];
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Exam submitted successfully!')),
+          SnackBar(
+            content: Text(
+              passed
+                  ? 'Congratulations! You scored $score% and advanced to the next level!'
+                  : 'Exam completed. Score: $score% (Passing score: ${widget.exam.passingScore}%).',
+            ),
+          ),
         );
       }
     } on AppFailure catch (e) {
@@ -207,31 +228,46 @@ class _LevelExamSolverSheetState extends ConsumerState<_LevelExamSolverSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final localeCode = ref.watch(localeProvider).languageCode;
+    final sheetBg = isDark ? const Color(0xFF061A22) : Colors.white;
+
     return DraggableScrollableSheet(
-      initialChildSize: 0.82,
+      initialChildSize: 0.84,
       maxChildSize: 0.94,
       minChildSize: 0.5,
       builder: (_, scrollCtrl) => Container(
-        decoration: const BoxDecoration(
-          color: Color(0xFF061A22),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: sheetBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         padding: const EdgeInsets.all(EngrewSpacing.lg),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    widget.exam.title,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.exam.localizedTitle(localeCode),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        'Pass mark: ${widget.exam.passingScore}% · 1 attempt',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: EngrewColors.mutedText(theme.brightness),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close_rounded, color: Colors.white),
+                  icon: const Icon(Icons.close_rounded),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -246,8 +282,15 @@ class _LevelExamSolverSheetState extends ConsumerState<_LevelExamSolverSheet> {
                 itemBuilder: (_, idx) {
                   final q = widget.exam.questions[idx];
                   final qId = (q['id'] ?? idx.toString()).toString();
-                  final prompt = (q['question'] ?? q['prompt'] ?? 'Question')
-                      .toString();
+                  final prompt =
+                      (localeCode == 'he' &&
+                                  (q['questionHe'] ?? '').toString().isNotEmpty
+                              ? q['questionHe']
+                              : (q['questionEn'] ??
+                                    q['question'] ??
+                                    q['prompt'] ??
+                                    'Question'))
+                          .toString();
                   final options = q['options'] is List
                       ? (q['options'] as List).map((e) => e.toString()).toList()
                       : const <String>[];
@@ -262,7 +305,6 @@ class _LevelExamSolverSheetState extends ConsumerState<_LevelExamSolverSheet> {
                         Text(
                           '${idx + 1}. $prompt',
                           style: theme.textTheme.titleSmall?.copyWith(
-                            color: Colors.white,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -272,10 +314,7 @@ class _LevelExamSolverSheetState extends ConsumerState<_LevelExamSolverSheet> {
                             RadioListTile<String>(
                               dense: true,
                               contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                opt,
-                                style: const TextStyle(color: Colors.white),
-                              ),
+                              title: Text(opt),
                               value: opt,
                               groupValue: _answers[qId]?.toString(),
                               onChanged: (v) =>
@@ -284,7 +323,6 @@ class _LevelExamSolverSheetState extends ConsumerState<_LevelExamSolverSheet> {
                         else
                           TextField(
                             onChanged: (v) => _answers[qId] = v,
-                            style: const TextStyle(color: Colors.white),
                             decoration: const InputDecoration(
                               hintText: 'Write your answer...',
                             ),

@@ -1,8 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/permission_codes.dart';
+import '../../../../core/providers/cache_for_extension.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
+import '../../../notifications/data/notifications_repository.dart';
+import '../../../practice/presentation/providers/practice_providers.dart';
+import '../../../student_core/data/student_extras_repository.dart';
+import '../../../student_core/presentation/providers/student_core_providers.dart';
 import '../../data/family_repository.dart';
 import '../../domain/entities/family_profile.dart';
 
@@ -14,6 +19,7 @@ final familyRepositoryProvider = Provider<FamilyRepository>((ref) {
 final familyOverviewProvider = FutureProvider.autoDispose<FamilyOverview>((
   ref,
 ) async {
+  ref.cacheFor(const Duration(minutes: 5));
   final authState = ref.watch(authControllerProvider);
   if (authState is! AuthAuthenticated ||
       authState.user.role != UserRole.student) {
@@ -22,7 +28,8 @@ final familyOverviewProvider = FutureProvider.autoDispose<FamilyOverview>((
   return ref.read(familyRepositoryProvider).getFamilyProfiles();
 });
 
-/// Switches active family member token & auth session cleanly.
+/// Switches active family member token & auth session cleanly, invalidating
+/// all student-scoped caches so the UI reflects the newly active profile.
 final familySwitchActionProvider = Provider<Future<void> Function(String)>((
   ref,
 ) {
@@ -37,5 +44,15 @@ final familySwitchActionProvider = Provider<Future<void> Function(String)>((
           accessToken: result.token,
           refreshToken: result.refreshToken,
         );
+    ref.invalidate(studentDashboardProvider);
+    ref.invalidate(studentLessonsProvider);
+    ref.invalidate(studentWalletProvider);
+    ref.invalidate(studentProgressProvider);
+    ref.invalidate(studentCertificatesProvider);
+    ref.invalidate(myLevelExamsProvider);
+    ref.invalidate(myInventoryProvider);
+    ref.invalidate(myCoinsProvider);
+    ref.invalidate(notificationsInboxProvider);
+    ref.invalidate(recordedSessionsProvider);
   };
 });

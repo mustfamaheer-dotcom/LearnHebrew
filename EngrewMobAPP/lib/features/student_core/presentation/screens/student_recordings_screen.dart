@@ -28,6 +28,7 @@ class _StudentRecordingsScreenState
   void _openPlayerModal(RecordedSessionItem session) {
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => _RecordingPlayerSheet(session: session),
@@ -253,11 +254,12 @@ class _RecordingPlayerSheetState extends State<_RecordingPlayerSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Container(
       margin: const EdgeInsets.all(EngrewSpacing.md),
       padding: const EdgeInsets.all(EngrewSpacing.lg),
       decoration: BoxDecoration(
-        color: const Color(0xFF061A22),
+        color: isDark ? const Color(0xFF061A22) : Colors.white,
         borderRadius: BorderRadius.circular(28),
         border: Border.all(
           color: const Color(0xFFD4AF37).withValues(alpha: 0.35),
@@ -275,16 +277,12 @@ class _RecordingPlayerSheetState extends State<_RecordingPlayerSheet> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    color: Colors.white,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
               IconButton(
-                icon: const Icon(
-                  Icons.open_in_new_rounded,
-                  color: Colors.white70,
-                ),
+                icon: const Icon(Icons.open_in_new_rounded),
                 onPressed: () {
                   final uri = Uri.tryParse(widget.session.videoUrl);
                   if (uri != null) {
@@ -293,7 +291,7 @@ class _RecordingPlayerSheetState extends State<_RecordingPlayerSheet> {
                 },
               ),
               IconButton(
-                icon: const Icon(Icons.close_rounded, color: Colors.white),
+                icon: const Icon(Icons.close_rounded),
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ],
@@ -310,7 +308,9 @@ class _RecordingPlayerSheetState extends State<_RecordingPlayerSheet> {
             const SizedBox(height: EngrewSpacing.md),
             Text(
               widget.session.description!,
-              style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: EngrewColors.mutedText(theme.brightness),
+              ),
             ),
           ],
           const SizedBox(height: EngrewSpacing.sm),

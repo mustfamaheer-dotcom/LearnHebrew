@@ -73,6 +73,7 @@ abstract final class ApiEndpoints {
 
   // Payments
   static const String payments = '/payments';
+  static const String paymentsMySubmission = '/payments/my-submission';
   static const String paymentsUpload = '/payments/upload';
   static String approvePayment(String id) => '/payments/$id/approve';
   static String rejectPayment(String id) => '/payments/$id/reject';
@@ -141,6 +142,7 @@ abstract final class ApiEndpoints {
 
   // Placement Test
   static const String placementAssessments = '/placement-test/assessments';
+  static const String placementConfig = '/placement-test/config';
   static const String placementQuestions = '/placement-test/questions';
   static const String placementCheckEligibility =
       '/placement-test/check-eligibility';

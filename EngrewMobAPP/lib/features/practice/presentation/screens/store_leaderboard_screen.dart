@@ -36,6 +36,7 @@ class _StoreLeaderboardScreenState
   String _lbPeriod = 'weekly'; // 'weekly' | 'monthly' | 'all_time'
   String? _lbLevelOverride; // null = auto student's enrolled level league
   String? _busyItemId;
+  bool _showCoinHistory = false;
 
   Color _parseHex(String? hex, Color fallback) {
     if (hex == null || hex.isEmpty) return fallback;
@@ -78,7 +79,9 @@ class _StoreLeaderboardScreenState
     try {
       await ref.read(practiceRepositoryProvider).redeemStoreItem(item.id);
       ref.invalidate(myCoinsProvider);
+      ref.invalidate(myCoinsSummaryProvider);
       ref.invalidate(myInventoryProvider);
+      ref.invalidate(studentDashboardProvider);
       HapticFeedback.mediumImpact();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -122,7 +125,8 @@ class _StoreLeaderboardScreenState
     final theme = Theme.of(context);
     final localeCode = ref.watch(localeProvider).languageCode;
     final apiOrigin = ref.watch(appEnvironmentProvider).apiOrigin;
-    final coinsAsync = ref.watch(myCoinsProvider);
+    final coinsSummary =
+        ref.watch(myCoinsSummaryProvider).value ?? CoinsWalletSummary.empty;
     final itemsAsync = ref.watch(storeItemsProvider);
     final inventoryAsync = ref.watch(myInventoryProvider);
     final authState = ref.watch(authControllerProvider);
@@ -132,7 +136,7 @@ class _StoreLeaderboardScreenState
     final myStudentId = user?.studentLookupId;
     final myName = user?.fullName ?? 'Student';
     final myAvatar = user?.avatarUrl;
-    final currentCoins = coinsAsync.value ?? 0;
+    final currentCoins = coinsSummary.coins;
 
     final inventoryMap = <String, InventoryCosmeticItem>{};
     for (final owned
@@ -204,9 +208,125 @@ class _StoreLeaderboardScreenState
             bottom: false,
             child: TabBarView(
               children: [
-                // TAB 1: MODERN VISUAL COSMETICS STORE (2-Column Grid)
+                // TAB 1: MODERN VISUAL COSMETICS STORE (2-Column Grid + Coin Stats & History)
                 Column(
                   children: [
+                    // Coin Earned / Spent / History Summary Strip
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        EngrewSpacing.lg,
+                        EngrewSpacing.sm,
+                        EngrewSpacing.lg,
+                        0,
+                      ),
+                      child: LiquidGlassSurface(
+                        forceGlass: true,
+                        borderRadius: 18,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Earned: +${coinsSummary.totalEarned}',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: EngrewColors.liveLight,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    'Spent: -${coinsSummary.totalSpent}',
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: const Color(0xFFF43F5E),
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                  ),
+                                  onPressed: () => setState(
+                                    () => _showCoinHistory = !_showCoinHistory,
+                                  ),
+                                  icon: Icon(
+                                    _showCoinHistory
+                                        ? Icons.expand_less_rounded
+                                        : Icons.history_rounded,
+                                    size: 16,
+                                  ),
+                                  label: Text(
+                                    'History (${coinsSummary.transactions.length})',
+                                    style: const TextStyle(fontSize: 11),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (_showCoinHistory) ...[
+                              const Divider(height: 10),
+                              if (coinsSummary.transactions.isEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                  ),
+                                  child: Text(
+                                    'No coin transactions yet.',
+                                    style: theme.textTheme.labelSmall,
+                                  ),
+                                )
+                              else
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxHeight: 160,
+                                  ),
+                                  child: ListView.separated(
+                                    shrinkWrap: true,
+                                    itemCount: coinsSummary.transactions.length,
+                                    separatorBuilder: (_, _) =>
+                                        const Divider(height: 6),
+                                    itemBuilder: (_, idx) {
+                                      final tx = coinsSummary.transactions[idx];
+                                      final pos = tx.amount >= 0;
+                                      return Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              tx.description ?? tx.type,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.labelSmall,
+                                            ),
+                                          ),
+                                          Text(
+                                            '${pos ? '+' : ''}${tx.amount} · Bal ${tx.coinsAfter}',
+                                            style: theme.textTheme.labelSmall
+                                                ?.copyWith(
+                                                  color: pos
+                                                      ? EngrewColors.liveLight
+                                                      : const Color(0xFFF43F5E),
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                          ),
+                                        ],
+                                      );
+                                    },
+                                  ),
+                                ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
                         EngrewSpacing.lg,

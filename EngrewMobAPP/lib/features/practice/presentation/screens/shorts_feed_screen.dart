@@ -13,6 +13,7 @@ import '../../../../core/utils/drive_url_utils.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/glass/engrew_ambient_backdrop.dart';
 import '../../../../shared/media/engrew_adaptive_image.dart';
+import '../../../student_core/data/student_extras_repository.dart';
 import '../../domain/entities/practice_models.dart';
 import '../providers/practice_providers.dart';
 
@@ -34,6 +35,8 @@ class ShortsFeedScreen extends ConsumerStatefulWidget {
 class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
   final Map<String, PracticeShortItem> _optimistic = {};
   final Set<String> _viewedIds = {};
+  String _selectedTrack = 'ALL'; // ALL | AR_HE | AR_EN
+  bool _showNotes = false;
   String? _playingShortId;
   WebViewController? _webController;
   bool _playerLoading = false;
@@ -159,7 +162,15 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final localeCode = ref.watch(localeProvider).languageCode;
     final apiOrigin = ref.watch(appEnvironmentProvider).apiOrigin;
-    final shortsAsync = ref.watch(shortsFeedProvider);
+    final shortsAsync = _selectedTrack == 'ALL'
+        ? ref.watch(shortsFeedProvider)
+        : ref.watch(
+            filteredShortsProvider((
+              levelCode: 'ALL',
+              languageTrack: _selectedTrack,
+              tracks: null,
+            )),
+          );
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -185,11 +196,23 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
           data: (shorts) {
             if (shorts.isEmpty) {
               return Center(
-                child: Text(
-                  l10n.shortsEmpty,
-                  style: TextStyle(
-                    color: EngrewColors.mutedText(theme.brightness),
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      l10n.shortsEmpty,
+                      style: TextStyle(
+                        color: EngrewColors.mutedText(theme.brightness),
+                      ),
+                    ),
+                    if (_selectedTrack != 'ALL') ...[
+                      const SizedBox(height: EngrewSpacing.md),
+                      FilledButton(
+                        onPressed: () => setState(() => _selectedTrack = 'ALL'),
+                        child: const Text('Explore All Shorts'),
+                      ),
+                    ],
+                  ],
                 ),
               );
             }
@@ -199,6 +222,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
               itemCount: shorts.length,
               onPageChanged: (index) {
                 _stopPlayback();
+                setState(() => _showNotes = false);
                 _trackView(shorts[index].id);
               },
               itemBuilder: (context, index) {
@@ -294,7 +318,7 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                       ),
                     ],
 
-                    // Top translucent header pill
+                    // Top translucent header pill + Track switcher
                     PositionedDirectional(
                       top: 0,
                       start: EngrewSpacing.lg,
@@ -311,12 +335,68 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                                 label:
                                     '${index + 1} / ${shorts.length} · ${l10n.navShorts}',
                               ),
-                              if (isPlaying)
-                                _GlassPillBadge(
-                                  icon: Icons.close_rounded,
-                                  label: 'Stop',
-                                  onTap: _stopPlayback,
-                                ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (final tr in const [
+                                    ('ALL', 'All'),
+                                    ('AR_HE', 'HE'),
+                                    ('AR_EN', 'EN'),
+                                  ])
+                                    Padding(
+                                      padding: const EdgeInsets.only(left: 4),
+                                      child: GestureDetector(
+                                        onTap: () {
+                                          HapticFeedback.selectionClick();
+                                          _stopPlayback();
+                                          setState(
+                                            () => _selectedTrack = tr.$1,
+                                          );
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
+                                            color: _selectedTrack == tr.$1
+                                                ? EngrewColors.teal700
+                                                : (isDark
+                                                      ? Colors.black.withValues(
+                                                          alpha: 0.42,
+                                                        )
+                                                      : Colors.white.withValues(
+                                                          alpha: 0.85,
+                                                        )),
+                                          ),
+                                          child: Text(
+                                            tr.$2,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w800,
+                                              color: _selectedTrack == tr.$1
+                                                  ? Colors.white
+                                                  : (isDark
+                                                        ? Colors.white
+                                                        : EngrewColors.teal900),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  if (isPlaying) ...[
+                                    const SizedBox(width: 6),
+                                    _GlassPillBadge(
+                                      icon: Icons.close_rounded,
+                                      label: 'Stop',
+                                      onTap: _stopPlayback,
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ],
                           ),
                         ),
@@ -353,6 +433,43 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                                       : EngrewColors.teal900),
                             label: l10n.shortsSave,
                             onTap: () => _toggleSave(item),
+                          ),
+                          const SizedBox(height: EngrewSpacing.md),
+                          if ((item.localizedDescription(localeCode) ?? '')
+                              .isNotEmpty) ...[
+                            _GlassRailButton(
+                              icon: _showNotes
+                                  ? Icons.info_rounded
+                                  : Icons.info_outline_rounded,
+                              color: _showNotes
+                                  ? EngrewColors.teal400
+                                  : (isDark
+                                        ? Colors.white
+                                        : EngrewColors.teal900),
+                              label: 'Notes',
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _showNotes = !_showNotes);
+                              },
+                            ),
+                            const SizedBox(height: EngrewSpacing.md),
+                          ],
+                          _GlassRailButton(
+                            icon: Icons.share_outlined,
+                            color: isDark ? Colors.white : EngrewColors.teal900,
+                            label: 'Share',
+                            onTap: () async {
+                              await Clipboard.setData(
+                                ClipboardData(text: item.videoUrl),
+                              );
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Video link copied!'),
+                                  ),
+                                );
+                              }
+                            },
                           ),
                           const SizedBox(height: EngrewSpacing.md),
                           _GlassRailButton(
@@ -444,11 +561,13 @@ class _ShortsFeedScreenState extends ConsumerState<ShortsFeedScreen> {
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                if ((item.description ?? '').isNotEmpty) ...[
+                                if ((item.localizedDescription(localeCode) ??
+                                        '')
+                                    .isNotEmpty) ...[
                                   const SizedBox(height: 4),
                                   Text(
-                                    item.description!,
-                                    maxLines: 2,
+                                    item.localizedDescription(localeCode)!,
+                                    maxLines: _showNotes ? 8 : 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       color: isDark

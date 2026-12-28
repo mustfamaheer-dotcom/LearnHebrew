@@ -80,6 +80,7 @@ class FamilyProfileSwitcherPill extends ConsumerWidget {
   ) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (_) => _FamilySwitcherSheet(activeUserId: activeUserId),
     );

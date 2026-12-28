@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/errors/app_failure.dart';
 import '../../../../core/providers/core_providers.dart';
@@ -230,29 +232,68 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 }
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
-  String _filter = 'ALL'; // ALL | UNREAD | REWARDS | LESSONS | SYSTEM
+  String _filter =
+      'ALL'; // ALL | UNREAD | LESSON | HOMEWORK | RECORDING | SYSTEM
+  String _search = '';
+  SseNotificationClient? _sseClient;
+  StreamSubscription<NotificationItem>? _sseSub;
+  bool _sseConnected = false;
 
-  String _classify(NotificationItem item) {
-    final raw = '${item.category} ${item.titleEn} ${item.bodyEn}'.toLowerCase();
-    if (raw.contains('coin') ||
-        raw.contains('redeem') ||
-        raw.contains('store') ||
-        raw.contains('reward') ||
-        raw.contains('badge') ||
-        raw.contains('gift') ||
-        raw.contains('xp')) {
-      return 'REWARDS';
+  @override
+  void initState() {
+    super.initState();
+    _connectSse();
+  }
+
+  void _connectSse() {
+    final client = SseNotificationClient(ref.read(dioProvider));
+    _sseClient = client;
+    _sseSub = client.connect().listen(
+      (item) {
+        if (!mounted) return;
+        setState(() => _sseConnected = true);
+        ref.invalidate(notificationsInboxProvider);
+      },
+      onError: (_) {
+        if (mounted) setState(() => _sseConnected = false);
+      },
+      cancelOnError: false,
+    );
+    setState(() => _sseConnected = true);
+  }
+
+  @override
+  void dispose() {
+    _sseSub?.cancel();
+    _sseClient?.disconnect();
+    super.dispose();
+  }
+
+  bool _matchesCategory(NotificationItem item) {
+    final cat = item.category.toUpperCase();
+    return switch (_filter) {
+      'UNREAD' => !item.isRead,
+      'LESSON' => cat == 'LESSON' || cat == 'REMINDER',
+      'HOMEWORK' => cat == 'HOMEWORK',
+      'RECORDING' => cat == 'RECORDING',
+      'SYSTEM' => cat == 'SYSTEM' || cat == 'GAMIFICATION',
+      _ => true,
+    };
+  }
+
+  Future<void> _openActionUrl(NotificationItem item) async {
+    final raw = item.actionUrl;
+    if (raw == null || raw.isEmpty) return;
+    if (!item.isRead) {
+      await ref.read(notificationsRepositoryProvider).markRead(item.id);
+      ref.invalidate(notificationsInboxProvider);
     }
-    if (raw.contains('lesson') ||
-        raw.contains('book') ||
-        raw.contains('reschedul') ||
-        raw.contains('zoom') ||
-        raw.contains('homework') ||
-        raw.contains('exam') ||
-        raw.contains('teacher')) {
-      return 'LESSONS';
+    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      final uri = Uri.tryParse(raw);
+      if (uri != null) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
     }
-    return 'SYSTEM';
   }
 
   (IconData, Color) _visualFor(NotificationItem item) {
@@ -355,14 +396,98 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               data: (inbox) {
                 final filtered = inbox.items
                     .where((n) {
-                      if (_filter == 'UNREAD') return !n.isRead;
-                      if (_filter == 'ALL') return true;
-                      return _classify(n) == _filter;
+                      if (!_matchesCategory(n)) return false;
+                      if (_search.trim().isNotEmpty) {
+                        final q = _search.toLowerCase();
+                        final title = n
+                            .localizedTitle(localeCode)
+                            .toLowerCase();
+                        final body = n.localizedBody(localeCode).toLowerCase();
+                        return title.contains(q) || body.contains(q);
+                      }
+                      return true;
                     })
                     .toList(growable: false);
 
                 return Column(
                   children: [
+                    // Search Bar + Live SSE Indicator
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        EngrewSpacing.lg,
+                        EngrewSpacing.xs,
+                        EngrewSpacing.lg,
+                        EngrewSpacing.xs,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              onChanged: (v) => setState(() => _search = v),
+                              onTapOutside: (_) =>
+                                  FocusManager.instance.primaryFocus?.unfocus(),
+                              decoration: InputDecoration(
+                                hintText: 'Search alerts...',
+                                prefixIcon: const Icon(
+                                  Icons.search_rounded,
+                                  size: 18,
+                                ),
+                                isDense: true,
+                                filled: true,
+                                fillColor: isDark
+                                    ? Colors.white.withValues(alpha: 0.08)
+                                    : Colors.white.withValues(alpha: 0.72),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    EngrewRadii.pill,
+                                  ),
+                                  borderSide: BorderSide.none,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (_sseConnected) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(
+                                  EngrewRadii.pill,
+                                ),
+                                color: EngrewColors.liveLight.withValues(
+                                  alpha: 0.14,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: const BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: EngrewColors.liveLight,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'LIVE',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: EngrewColors.liveLight,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                     // Smart Filter Pills
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
@@ -379,8 +504,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                             for (final f in [
                               ('ALL', 'All (${inbox.items.length})'),
                               ('UNREAD', 'Unread (${inbox.unreadCount})'),
-                              ('REWARDS', 'Rewards'),
-                              ('LESSONS', 'Lessons'),
+                              ('LESSON', 'Lessons'),
+                              ('HOMEWORK', 'Homework'),
+                              ('RECORDING', 'Recordings'),
                               ('SYSTEM', 'System'),
                             ])
                               Padding(
@@ -561,6 +687,38 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                                               ),
                                                         ),
                                                       ),
+                                                      if (item.isUrgent)
+                                                        Container(
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
+                                                                horizontal: 6,
+                                                                vertical: 2,
+                                                              ),
+                                                          margin:
+                                                              const EdgeInsets.only(
+                                                                left: 6,
+                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                            color: const Color(
+                                                              0xFFF59E0B,
+                                                            ),
+                                                          ),
+                                                          child: const Text(
+                                                            'URGENT',
+                                                            style: TextStyle(
+                                                              color:
+                                                                  Colors.white,
+                                                              fontSize: 9,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w900,
+                                                            ),
+                                                          ),
+                                                        ),
                                                       if (!item.isRead)
                                                         Container(
                                                           width: 8,
@@ -601,23 +759,74 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                                         ),
                                                   ),
                                                   const SizedBox(height: 6),
-                                                  Text(
-                                                    _relativeTime(
-                                                      item.createdAt,
-                                                    ),
-                                                    style: theme
-                                                        .textTheme
-                                                        .labelSmall
-                                                        ?.copyWith(
-                                                          color: isDark
-                                                              ? Colors.white
-                                                                    .withValues(
-                                                                      alpha:
-                                                                          0.48,
-                                                                    )
-                                                              : EngrewColors
-                                                                    .slate400,
+                                                  Row(
+                                                    children: [
+                                                      Expanded(
+                                                        child: Text(
+                                                          _relativeTime(
+                                                            item.createdAt,
+                                                          ),
+                                                          style: theme
+                                                              .textTheme
+                                                              .labelSmall
+                                                              ?.copyWith(
+                                                                color: isDark
+                                                                    ? Colors
+                                                                          .white
+                                                                          .withValues(
+                                                                            alpha:
+                                                                                0.48,
+                                                                          )
+                                                                    : EngrewColors
+                                                                          .slate400,
+                                                              ),
                                                         ),
+                                                      ),
+                                                      if ((item.actionUrl ?? '')
+                                                          .startsWith('http'))
+                                                        FilledButton.tonalIcon(
+                                                          style: FilledButton.styleFrom(
+                                                            visualDensity:
+                                                                VisualDensity
+                                                                    .compact,
+                                                            padding:
+                                                                const EdgeInsets.symmetric(
+                                                                  horizontal:
+                                                                      10,
+                                                                ),
+                                                          ),
+                                                          onPressed: () =>
+                                                              _openActionUrl(
+                                                                item,
+                                                              ),
+                                                          icon: Icon(
+                                                            item.actionUrl!
+                                                                    .contains(
+                                                                      'zoom.us',
+                                                                    )
+                                                                ? Icons
+                                                                      .videocam_rounded
+                                                                : Icons
+                                                                      .open_in_new_rounded,
+                                                            size: 14,
+                                                          ),
+                                                          label: Text(
+                                                            item.actionUrl!
+                                                                    .contains(
+                                                                      'zoom.us',
+                                                                    )
+                                                                ? 'Join Zoom'
+                                                                : 'Open Link',
+                                                            style:
+                                                                const TextStyle(
+                                                                  fontSize: 11,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700,
+                                                                ),
+                                                          ),
+                                                        ),
+                                                    ],
                                                   ),
                                                 ],
                                               ),

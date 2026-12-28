@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/errors/app_failure.dart';
+import '../../../../core/providers/core_providers.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/engrew_colors.dart';
 import '../../../../core/theme/liquid_glass.dart';
@@ -15,8 +17,8 @@ import '../../data/student_extras_repository.dart';
 import '../../domain/entities/student_models.dart';
 import '../providers/student_core_providers.dart';
 
-/// Full-parity **Liquid Glass** Session Wallet, Transaction Ledger, Official
-/// Receipt Viewer, Package Store, Promo Coupon Validator & Level Exams entry.
+/// Full-parity **Liquid Glass** Session Wallet, Active Quotas, Transaction Ledger,
+/// Official Receipt Viewer, Package Catalog, Promo Coupon Validator & Level Exams entry.
 class StudentWalletScreen extends ConsumerStatefulWidget {
   const StudentWalletScreen({super.key});
 
@@ -32,6 +34,7 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
   void _openBuyPackageSheet() {
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const _BuyPackageSheet(),
@@ -41,6 +44,7 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
   void _openReceiptSheet(WalletTransactionItem tx) {
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _ReceiptSheet(tx: tx),
     );
@@ -50,7 +54,10 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final localeCode = ref.watch(localeProvider).languageCode;
     final walletAsync = ref.watch(studentWalletProvider);
+    final dashboard = ref.watch(studentDashboardProvider).value;
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -71,7 +78,11 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
         child: SafeArea(
           bottom: false,
           child: RefreshIndicator(
-            onRefresh: () async => ref.invalidate(studentWalletProvider),
+            onRefresh: () async {
+              ref.invalidate(studentWalletProvider);
+              ref.invalidate(studentDashboardProvider);
+              await ref.read(studentWalletProvider.future);
+            },
             child: walletAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (err, _) => Center(child: Text(err.toString())),
@@ -108,6 +119,76 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
                     64,
                   ),
                   children: [
+                    // Active Session Quotas Card
+                    if (dashboard != null &&
+                        dashboard.sessionBalances.isNotEmpty) ...[
+                      LiquidGlassSurface(
+                        forceGlass: true,
+                        borderRadius: 22,
+                        padding: const EdgeInsets.all(EngrewSpacing.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.sessionBalancesTitle,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: EngrewSpacing.sm),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final sb in dashboard.sessionBalances)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(14),
+                                      color: EngrewColors.teal600.withValues(
+                                        alpha: 0.14,
+                                      ),
+                                      border: Border.all(
+                                        color: const Color(0xFFD4AF37)
+                                            .withValues(alpha: 0.4),
+                                      ),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          '${sb.labelForLocale(localeCode)} · ${sb.balance} left',
+                                          style: theme.textTheme.labelMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                        ),
+                                        if (sb.expiresAt != null)
+                                          Text(
+                                            'Exp: ${IsraelTime.formatDateShort(sb.expiresAt!)}',
+                                            style: theme.textTheme.labelSmall
+                                                ?.copyWith(
+                                                  color: EngrewColors.goldText(
+                                                    theme.brightness,
+                                                  ),
+                                                ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: EngrewSpacing.md),
+                    ],
+
                     Row(
                       children: [
                         Expanded(
@@ -133,19 +214,19 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
                             icon: Icons.replay_rounded,
                             label: l10n.walletSummaryRefunded,
                             value: '${wallet.refunded}',
-                            color: const Color(0xFFF6DE96),
+                            color: EngrewColors.goldText(theme.brightness),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: EngrewSpacing.md),
 
-                    // Primary Quick Actions Row (zero AppBar crowding!)
+                    // Primary Quick Actions Row
                     Row(
                       children: [
                         Expanded(
                           child: EngrewButton(
-                            label: 'Buy Packages',
+                            label: 'Packages & Coupons',
                             icon: Icons.add_card_rounded,
                             variant: EngrewButtonVariant.accent,
                             onPressed: _openBuyPackageSheet,
@@ -161,18 +242,19 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                                 side: BorderSide(
-                                  color: Colors.white.withValues(alpha: 0.2),
-                                ),
-                                backgroundColor: Colors.white.withValues(
-                                  alpha: 0.06,
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.2)
+                                      : EngrewColors.teal900.withValues(
+                                          alpha: 0.2,
+                                        ),
                                 ),
                               ),
                               onPressed: () =>
                                   context.push(AppRoutes.studentExams),
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.quiz_outlined,
                                 size: 18,
-                                color: Color(0xFFF6DE96),
+                                color: EngrewColors.goldText(theme.brightness),
                               ),
                               label: const Text(
                                 'Level Exams',
@@ -194,7 +276,9 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
                         hintText: 'Search transactions...',
                         prefixIcon: const Icon(Icons.search_rounded),
                         filled: true,
-                        fillColor: Colors.white.withValues(alpha: 0.08),
+                        fillColor: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.white.withValues(alpha: 0.72),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16,
                           vertical: 14,
@@ -202,13 +286,17 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(EngrewRadii.pill),
                           borderSide: BorderSide(
-                            color: Colors.white.withValues(alpha: 0.12),
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.12)
+                                : EngrewColors.teal900.withValues(alpha: 0.14),
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(EngrewRadii.pill),
                           borderSide: BorderSide(
-                            color: Colors.white.withValues(alpha: 0.12),
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.12)
+                                : EngrewColors.teal900.withValues(alpha: 0.14),
                           ),
                         ),
                         focusedBorder: OutlineInputBorder(
@@ -222,7 +310,7 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
                     ),
                     const SizedBox(height: EngrewSpacing.sm),
 
-                    // Balanced 4-Column Frosted Segmented Filter (no clipping!)
+                    // Balanced 4-Column Frosted Segmented Filter
                     LiquidGlassSurface(
                       forceGlass: true,
                       borderRadius: EngrewRadii.pill,
@@ -383,7 +471,7 @@ class _StudentWalletScreenState extends ConsumerState<StudentWalletScreen> {
                                 style: theme.textTheme.labelLarge?.copyWith(
                                   color: tx.isCredit
                                       ? EngrewColors.liveLight
-                                      : const Color(0xFFF6DE96),
+                                      : EngrewColors.goldText(theme.brightness),
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
@@ -457,11 +545,12 @@ class _ReceiptSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Container(
       margin: const EdgeInsets.all(EngrewSpacing.md),
       padding: const EdgeInsets.all(EngrewSpacing.xl),
       decoration: BoxDecoration(
-        color: const Color(0xFF061A22),
+        color: isDark ? const Color(0xFF061A22) : Colors.white,
         borderRadius: BorderRadius.circular(28),
         border: Border.all(
           color: const Color(0xFFD4AF37).withValues(alpha: 0.4),
@@ -473,23 +562,25 @@ class _ReceiptSheet extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.receipt_long_rounded, color: Color(0xFFF6DE96)),
+              Icon(
+                Icons.receipt_long_rounded,
+                color: EngrewColors.goldText(theme.brightness),
+              ),
               const SizedBox(width: 8),
               Text(
                 'Official Receipt',
                 style: theme.textTheme.titleLarge?.copyWith(
-                  color: Colors.white,
                   fontWeight: FontWeight.w800,
                 ),
               ),
               const Spacer(),
               IconButton(
-                icon: const Icon(Icons.close_rounded, color: Colors.white),
+                icon: const Icon(Icons.close_rounded),
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ],
           ),
-          const Divider(color: Colors.white24),
+          const Divider(),
           _ReceiptRow(
             'Ref ID',
             tx.id.length > 10 ? tx.id.substring(0, 10) : tx.id,
@@ -517,19 +608,24 @@ class _ReceiptRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Colors.white60)),
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: EngrewColors.mutedText(theme.brightness),
+            ),
+          ),
           const SizedBox(width: 12),
           Flexible(
             child: Text(
               value,
               textAlign: TextAlign.end,
-              style: const TextStyle(
-                color: Colors.white,
+              style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -549,15 +645,12 @@ class _BuyPackageSheet extends ConsumerStatefulWidget {
 
 class _BuyPackageSheetState extends ConsumerState<_BuyPackageSheet> {
   final _couponCtrl = TextEditingController();
-  final _notesCtrl = TextEditingController();
   CouponValidationResult? _appliedCoupon;
   bool _checkingCoupon = false;
-  bool _submitting = false;
 
   @override
   void dispose() {
     _couponCtrl.dispose();
-    _notesCtrl.dispose();
     super.dispose();
   }
 
@@ -585,39 +678,38 @@ class _BuyPackageSheetState extends ConsumerState<_BuyPackageSheet> {
     }
   }
 
-  Future<void> _requestPackage(PackageCatalogItem pkg) async {
-    setState(() => _submitting = true);
-    try {
-      await ref
-          .read(studentExtrasRepositoryProvider)
-          .submitPackagePaymentRequest(
-            packageId: pkg.id,
-            amount: pkg.price,
-            currency: pkg.currency,
-            notes: [
-              if (_appliedCoupon != null) 'Coupon: ${_appliedCoupon!.code}',
-              if (_notesCtrl.text.trim().isNotEmpty) _notesCtrl.text.trim(),
-            ].join(' | '),
-          );
-      if (mounted) {
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Payment request submitted for ${pkg.name}.')),
-        );
-      }
-    } on AppFailure catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    } finally {
-      if (mounted) setState(() => _submitting = false);
+  Future<void> _contactWhatsAppForPackage(PackageCatalogItem pkg) async {
+    final discounted = _discountedPrice(pkg.price);
+    final couponNote = _appliedCoupon != null
+        ? ' (Coupon: ${_appliedCoupon!.code})'
+        : '';
+    final message = Uri.encodeComponent(
+      'Hello Engrew! I would like to activate the "${pkg.name}" package (${pkg.lessonsCount} lessons — ${pkg.currency} ${discounted.toStringAsFixed(0)})$couponNote.',
+    );
+    final uri = Uri.parse('https://wa.me/972547919168?text=$message');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  double _discountedPrice(double basePrice) {
+    final coupon = _appliedCoupon;
+    if (coupon == null) return basePrice;
+    if (coupon.discountPercent > 0) {
+      return (basePrice * (1 - coupon.discountPercent / 100)).clamp(
+        0,
+        basePrice,
+      );
     }
+    if (coupon.discountAmount > 0) {
+      return (basePrice - coupon.discountAmount).clamp(0, basePrice);
+    }
+    return basePrice;
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final localeCode = ref.watch(localeProvider).languageCode;
     final pkgsAsync = ref.watch(packagesCatalogProvider);
 
     return DraggableScrollableSheet(
@@ -625,9 +717,9 @@ class _BuyPackageSheetState extends ConsumerState<_BuyPackageSheet> {
       maxChildSize: 0.92,
       minChildSize: 0.45,
       builder: (_, scrollCtrl) => Container(
-        decoration: const BoxDecoration(
-          color: Color(0xFF061A22),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF061A22) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         padding: const EdgeInsets.all(EngrewSpacing.lg),
         child: Column(
@@ -638,13 +730,12 @@ class _BuyPackageSheetState extends ConsumerState<_BuyPackageSheet> {
                 Text(
                   'Lesson Packages & Coupons',
                   style: theme.textTheme.titleLarge?.copyWith(
-                    color: Colors.white,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(Icons.close_rounded, color: Colors.white),
+                  icon: const Icon(Icons.close_rounded),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -657,11 +748,12 @@ class _BuyPackageSheetState extends ConsumerState<_BuyPackageSheet> {
                 Expanded(
                   child: TextField(
                     controller: _couponCtrl,
-                    style: const TextStyle(color: Colors.white),
                     decoration: InputDecoration(
                       hintText: 'Promo coupon code',
                       filled: true,
-                      fillColor: Colors.white.withValues(alpha: 0.08),
+                      fillColor: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : EngrewColors.teal900.withValues(alpha: 0.06),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                         borderSide: BorderSide.none,
@@ -680,7 +772,7 @@ class _BuyPackageSheetState extends ConsumerState<_BuyPackageSheet> {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  'Applied: ${_appliedCoupon!.code} (${_appliedCoupon!.discountPercent.round()}% off)',
+                  'Applied: ${_appliedCoupon!.code} (${_appliedCoupon!.discountPercent > 0 ? '${_appliedCoupon!.discountPercent.round()}% off' : '-${_appliedCoupon!.discountAmount.round()}'})',
                   style: const TextStyle(
                     color: EngrewColors.liveLight,
                     fontWeight: FontWeight.w700,
@@ -689,30 +781,10 @@ class _BuyPackageSheetState extends ConsumerState<_BuyPackageSheet> {
               ),
             const SizedBox(height: EngrewSpacing.md),
 
-            TextField(
-              controller: _notesCtrl,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'Payment reference / bank note (optional)',
-                filled: true,
-                fillColor: Colors.white.withValues(alpha: 0.06),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-            const SizedBox(height: EngrewSpacing.md),
-
             Expanded(
               child: pkgsAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (err, _) => Center(
-                  child: Text(
-                    err.toString(),
-                    style: const TextStyle(color: Colors.white70),
-                  ),
-                ),
+                error: (err, _) => Center(child: Text(err.toString())),
                 data: (pkgs) => ListView.separated(
                   controller: scrollCtrl,
                   itemCount: pkgs.length,
@@ -720,6 +792,7 @@ class _BuyPackageSheetState extends ConsumerState<_BuyPackageSheet> {
                       const SizedBox(height: EngrewSpacing.sm),
                   itemBuilder: (_, idx) {
                     final pkg = pkgs[idx];
+                    final finalPrice = _discountedPrice(pkg.price);
                     return LiquidGlassSurface(
                       forceGlass: true,
                       borderRadius: 20,
@@ -730,19 +803,52 @@ class _BuyPackageSheetState extends ConsumerState<_BuyPackageSheet> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  pkg.name,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        pkg.localizedName(localeCode),
+                                        style: theme.textTheme.titleSmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ),
+                                    if (pkg.isPopular) ...[
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          color: const Color(0xFFD4AF37)
+                                              .withValues(alpha: 0.2),
+                                        ),
+                                        child: Text(
+                                          'Popular',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                            color: EngrewColors.goldText(
+                                              theme.brightness,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   '${pkg.lessonsCount} lessons · ${pkg.validityDays} days validity',
-                                  style: const TextStyle(
-                                    color: Colors.white60,
-                                    fontSize: 12,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: EngrewColors.mutedText(
+                                      theme.brightness,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -750,10 +856,10 @@ class _BuyPackageSheetState extends ConsumerState<_BuyPackageSheet> {
                           ),
                           const SizedBox(width: 8),
                           FilledButton(
-                            onPressed: _submitting
-                                ? null
-                                : () => _requestPackage(pkg),
-                            child: Text('${pkg.currency} ${pkg.price.round()}'),
+                            onPressed: () => _contactWhatsAppForPackage(pkg),
+                            child: Text(
+                              '${pkg.currency} ${finalPrice.round()}',
+                            ),
                           ),
                         ],
                       ),

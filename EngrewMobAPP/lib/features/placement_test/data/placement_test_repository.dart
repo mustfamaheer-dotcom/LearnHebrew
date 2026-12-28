@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/errors/api_error_parser.dart';
+import '../../../core/providers/cache_for_extension.dart';
 import '../../../core/providers/core_providers.dart';
 
 final class PlacementAssessmentItem {
@@ -15,6 +16,11 @@ final class PlacementAssessmentItem {
     required this.maxMistakes,
     this.titleHe,
     this.titleAr,
+    this.description,
+    this.descriptionHe,
+    this.descriptionAr,
+    this.questionCount = 0,
+    this.isDefault = false,
   });
 
   final String id;
@@ -22,14 +28,29 @@ final class PlacementAssessmentItem {
   final String title;
   final String? titleHe;
   final String? titleAr;
+  final String? description;
+  final String? descriptionHe;
+  final String? descriptionAr;
   final String targetLanguage;
   final int durationMinutes;
   final int maxMistakes;
+  final int questionCount;
+  final bool isDefault;
 
   String localizedTitle(String languageCode) {
     if (languageCode == 'he' && (titleHe ?? '').isNotEmpty) return titleHe!;
     if (languageCode == 'ar' && (titleAr ?? '').isNotEmpty) return titleAr!;
     return title;
+  }
+
+  String? localizedDescription(String languageCode) {
+    if (languageCode == 'he' && (descriptionHe ?? '').isNotEmpty) {
+      return descriptionHe;
+    }
+    if (languageCode == 'ar' && (descriptionAr ?? '').isNotEmpty) {
+      return descriptionAr;
+    }
+    return description;
   }
 
   factory PlacementAssessmentItem.fromJson(Map<String, dynamic> json) {
@@ -39,9 +60,37 @@ final class PlacementAssessmentItem {
       title: (json['title'] ?? 'Placement Test').toString(),
       titleHe: json['titleHe']?.toString(),
       titleAr: json['titleAr']?.toString(),
+      description: json['description']?.toString(),
+      descriptionHe: json['descriptionHe']?.toString(),
+      descriptionAr: json['descriptionAr']?.toString(),
       targetLanguage: (json['targetLanguage'] ?? 'en').toString(),
       durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 20,
       maxMistakes: (json['maxMistakes'] as num?)?.toInt() ?? 4,
+      questionCount: (json['questionCount'] as num?)?.toInt() ?? 0,
+      isDefault: json['isDefault'] == true,
+    );
+  }
+}
+
+final class PlacementEligibilityResult {
+  const PlacementEligibilityResult({
+    required this.eligible,
+    this.evaluatedLevel,
+    this.message,
+  });
+
+  final bool eligible;
+  final String? evaluatedLevel;
+  final String? message;
+
+  factory PlacementEligibilityResult.fromJson(Map<String, dynamic> json) {
+    final sub = json['submission'] is Map<String, dynamic>
+        ? json['submission'] as Map<String, dynamic>
+        : null;
+    return PlacementEligibilityResult(
+      eligible: json['eligible'] != false,
+      evaluatedLevel: sub?['evaluatedLevel']?.toString(),
+      message: json['message']?.toString(),
     );
   }
 }
@@ -135,13 +184,14 @@ class PlacementTestRepository {
     }
   }
 
+  /// Fetches public placement questions via `GET /placement-test/config`.
   Future<List<PlacementQuestionItem>> fetchQuestions(
     String assessmentId,
   ) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
-        ApiEndpoints.placementQuestions,
-        queryParameters: {'assessmentId': assessmentId},
+        ApiEndpoints.placementConfig,
+        queryParameters: {'assessment': assessmentId},
       );
       final raw = response.data?['questions'];
       if (raw is! List) return const [];
@@ -149,6 +199,26 @@ class PlacementTestRepository {
           .whereType<Map<String, dynamic>>()
           .map(PlacementQuestionItem.fromJson)
           .toList(growable: false);
+    } on DioException catch (error) {
+      throw ApiErrorParser.fromDioException(error);
+    }
+  }
+
+  Future<PlacementEligibilityResult> checkEligibility({
+    required String email,
+    required String phone,
+    String? assessmentId,
+  }) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.placementCheckEligibility,
+        data: {
+          'email': email.trim(),
+          'phone': phone.trim(),
+          if (assessmentId != null) 'assessmentId': assessmentId,
+        },
+      );
+      return PlacementEligibilityResult.fromJson(response.data ?? const {});
     } on DioException catch (error) {
       throw ApiErrorParser.fromDioException(error);
     }
@@ -215,5 +285,6 @@ final placementTestRepositoryProvider = Provider<PlacementTestRepository>((
 
 final placementAssessmentsProvider =
     FutureProvider.autoDispose<List<PlacementAssessmentItem>>((ref) {
+      ref.cacheFor(const Duration(minutes: 5));
       return ref.read(placementTestRepositoryProvider).fetchAssessments();
     });
