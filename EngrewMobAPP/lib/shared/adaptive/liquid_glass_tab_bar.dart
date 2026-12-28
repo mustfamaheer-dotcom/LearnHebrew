@@ -281,7 +281,7 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar>
                         ),
                       ),
 
-                      // 2. Resting subtle indicator pill inside the bar
+                      // 2. Resting translucent crystal droplet inside the bar
                       if (lift < 0.98)
                         Positioned(
                           left: lensLeft,
@@ -290,23 +290,9 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar>
                           height: _capsuleHeight - _restInsetY * 2,
                           child: Opacity(
                             opacity: (1.0 - lift).clamp(0.0, 1.0),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(
-                                  EngrewRadii.pill,
-                                ),
-                                color: isDark
-                                    ? Colors.white.withValues(alpha: 0.14)
-                                    : EngrewColors.teal900.withValues(
-                                        alpha: 0.10,
-                                      ),
-                                border: Border.all(
-                                  color: isDark
-                                      ? Colors.white.withValues(alpha: 0.22)
-                                      : Colors.white.withValues(alpha: 0.78),
-                                  width: 0.85,
-                                ),
-                              ),
+                            child: _RestingGlassPill(
+                              isDark: isDark,
+                              highContrast: highContrast,
                             ),
                           ),
                         ),
@@ -391,12 +377,12 @@ class _GlassCapsuleBase extends StatelessWidget {
         borderRadius: radius,
         boxShadow: [
           BoxShadow(
-            color: isDark ? const Color(0x73000000) : const Color(0x2404222D),
+            color: isDark ? const Color(0x66000000) : const Color(0x1F04222D),
             blurRadius: 28,
-            offset: const Offset(0, 12),
+            offset: const Offset(0, 11),
           ),
           BoxShadow(
-            color: isDark ? const Color(0x22000000) : const Color(0x140C4A60),
+            color: isDark ? const Color(0x28000000) : const Color(0x120C4A60),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -405,9 +391,12 @@ class _GlassCapsuleBase extends StatelessWidget {
       child: ClipRRect(
         borderRadius: radius,
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+          filter: ImageFilter.blur(
+            sigmaX: LiquidGlassTokens.sheetBlurSigma,
+            sigmaY: LiquidGlassTokens.sheetBlurSigma,
+          ),
           child: CustomPaint(
-            painter: _CapsuleRimPainter(isDark: isDark),
+            foregroundPainter: _CapsuleRimPainter(isDark: isDark),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: radius,
@@ -416,15 +405,16 @@ class _GlassCapsuleBase extends StatelessWidget {
                   end: Alignment.bottomCenter,
                   colors: isDark
                       ? const [
-                          Color(0xB8323638), // smoky frosted top highlight
-                          Color(0xB51C2124), // deep translucent glass middle
-                          Color(0xC214191C), // grounded glass base
+                          Color(0x4D3A464E), // ~30% cool specular top
+                          Color(0x30162026), // ~19% translucent refractive core
+                          Color(0x470E161C), // ~28% grounded dark glass base
                         ]
                       : const [
-                          Color(0xD8FFFFFF), // bright crystal top
-                          Color(0xBDF1F6F8), // airy frosted middle
-                          Color(0xCBE7EEF2), // subtle tinted base
+                          Color(0x6BFFFFFF), // ~42% luminous crystal top
+                          Color(0x47F4FAFC), // ~28% airy refractive clear core
+                          Color(0x5CEAF3F7), // ~36% cool frosted glass base
                         ],
+                  stops: const [0.0, 0.46, 1.0],
                 ),
               ),
             ),
@@ -443,11 +433,61 @@ class _CapsuleRimPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(
-      rect.deflate(0.6),
-      Radius.circular(size.height / 2),
-    );
+    final capsuleRadius = Radius.circular(size.height / 2);
+    final rrect = RRect.fromRectAndRadius(rect.deflate(0.6), capsuleRadius);
 
+    // 1. Subtle curved-glass inner top sheen (luminous overhead refraction)
+    final innerSheenRect = Rect.fromLTWH(0, 0, size.width, size.height * 0.48);
+    final innerSheenPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: isDark
+            ? const [Color(0x28FFFFFF), Color(0x00FFFFFF)]
+            : const [Color(0x66FFFFFF), Color(0x00FFFFFF)],
+      ).createShader(innerSheenRect);
+    canvas.save();
+    canvas.clipRRect(RRect.fromRectAndRadius(rect, capsuleRadius));
+    canvas.drawRect(innerSheenRect, innerSheenPaint);
+    canvas.restore();
+
+    // 2. Refined pearlescent / chromatic inner rim shimmer
+    final prismRimPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2)
+      ..shader = SweepGradient(
+        colors: isDark
+            ? const [
+                Color(0x3338BDF8), // soft cyan
+                Color(0x26FFFFFF), // crystal white
+                Color(0x26F6DE96), // warm Engrew gold
+                Color(0x24A78BFA), // violet mist
+                Color(0x3338BDF8), // loop cyan
+              ]
+            : const [
+                Color(0x4038BDF8), // soft cyan
+                Color(0x55FFFFFF), // bright pearl
+                Color(0x38F6DE96), // warm Engrew gold
+                Color(0x33A78BFA), // soft violet
+                Color(0x4038BDF8), // loop cyan
+              ],
+      ).createShader(rect);
+    canvas.drawRRect(rrect.deflate(1.0), prismRimPaint);
+
+    // 3. Delicate contrast hairline in Light Mode so the pill stays crisp over white
+    if (!isDark) {
+      final contrastHairline = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.75
+        ..color = const Color(0x1C04222D);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect.deflate(0.35), capsuleRadius),
+        contrastHairline,
+      );
+    }
+
+    // 4. Crisp outer specular glass rim border
     final rimPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.15
@@ -456,25 +496,185 @@ class _CapsuleRimPainter extends CustomPainter {
         end: Alignment.bottomCenter,
         colors: isDark
             ? const [
-                Color(0x88FFFFFF),
-                Color(0x26FFFFFF),
-                Color(0x12FFFFFF),
-                Color(0x4DFFFFFF),
+                Color(0x99FFFFFF),
+                Color(0x2EFFFFFF),
+                Color(0x14FFFFFF),
+                Color(0x55FFFFFF),
               ]
             : const [
-                Color(0xEEFFFFFF),
-                Color(0x66FFFFFF),
-                Color(0x2E04222D),
+                Color(0xF5FFFFFF),
+                Color(0x88FFFFFF),
+                Color(0x2604222D),
                 Color(0xCCFFFFFF),
               ],
-        stops: const [0.0, 0.28, 0.65, 1.0],
+        stops: const [0.0, 0.28, 0.68, 1.0],
       ).createShader(rect);
 
     canvas.drawRRect(rrect, rimPaint);
+
+    // 5. Crisp luminous specular top-edge catchlight
+    final topEdgePaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25
+      ..strokeCap = StrokeCap.round
+      ..shader = LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [
+          Colors.white.withValues(alpha: 0.0),
+          Colors.white.withValues(alpha: isDark ? 0.55 : 0.92),
+          Colors.white.withValues(alpha: isDark ? 0.55 : 0.92),
+          Colors.white.withValues(alpha: 0.0),
+        ],
+        stops: const [0.06, 0.24, 0.76, 0.94],
+      ).createShader(rect);
+    final insetX = size.height * 0.42;
+    canvas.drawLine(
+      Offset(insetX, 1.15),
+      Offset(size.width - insetX, 1.15),
+      topEdgePaint,
+    );
   }
 
   @override
   bool shouldRepaint(covariant _CapsuleRimPainter oldDelegate) =>
+      oldDelegate.isDark != isDark;
+}
+
+class _RestingGlassPill extends StatelessWidget {
+  const _RestingGlassPill({required this.isDark, required this.highContrast});
+
+  final bool isDark;
+  final bool highContrast;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(EngrewRadii.pill);
+
+    if (highContrast) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.18)
+              : EngrewColors.teal900.withValues(alpha: 0.12),
+          border: Border.all(
+            color: isDark ? Colors.white60 : EngrewColors.teal800,
+            width: 1.2,
+          ),
+        ),
+      );
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: isDark ? const Color(0x36000000) : const Color(0x1604222D),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: CustomPaint(
+          foregroundPainter: _RestingPillOpticalPainter(isDark: isDark),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: isDark
+                    ? const [
+                        Color(0x40FFFFFF), // ~25% crisp top specular
+                        Color(0x1CFFFFFF), // ~11% clear crystal core
+                        Color(0x2838BDF8), // ~16% subtle cool glass bounce
+                      ]
+                    : const [
+                        Color(0x88FFFFFF), // ~53% bright crystal top sheen
+                        Color(0x240C4A60), // ~14% subtle Engrew teal tint
+                        Color(0x52FFFFFF), // ~32% reflective glass base
+                      ],
+                stops: const [0.0, 0.54, 1.0],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RestingPillOpticalPainter extends CustomPainter {
+  const _RestingPillOpticalPainter({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(0.6),
+      Radius.circular(size.height / 2),
+    );
+
+    // Subtle prism edge shimmer on the resting droplet
+    final prismPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.0)
+      ..shader = const SweepGradient(
+        colors: [
+          Color(0x4438BDF8),
+          Color(0x3834D399),
+          Color(0x44F6DE96),
+          Color(0x38A78BFA),
+          Color(0x4438BDF8),
+        ],
+      ).createShader(rect);
+    canvas.drawRRect(rrect.deflate(0.8), prismPaint);
+
+    // Crisp specular crystal rim
+    final rimPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.05
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: isDark
+            ? const [Color(0x88FFFFFF), Color(0x26FFFFFF), Color(0x55FFFFFF)]
+            : const [Color(0xFAFFFFFF), Color(0x440C4A60), Color(0xD8FFFFFF)],
+        stops: const [0.0, 0.55, 1.0],
+      ).createShader(rect);
+    canvas.drawRRect(rrect, rimPaint);
+
+    // Soft top glossy highlight arc
+    final topGloss = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round
+      ..shader = LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [
+          Colors.white.withValues(alpha: 0.0),
+          Colors.white.withValues(alpha: isDark ? 0.50 : 0.85),
+          Colors.white.withValues(alpha: 0.0),
+        ],
+      ).createShader(rect);
+    final insetX = size.width * 0.22;
+    canvas.drawLine(
+      Offset(insetX, 1.4),
+      Offset(size.width - insetX, 1.4),
+      topGloss,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _RestingPillOpticalPainter oldDelegate) =>
       oldDelegate.isDark != isDark;
 }
 
@@ -497,10 +697,16 @@ class _LiquidNavTabItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final activeColor = isDark ? Colors.white : EngrewColors.teal900;
     final inactiveColor = isDark
-        ? Colors.white.withValues(alpha: 0.72)
-        : EngrewColors.slate600;
+        ? Colors.white.withValues(alpha: 0.78)
+        : EngrewColors.slate750.withValues(alpha: 0.84);
     final color = Color.lerp(inactiveColor, activeColor, proximity)!;
     final scale = 1.0 + (proximity * (0.04 + 0.11 * lift));
+    final legibilityShadow = Shadow(
+      color: isDark
+          ? Colors.black.withValues(alpha: 0.45)
+          : Colors.white.withValues(alpha: 0.55),
+      blurRadius: 4,
+    );
 
     return Expanded(
       child: Center(
@@ -515,6 +721,7 @@ class _LiquidNavTabItem extends StatelessWidget {
                     : destination.icon,
                 size: 22,
                 color: color,
+                shadows: [legibilityShadow],
               ),
               const SizedBox(height: 2),
               Text(
@@ -525,6 +732,7 @@ class _LiquidNavTabItem extends StatelessWidget {
                   fontSize: 10.5,
                   letterSpacing: 0.1,
                   color: color,
+                  shadows: [legibilityShadow],
                   fontWeight: proximity > 0.45
                       ? FontWeight.w700
                       : FontWeight.w500,
@@ -614,14 +822,14 @@ class _LiquidLensOpticalPainter extends CustomPainter {
     final radius = Radius.circular(size.height / 2);
     final outer = RRect.fromRectAndRadius(rect, radius);
 
-    // Subtle translucent lens body tint (mostly clear in the center like glass)
+    // Subtle translucent lens body tint (mostly clear in the center like crystal glass)
     final bodyPaint = Paint()
       ..shader = RadialGradient(
-        center: const Alignment(0, -0.15),
-        radius: 0.92,
+        center: const Alignment(0, -0.18),
+        radius: 0.94,
         colors: isDark
-            ? const [Color(0x16FFFFFF), Color(0x0AFFFFFF), Color(0x36FFFFFF)]
-            : const [Color(0x38FFFFFF), Color(0x18FFFFFF), Color(0x52FFFFFF)],
+            ? const [Color(0x18FFFFFF), Color(0x08FFFFFF), Color(0x36FFFFFF)]
+            : const [Color(0x32FFFFFF), Color(0x10FFFFFF), Color(0x4AFFFFFF)],
         stops: const [0.0, 0.62, 1.0],
       ).createShader(rect);
     canvas.drawRRect(outer, bodyPaint);
