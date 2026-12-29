@@ -14,6 +14,7 @@ import '../../../../shared/media/engrew_adaptive_image.dart';
 import '../../../../shared/widgets/engrew_button.dart';
 import '../../data/admin_command_repository.dart';
 import '../widgets/admin_glass_sheet.dart';
+import '../widgets/admin_student_profile_sheet.dart';
 
 /// Full-parity **Liquid Glass** Admin Users, Students CRM & Family Manager.
 ///
@@ -1189,7 +1190,18 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                               borderRadius: 20,
                               padding: EdgeInsets.zero,
                               child: ListTile(
-                                onTap: () => _openUserActionsSheet(u),
+                                onTap: () {
+                                  if (u.role.toUpperCase() == 'STUDENT') {
+                                    showAdminStudentProfileSheet(
+                                      context: context,
+                                      user: u,
+                                      onOpenActions: () =>
+                                          _openUserActionsSheet(u),
+                                    );
+                                  } else {
+                                    _openUserActionsSheet(u);
+                                  }
+                                },
                                 leading: EngrewAdaptiveImage(
                                   src: u.avatarUrl,
                                   size: 44,

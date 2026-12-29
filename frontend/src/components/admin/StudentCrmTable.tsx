@@ -35,6 +35,7 @@ interface StudentCrmTableProps {
   packages?: any[];
   onOpenFamilyModal: (user: any) => void;
   onOpenAddChildModal: (parent: any) => void;
+  onViewStudentProfile?: (user: any) => void;
   onEditStudentProfile?: (user: any) => void;
   onToggleStatus?: (userId: string, currentStatus: boolean) => void;
   onResetPassword?: (user: any) => void;
@@ -49,6 +50,7 @@ export const StudentCrmTable: React.FC<StudentCrmTableProps> = ({
   packages = [],
   onOpenFamilyModal,
   onOpenAddChildModal,
+  onViewStudentProfile,
   onEditStudentProfile,
   onToggleStatus,
   onResetPassword,
@@ -58,6 +60,7 @@ export const StudentCrmTable: React.FC<StudentCrmTableProps> = ({
 }) => {
   // Search & Filter state matching client CRM screenshot
   const [searchTerm, setSearchTerm] = useState(initialSearch);
+  const [selectedStudentId, setSelectedStudentId] = useState('ALL');
   const [selectedSubject, setSelectedSubject] = useState('ALL');
   const [selectedRegStatus, setSelectedRegStatus] = useState('ALL');
   const [selectedSubPlan, setSelectedSubPlan] = useState('ALL');
@@ -84,6 +87,11 @@ export const StudentCrmTable: React.FC<StudentCrmTableProps> = ({
   // Apply filters
   const filteredStudents = useMemo(() => {
     let result = [...studentUsers];
+
+    // 0. Direct Student filter
+    if (selectedStudentId !== 'ALL') {
+      result = result.filter((u) => u.id === selectedStudentId);
+    }
 
     // 1. Search term (Search by name, email, phone, parent phone/email, child phone/email)
     if (searchTerm.trim()) {
@@ -213,6 +221,7 @@ export const StudentCrmTable: React.FC<StudentCrmTableProps> = ({
     return result;
   }, [
     studentUsers,
+    selectedStudentId,
     searchTerm,
     selectedSubject,
     selectedRegStatus,
@@ -236,6 +245,7 @@ export const StudentCrmTable: React.FC<StudentCrmTableProps> = ({
 
   const handleClearFilters = () => {
     setSearchTerm('');
+    setSelectedStudentId('ALL');
     setSelectedSubject('ALL');
     setSelectedRegStatus('ALL');
     setSelectedSubPlan('ALL');
@@ -302,6 +312,25 @@ export const StudentCrmTable: React.FC<StudentCrmTableProps> = ({
         {/* Filter Dropdowns & Controls */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex flex-wrap items-center gap-2">
+            {/* Filter by Student */}
+            <select
+              value={selectedStudentId}
+              onChange={(e) => {
+                setSelectedStudentId(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-hidden max-w-[190px]"
+            >
+              <option value="ALL">
+                {language === 'ar' ? 'كل الطلاب' : language === 'he' ? 'כל התלמידים' : 'All Students'} ({studentUsers.length})
+              </option>
+              {studentUsers.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.firstName} {st.lastName}
+                </option>
+              ))}
+            </select>
+
             {/* Subject */}
             <select
               value={selectedSubject}
@@ -545,9 +574,20 @@ export const StudentCrmTable: React.FC<StudentCrmTableProps> = ({
                         <div className="space-y-1 min-w-[200px]">
                           {/* Name + Multi-Language Track Badges */}
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-bold text-slate-900 dark:text-white text-xs">
+                            <button
+                              type="button"
+                              onClick={() => onViewStudentProfile?.(student)}
+                              className="font-bold text-slate-900 dark:text-white hover:text-brand-teal-700 dark:hover:text-brand-teal-300 hover:underline text-xs text-start cursor-pointer transition-colors"
+                              title={
+                                language === 'ar'
+                                  ? 'عرض ملف الطالب والدروس المتبقية والمحجوزة'
+                                  : language === 'he'
+                                  ? 'צפה בפרופיל התלמיד ובשיעורים'
+                                  : 'View Student Profile, Remaining & Booked Lessons'
+                              }
+                            >
                               {student.firstName} {student.lastName}
-                            </span>
+                            </button>
                             {displayTracks.map((tr) => (
                               <span
                                 key={tr.code}
@@ -798,6 +838,27 @@ export const StudentCrmTable: React.FC<StudentCrmTableProps> = ({
                           {/* Dropdown Menu */}
                           {activeMenuUserId === student.id && (
                             <div className="absolute end-4 top-10 w-56 bg-white dark:bg-slate-850 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-30 space-y-0.5 animate-in fade-in-50 duration-100">
+                              {/* View Student Profile & Lessons */}
+                              {onViewStudentProfile && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveMenuUserId(null);
+                                    onViewStudentProfile(student);
+                                  }}
+                                  className="w-full px-3.5 py-2 text-start text-xs font-bold text-brand-teal-800 dark:text-brand-teal-300 hover:bg-brand-teal-50 dark:hover:bg-brand-teal-950/60 flex items-center gap-2"
+                                >
+                                  <Calendar className="w-3.5 h-3.5" />
+                                  <span>
+                                    {language === 'ar'
+                                      ? 'ملف الطالب والدروس المتبقية'
+                                      : language === 'he'
+                                      ? 'פרופיל תלמיד ושיעורים'
+                                      : 'View Profile & Lessons'}
+                                  </span>
+                                </button>
+                              )}
+
                               {/* Edit Profile / Multi-Language / +Gift Lesson / Package */}
                               {onEditStudentProfile && (
                                 <button

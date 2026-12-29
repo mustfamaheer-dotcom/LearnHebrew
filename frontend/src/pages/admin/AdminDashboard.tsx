@@ -22,6 +22,7 @@ const PlacementTestAdminTab = React.lazy(() => import('../../components/admin/Pl
 const FreeTrialsTab = React.lazy(() => import('../../components/admin/FreeTrialsTab').then((m) => ({ default: m.FreeTrialsTab })));
 const TeacherVideosTab = React.lazy(() => import('../../components/admin/TeacherVideosTab').then((m) => ({ default: m.TeacherVideosTab })));
 const StudentCrmTable = React.lazy(() => import('../../components/admin/StudentCrmTable').then((m) => ({ default: m.StudentCrmTable })));
+const StudentProfileOverviewModal = React.lazy(() => import('../../components/admin/StudentProfileOverviewModal').then((m) => ({ default: m.StudentProfileOverviewModal })));
 const PlatformSettingsNavModal = React.lazy(() => import('../../components/admin/PlatformSettingsNavModal').then((m) => ({ default: m.PlatformSettingsNavModal })));
 const FamilyManagementModal = React.lazy(() => import('../../components/admin/FamilyManagementModal').then((m) => ({ default: m.FamilyManagementModal })));
 const AddChildModal = React.lazy(() => import('../../components/admin/AddChildModal').then((m) => ({ default: m.AddChildModal })));
@@ -434,6 +435,8 @@ export const AdminDashboard: React.FC = () => {
   const [selectedFamilyUser, setSelectedFamilyUser] = useState<any | null>(null);
   const [isAddChildModalOpen, setIsAddChildModalOpen] = useState(false);
   const [editingStudentUser, setEditingStudentUser] = useState<any | null>(null);
+  const [viewingStudentProfile, setViewingStudentProfile] = useState<any | null>(null);
+  const [selectedStudentFilterId, setSelectedStudentFilterId] = useState<string>('ALL');
   const [addChildParent, setAddChildParent] = useState<any | null>(null);
   const [userTableViewMode, setUserTableViewMode] = useState<'CRM' | 'MATRIX'>('CRM');
 
@@ -1193,6 +1196,7 @@ export const AdminDashboard: React.FC = () => {
   const filteredUsers = useMemo(() => {
     const term = userSearchTerm.trim().toLowerCase();
     return (usersData || []).filter((u: any) => {
+      if (selectedStudentFilterId !== 'ALL' && u.id !== selectedStudentFilterId) return false;
       const matchesRole = userRoleFilter === 'ALL' || u.role === userRoleFilter;
       const matchesStatus =
         userStatusFilter === 'ALL' ||
@@ -1220,7 +1224,7 @@ export const AdminDashboard: React.FC = () => {
         (u.id && u.id.toLowerCase().includes(term))
       );
     });
-  }, [usersData, userRoleFilter, userStatusFilter, userSearchTerm]);
+  }, [usersData, userRoleFilter, userStatusFilter, userSearchTerm, selectedStudentFilterId]);
 
   const {
     totalActivePackageSessions,
@@ -3260,6 +3264,9 @@ export const AdminDashboard: React.FC = () => {
                         setAddChildParent(p);
                         setIsAddChildModalOpen(true);
                       }}
+                      onViewStudentProfile={(u) => {
+                        setViewingStudentProfile(u);
+                      }}
                       onEditStudentProfile={(u) => {
                         setEditingStudentUser(u);
                       }}
@@ -3311,6 +3318,27 @@ export const AdminDashboard: React.FC = () => {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      {/* Direct Student Filter Dropdown */}
+                      <select
+                        value={selectedStudentFilterId}
+                        onChange={(e) => {
+                          setSelectedStudentFilterId(e.target.value);
+                          if (e.target.value !== 'ALL') {
+                            setUserRoleFilter('STUDENT');
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-brand-teal-800 focus:outline-hidden max-w-[190px]"
+                      >
+                        <option value="ALL">
+                          {language === 'ar' ? 'تصفية حسب الطالب' : language === 'he' ? 'סנן לפי תלמיד' : 'Filter by Student'} ({studentsList.length})
+                        </option>
+                        {studentsList.map((st: any) => (
+                          <option key={st.id} value={st.id}>
+                            {st.firstName} {st.lastName}
+                          </option>
+                        ))}
+                      </select>
+
                       <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700">
                         {[
                           { id: 'ALL', labelEn: 'All Roles', labelHe: 'כל התפקידים' },
@@ -3392,9 +3420,26 @@ export const AdminDashboard: React.FC = () => {
                                       </div>
                                       <div className="min-w-0">
                                         <div className="flex items-center gap-1.5 flex-wrap">
-                                          <p className="font-bold text-slate-900 dark:text-white truncate">
-                                            {u.firstName} {u.lastName}
-                                          </p>
+                                          {isStudent ? (
+                                            <button
+                                              type="button"
+                                              onClick={() => setViewingStudentProfile(u)}
+                                              className="font-bold text-slate-900 dark:text-white hover:text-brand-teal-700 dark:hover:text-brand-teal-300 hover:underline truncate cursor-pointer text-start transition-colors"
+                                              title={
+                                                language === 'ar'
+                                                  ? 'عرض ملف الطالب والدروس المتبقية والمحجوزة'
+                                                  : language === 'he'
+                                                  ? 'צפה בפרופיל התלמיד ובשיעורים'
+                                                  : 'View Student Profile, Remaining & Booked Lessons'
+                                              }
+                                            >
+                                              {u.firstName} {u.lastName}
+                                            </button>
+                                          ) : (
+                                            <p className="font-bold text-slate-900 dark:text-white truncate">
+                                              {u.firstName} {u.lastName}
+                                            </p>
+                                          )}
                                           {/* Family Badges */}
                                           {(u.isParent || (u.children && u.children.length > 0)) && (
                                             <span className="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 inline-flex items-center gap-1">
@@ -7102,6 +7147,18 @@ export const AdminDashboard: React.FC = () => {
             }}
             parentUser={addChildParent}
             levels={safeLevels}
+          />
+        </Suspense>
+      )}
+      {/* Student Profile & Lessons Overview Modal */}
+      {viewingStudentProfile && (
+        <Suspense fallback={null}>
+          <StudentProfileOverviewModal
+            isOpen={!!viewingStudentProfile}
+            onClose={() => setViewingStudentProfile(null)}
+            user={viewingStudentProfile}
+            language={language as 'ar' | 'he' | 'en'}
+            onEditProfile={(u) => setEditingStudentUser(u)}
           />
         </Suspense>
       )}
