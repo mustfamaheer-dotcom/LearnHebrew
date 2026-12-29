@@ -135,4 +135,23 @@ void main() {
       expect(selected, 3);
     },
   );
+
+  testWidgets('renders translucent Liquid Glass pill in Light Mode and handles tap', (
+    tester,
+  ) async {
+    int? selected;
+    await tester.pumpWidget(
+      buildHarness(
+        currentIndex: 0,
+        onSelected: (i) => selected = i,
+        brightness: Brightness.light,
+      ),
+    );
+
+    expect(find.byType(BackdropFilter), findsAtLeastNWidgets(1));
+    await tester.tap(find.text('Practice'));
+    await tester.pumpAndSettle();
+
+    expect(selected, 3);
+  });
 }
